@@ -34,10 +34,10 @@ public class AuthService {
     private final long otpTtlMinutes;
 
     public AuthService(UserRepository users, PendingRegistrationRepository pendingRegistrations,
-                       PasswordEncoder encoder, EmailService emailService,
-                       JwtService jwtService, WalletTransactionRepository transactions,
-                       NotificationService notifications,
-                       @Value("${app.otp.ttl-minutes}") long otpTtlMinutes) {
+            PasswordEncoder encoder, EmailService emailService,
+            JwtService jwtService, WalletTransactionRepository transactions,
+            NotificationService notifications,
+            @Value("${app.otp.ttl-minutes}") long otpTtlMinutes) {
         this.users = users;
         this.pendingRegistrations = pendingRegistrations;
         this.encoder = encoder;
@@ -51,7 +51,7 @@ public class AuthService {
     @Transactional
     public MessageResponse register(RegisterRequest request) {
         String emailLower = request.email().toLowerCase();
-        
+
         // 1. Check if email is already registered in the users table
         if (users.existsByEmail(emailLower)) {
             throw new ApiException(HttpStatus.CONFLICT, "Email already registered");
@@ -64,7 +64,7 @@ public class AuthService {
 
         // 3. Generate new OTP
         String otp = CodeGenerator.otp();
-        
+
         // Check if there is an existing pending registration for this email
         PendingRegistration pending = pendingRegistrations.findByEmail(emailLower).orElse(null);
         if (pending == null) {
@@ -91,9 +91,9 @@ public class AuthService {
         } else {
             pending.setReferralCode(null);
         }
-        
+
         pendingRegistrations.save(pending);
-        
+
         emailService.sendOtp(pending.getEmail(), otp);
         return new MessageResponse("Registration started. Verify OTP sent to email.");
     }
@@ -101,7 +101,7 @@ public class AuthService {
     @Transactional
     public MessageResponse verifyOtp(VerifyOtpRequest request) {
         String emailLower = request.email().toLowerCase();
-        
+
         // Check if user is already in the main users table (already verified)
         if (users.existsByEmail(emailLower)) {
             return new MessageResponse("Email already verified");
@@ -127,7 +127,7 @@ public class AuthService {
         user.setEmail(pending.getEmail());
         user.setPasswordHash(pending.getPasswordHash());
         user.setEmailVerified(true);
-        
+
         User referrer = null;
         if (pending.getReferralCode() != null && !pending.getReferralCode().isBlank()) {
             referrer = users.findByUidIgnoreCase(pending.getReferralCode())
@@ -154,7 +154,8 @@ public class AuthService {
                     "Rs 5.00 referral bonus has been added to your wallet.");
 
             notifications.notifyUser(referrer, NotificationType.PAYMENT, "New Friend Joined via Referral!",
-                    user.getUsername() + " joined using your referral code! You will receive Rs 8.00 reward when they make their first deposit or play a match.");
+                    user.getUsername()
+                            + " joined using your referral code! You will receive Rs 8.00 reward when they make their first deposit or play a match.");
         }
 
         // Delete the pending registration record
@@ -182,7 +183,8 @@ public class AuthService {
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "No account found with this email"));
 
         if (!user.isEmailVerified()) {
-            throw new ApiException(HttpStatus.FORBIDDEN, "Account email is not verified yet. Please register or verify first.");
+            throw new ApiException(HttpStatus.FORBIDDEN,
+                    "Account email is not verified yet. Please register or verify first.");
         }
 
         String otp = CodeGenerator.otp();

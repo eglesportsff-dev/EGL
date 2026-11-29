@@ -23,10 +23,14 @@ public class CurrentUserService {
         String email = SecurityContextHolder.getContext().getAuthentication().getName();
         User user = users.findByEmail(email).orElseThrow(() -> new ApiException(HttpStatus.UNAUTHORIZED, "Unauthorized"));
         
-        // Update user's last activity
+        // Update user's last activity at most once every 5 minutes to prevent redundant DB writes on navigation
         if (user.getRole().name().equals("USER")) {
-            user.setLastActivityAt(Instant.now());
-            users.save(user);
+            Instant last = user.getLastActivityAt();
+            Instant now = Instant.now();
+            if (last == null || last.isBefore(now.minusSeconds(300))) {
+                user.setLastActivityAt(now);
+                users.save(user);
+            }
         }
         
         return user;

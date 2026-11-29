@@ -25,8 +25,8 @@ public class WalletService {
     private final MatchParticipantRepository participants;
 
     public WalletService(DepositRequestRepository deposits, WithdrawRequestRepository withdrawals,
-                         WalletTransactionRepository transactions, UserRepository users,
-                         NotificationService notifications, MatchParticipantRepository participants) {
+            WalletTransactionRepository transactions, UserRepository users,
+            NotificationService notifications, MatchParticipantRepository participants) {
         this.deposits = deposits;
         this.withdrawals = withdrawals;
         this.transactions = transactions;
@@ -39,7 +39,8 @@ public class WalletService {
     public void deposit(DepositRequestDto request, User user) {
         String utrNumber = request.utrNumber().trim();
         if (deposits.existsByUtrNumberAndStatusIn(utrNumber, List.of(RequestStatus.PENDING))) {
-            throw new ApiException(HttpStatus.BAD_REQUEST, "Wait for the approval/rejection as your UTR is same as last request");
+            throw new ApiException(HttpStatus.BAD_REQUEST,
+                    "Wait for the approval/rejection as your UTR is same as last request");
         }
         if (deposits.existsByUtrNumberAndStatusIn(utrNumber, List.of(RequestStatus.APPROVED, RequestStatus.REJECTED))) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "Invalid UTR as this is already claimed");
@@ -64,8 +65,10 @@ public class WalletService {
         if (user.getWalletBalance().compareTo(request.amount()) < 0) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "Insufficient wallet balance");
         }
-        if (withdrawals.existsByUserIdAndStatusIn(user.getId(), List.of(RequestStatus.PENDING, RequestStatus.FORWARDED))) {
-            throw new ApiException(HttpStatus.BAD_REQUEST, "You already have a withdraw request waiting to be processed");
+        if (withdrawals.existsByUserIdAndStatusIn(user.getId(),
+                List.of(RequestStatus.PENDING, RequestStatus.FORWARDED))) {
+            throw new ApiException(HttpStatus.BAD_REQUEST,
+                    "You already have a withdraw request waiting to be processed");
         }
         WithdrawRequest withdraw = new WithdrawRequest();
         withdraw.setUser(user);
@@ -88,7 +91,8 @@ public class WalletService {
         user.setWalletBalance(user.getWalletBalance().add(deposit.getAmount()));
         users.save(user);
         deposit.setStatus(RequestStatus.APPROVED);
-        deposit.setNote(action.note() == null || action.note().isBlank() ? "Thank you for your deposit" : action.note());
+        deposit.setNote(
+                action.note() == null || action.note().isBlank() ? "Thank you for your deposit" : action.note());
         WalletTransaction tx = new WalletTransaction();
         tx.setUser(user);
         tx.setType(TransactionType.DEPOSIT);
@@ -97,7 +101,7 @@ public class WalletService {
         transactions.save(tx);
         notifications.notifyUser(user, NotificationType.PAYMENT, "Deposit approved",
                 amount(deposit.getAmount()) + " has been added to your wallet. " + deposit.getNote());
-        
+
         try {
             checkAndProcessReferralReward(user);
         } catch (Exception e) {
@@ -117,7 +121,8 @@ public class WalletService {
                 ? "Payment could not be verified"
                 : action.rejectionReason());
         notifications.notifyUser(deposit.getUser(), NotificationType.PAYMENT, "Deposit rejected",
-                "Your deposit request of " + amount(deposit.getAmount()) + " was rejected. " + deposit.getRejectionReason());
+                "Your deposit request of " + amount(deposit.getAmount()) + " was rejected. "
+                        + deposit.getRejectionReason());
     }
 
     @Transactional
@@ -128,7 +133,8 @@ public class WalletService {
             withdraw.setStatus(RequestStatus.REJECTED);
             withdraw.setRejectionReason("Insufficient wallet balance");
             notifications.notifyUser(withdraw.getUser(), NotificationType.PAYMENT, "Withdraw rejected",
-                    "Your withdraw request of " + amount(withdraw.getAmount()) + " was rejected. Insufficient wallet balance.");
+                    "Your withdraw request of " + amount(withdraw.getAmount())
+                            + " was rejected. Insufficient wallet balance.");
             return;
         }
         withdraw.setStatus(RequestStatus.FORWARDED);
@@ -178,7 +184,8 @@ public class WalletService {
                 ? "Withdrawal request could not be verified"
                 : action.rejectionReason());
         notifications.notifyUser(withdraw.getUser(), NotificationType.PAYMENT, "Withdraw rejected",
-                "Your withdraw request of " + amount(withdraw.getAmount()) + " was rejected. " + withdraw.getRejectionReason());
+                "Your withdraw request of " + amount(withdraw.getAmount()) + " was rejected. "
+                        + withdraw.getRejectionReason());
     }
 
     private String amount(BigDecimal value) {
@@ -197,7 +204,8 @@ public class WalletService {
         // 2. Check if user has participated in any match
         boolean hasJoinedMatch = participants.existsByUserId(user.getId());
 
-        // Award referrer when the referred player makes their first deposit OR plays their first match
+        // Award referrer when the referred player makes their first deposit OR plays
+        // their first match
         if (!hasApprovedDeposit && !hasJoinedMatch) {
             return;
         }

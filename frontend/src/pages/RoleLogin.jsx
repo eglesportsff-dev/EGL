@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
 import Alert from '../components/Alert';
 import { useAuth } from '../context/AuthContext';
@@ -48,6 +48,19 @@ export default function RoleLogin({ role = 'USER' }) {
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  const [slowLoading, setSlowLoading] = useState(false);
+
+  useEffect(() => {
+    let timer;
+    if (loading) {
+      timer = setTimeout(() => {
+        setSlowLoading(true);
+      }, 2500);
+    } else {
+      setSlowLoading(false);
+    }
+    return () => clearTimeout(timer);
+  }, [loading]);
 
   if (user?.role === role) {
     return <Navigate to={copy.home} replace />;
@@ -183,6 +196,12 @@ export default function RoleLogin({ role = 'USER' }) {
                 </button>
               </div>
               <Alert type="error">{error}</Alert>
+              {slowLoading && (
+                <div className="flex items-center gap-2 rounded-lg border border-amber-500/30 bg-amber-500/10 p-2.5 text-xs text-amber-300">
+                  <div className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-amber-400 border-t-transparent flex-shrink-0" />
+                  <span>🚀 Server is waking up from standby, please wait a moment...</span>
+                </div>
+              )}
               <button className="btn-fire w-full py-3 shadow-glow-fire" disabled={loading}>
                 {loading ? 'Checking...' : copy.title}
               </button>
@@ -218,6 +237,12 @@ export default function RoleLogin({ role = 'USER' }) {
                 />
               </div>
               <Alert type="error">{error}</Alert>
+              {slowLoading && (
+                <div className="flex items-center gap-2 rounded-lg border border-amber-500/30 bg-amber-500/10 p-2.5 text-xs text-amber-300">
+                  <div className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-amber-400 border-t-transparent flex-shrink-0" />
+                  <span>🚀 Server is waking up from standby, please wait a moment...</span>
+                </div>
+              )}
               <button className="btn-fire w-full py-3 shadow-glow-fire" disabled={loading}>
                 {loading ? 'Sending OTP to Gmail...' : 'Send Reset OTP'}
               </button>
@@ -303,6 +328,12 @@ export default function RoleLogin({ role = 'USER' }) {
                 </button>
               </div>
               <Alert type="error">{error}</Alert>
+              {slowLoading && (
+                <div className="flex items-center gap-2 rounded-lg border border-amber-500/30 bg-amber-500/10 p-2.5 text-xs text-amber-300">
+                  <div className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-amber-400 border-t-transparent flex-shrink-0" />
+                  <span>🚀 Server is waking up from standby, please wait a moment...</span>
+                </div>
+              )}
               <button className="btn-fire w-full py-3 shadow-glow-fire" disabled={loading}>
                 {loading ? 'Updating Password...' : 'Reset & Save Password'}
               </button>

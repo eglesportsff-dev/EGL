@@ -37,4 +37,19 @@ api.interceptors.response.use(
   }
 );
 
+let hasWarmedUp = false;
+
+export const warmupBackend = () => {
+  if (hasWarmedUp || typeof window === 'undefined') return;
+  hasWarmedUp = true;
+  try {
+    const healthUrl = apiBaseUrl.replace(/\/api\/?$/, '') + '/actuator/health';
+    fetch(healthUrl, { mode: 'no-cors', cache: 'no-store' }).catch(() => {
+      // Non-blocking background health check to pre-warm Render instance
+    });
+  } catch (err) {
+    // Non-blocking fail-safe
+  }
+};
+
 export default api;

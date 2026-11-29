@@ -22,7 +22,7 @@ public class ProfileService {
     private final String frontendOrigin;
 
     public ProfileService(UserRepository users, WalletTransactionRepository transactions,
-                          @Value("${app.frontend-origin:http://localhost:5173}") String frontendOrigin) {
+            @Value("${app.frontend-origin:http://localhost:5173}") String frontendOrigin) {
         this.users = users;
         this.transactions = transactions;
         this.frontendOrigin = frontendOrigin;
