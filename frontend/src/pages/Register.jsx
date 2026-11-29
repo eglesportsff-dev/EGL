@@ -96,7 +96,14 @@ export default function Register() {
               <input className="input" placeholder="UPI ID" value={form.upiId} onChange={(e) => setForm({ ...form, upiId: e.target.value })} required disabled={loading} />
               <input className="input" type="email" placeholder="Email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} required disabled={loading} />
               <input className="input" type="password" placeholder="Password" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} required disabled={loading} />
-              <input className="input" placeholder="Referral Code (Optional)" value={form.referralCode} onChange={(e) => setForm({ ...form, referralCode: e.target.value })} disabled={loading} />
+              <div>
+                <input className="input" placeholder="Referral Code (Optional)" value={form.referralCode} onChange={(e) => setForm({ ...form, referralCode: e.target.value })} disabled={loading} />
+                {form.referralCode && (
+                  <p className="mt-1 text-xs text-gold font-semibold flex items-center gap-1">
+                    <span>🎁</span> Referral code applied! You will get ₹5.00 signup bonus in your wallet upon verification.
+                  </p>
+                )}
+              </div>
             </>
           ) : (
             <input className="input" placeholder="6 digit OTP" value={form.otp} onChange={(e) => setForm({ ...form, otp: e.target.value })} required disabled={loading} />

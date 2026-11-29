@@ -172,6 +172,11 @@ public class MatchService {
         participant.setMatch(match);
         participant.setUser(user);
         participants.save(participant);
+        try {
+            walletService.checkAndProcessReferralReward(user);
+        } catch (Exception e) {
+            log.error("Failed to check referral reward on match join", e);
+        }
         notifications.notifyUser(user, NotificationType.MATCH, "Match joined",
                 "You are registered for " + match.getTitle() + ". Entry fee has been deducted.",
                 match.getId());
@@ -351,6 +356,11 @@ public class MatchService {
             participant.setMatch(match);
             participant.setUser(user);
             participants.save(participant);
+            try {
+                walletService.checkAndProcessReferralReward(user);
+            } catch (Exception e) {
+                log.error("Failed to check referral reward on team player registration", e);
+            }
         });
         notifications.notifyUsers(teamPlayers, NotificationType.MATCH,
                 "Team Registered",
@@ -406,6 +416,11 @@ public class MatchService {
         participant.setUser(invitee);
         participant.setTeam(invite.getTeam());
         participants.save(participant);
+        try {
+            walletService.checkAndProcessReferralReward(invitee);
+        } catch (Exception e) {
+            log.error("Failed to check referral reward on team invite accept", e);
+        }
         invite.setAccepted(true);
         invite.setAcceptedAt(Instant.now());
         invite.setResponseNote(cleanNote(responseNote));
@@ -704,6 +719,7 @@ public class MatchService {
                             "Match completed",
                             "You can be better next time."));
             match.setActive(false);
+            matches.saveAndFlush(match);
             recordReview(match, controller, winnerSummary, rewardsUpdated, pointsUpdated, positionsUpdated);
             
             for (MatchParticipant p : enrollments) {
@@ -762,6 +778,7 @@ public class MatchService {
                         "You can be better next time."));
 
         match.setActive(false);
+        matches.saveAndFlush(match);
         recordReview(match, controller, winnerSummary, rewardsUpdated, pointsUpdated, positionsUpdated);
 
         for (MatchParticipant p : enrollments) {

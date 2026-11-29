@@ -2,13 +2,16 @@ import { useEffect, useState } from 'react';
 import Alert from '../components/Alert';
 import StatCard from '../components/StatCard';
 import { getProfile, updateProfile } from '../services/tournamentService';
+import { useAuth } from '../context/AuthContext';
 import { money } from '../utils/format';
 
-
 export default function Profile() {
+  const { updateUser } = useAuth();
   const [profile, setProfile] = useState(null);
   const [upiId, setUpiId] = useState('');
   const [message, setMessage] = useState('');
+  const [isError, setIsError] = useState(false);
+  const [saving, setSaving] = useState(false);
 
   useEffect(() => {
     getProfile()
@@ -16,17 +19,31 @@ export default function Profile() {
         setProfile(data);
         setUpiId(data.upiId || '');
       })
-      .catch((err) => setMessage(err.message));
+      .catch((err) => {
+        setIsError(true);
+        setMessage(err.message);
+      });
   }, []);
 
   const save = async (event) => {
     event.preventDefault();
+    setSaving(true);
+    setIsError(false);
+    setMessage('');
     try {
-      const data = await updateProfile({ upiId });
+      const data = await updateProfile({ upiId: upiId.trim() });
       setProfile(data);
-      setMessage('UPI ID updated');
+      setUpiId(data.upiId || '');
+      if (updateUser) {
+        updateUser({ upiId: data.upiId });
+      }
+      setIsError(false);
+      setMessage('UPI ID successfully updated and saved.');
     } catch (err) {
-      setMessage(err.message);
+      setIsError(true);
+      setMessage(err.message || 'Failed to update UPI ID');
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -69,8 +86,10 @@ export default function Profile() {
             Editable UPI ID
             <input className="input mt-1" value={upiId} onChange={(e) => setUpiId(e.target.value)} required />
           </label>
-          <button className="btn-primary w-full sm:w-auto">Save UPI ID</button>
-          <Alert>{message}</Alert>
+          <button className="btn-primary w-full sm:w-auto" disabled={saving}>
+            {saving ? 'Saving...' : 'Save UPI ID'}
+          </button>
+          <Alert type={isError ? 'error' : 'success'}>{message}</Alert>
         </form>
       </section>
     </div>

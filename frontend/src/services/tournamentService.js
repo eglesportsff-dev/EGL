@@ -21,6 +21,7 @@ export const getPointTable = (id = 1) => api.get(`/tournament/${id}/point-table`
 export const getUpdates = () => api.get('/tournaments/updates').then((r) => r.data);
 export const getProfile = () => api.get('/profile').then((r) => r.data);
 export const updateProfile = (payload) => api.put('/profile', payload).then((r) => r.data);
+export const getReferralStats = () => api.get('/profile/referrals').then((r) => r.data);
 export const approveDeposit = (payload) => api.post('/controller/deposit/approve', payload).then((r) => r.data);
 export const rejectDeposit = (payload) => api.post('/controller/deposit/reject', payload).then((r) => r.data);
 export const verifyWithdraw = (payload) => api.post('/controller/withdraw/verify', payload).then((r) => r.data);

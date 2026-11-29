@@ -145,6 +145,17 @@ public class AppDtos {
                                  BigDecimal rewardDistribution,
                                  BigDecimal referralSignUpBonus, BigDecimal referralAcquisitionRewards) {}
 
+    public record ReferralFriendRow(String username, String gameUid, Instant joinedAt, boolean rewardPaid) {}
+
+    public record ReferralSummaryDto(
+            String referralCode,
+            String referralLink,
+            long totalReferred,
+            long rewardsPaidCount,
+            BigDecimal totalEarned,
+            List<ReferralFriendRow> referredFriends
+    ) {}
+
     public record NotificationSummary(Long id, NotificationType type, String title, String message,
                                       boolean seen, Instant createdAt, Long referenceId) {}
 

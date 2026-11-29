@@ -193,17 +193,16 @@ public class WalletService {
 
         // 1. Check if user has at least one approved deposit
         boolean hasApprovedDeposit = deposits.existsByUserIdAndStatus(user.getId(), RequestStatus.APPROVED);
-        if (!hasApprovedDeposit) {
+
+        // 2. Check if user has participated in any match
+        boolean hasJoinedMatch = participants.existsByUserId(user.getId());
+
+        // Award referrer when the referred player makes their first deposit OR plays their first match
+        if (!hasApprovedDeposit && !hasJoinedMatch) {
             return;
         }
 
-        // 2. Check if user has participated in at least one finished match (match.active = false)
-        boolean hasCompletedMatch = participants.existsByUserIdAndMatchActiveFalse(user.getId());
-        if (!hasCompletedMatch) {
-            return;
-        }
-
-        // Both conditions met! Let's award the referrer
+        // Conditions met! Award the referrer
         User referrer = users.findById(user.getReferredById()).orElse(null);
         if (referrer != null) {
             referrer.setWalletBalance(referrer.getWalletBalance().add(BigDecimal.valueOf(8.00)));
@@ -217,7 +216,7 @@ public class WalletService {
             transactions.save(tx);
 
             notifications.notifyUser(referrer, NotificationType.PAYMENT, "Referral Reward Earned",
-                    "You have earned Rs 8.00 referral reward for referring " + user.getUsername() + " who completed a deposit and played their first match!");
+                    "You have earned Rs 8.00 referral reward for referring " + user.getUsername() + "!");
         }
 
         user.setReferralPaid(true);

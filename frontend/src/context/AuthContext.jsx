@@ -37,7 +37,16 @@ export function AuthProvider({ children }) {
     setUser(null);
   };
 
-  const value = useMemo(() => ({ user, signIn, logout, isAuthed: Boolean(user) }), [user]);
+  const updateUser = (updatedFields) => {
+    setUser((prev) => {
+      if (!prev) return null;
+      const updated = { ...prev, ...updatedFields };
+      sessionStorage.setItem('user', JSON.stringify(updated));
+      return updated;
+    });
+  };
+
+  const value = useMemo(() => ({ user, signIn, logout, updateUser, isAuthed: Boolean(user) }), [user]);
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 

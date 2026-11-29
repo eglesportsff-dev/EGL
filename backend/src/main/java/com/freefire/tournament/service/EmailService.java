@@ -64,10 +64,12 @@ public class EmailService {
     }
 
     private void sendOtpEmail(String to, String otp, String subject, String headerSubtitle,
-                              String instructionText, String consoleLabel) {
-        System.out.println("\nEmailService: Preparing to send " + consoleLabel + " to " + to + " using sender " + fromAddress);
+            String instructionText, String consoleLabel) {
+        System.out.println(
+                "\nEmailService: Preparing to send " + consoleLabel + " to " + to + " using sender " + fromAddress);
 
-        // Always log OTP to server console so admins / developers can see it even if mail provider is down
+        // Always log OTP to server console so admins / developers can see it even if
+        // mail provider is down
         logConsoleOtp(to, otp, consoleLabel);
 
         if (apiKey.isBlank() && mailUsername.isBlank()) {
@@ -80,12 +82,14 @@ public class EmailService {
         CompletableFuture.runAsync(() -> {
             boolean sent = false;
 
-            // Strategy 1: If key starts with "xkeysib-" or if not an SMTP key, attempt Brevo REST API
+            // Strategy 1: If key starts with "xkeysib-" or if not an SMTP key, attempt
+            // Brevo REST API
             if (apiKey.startsWith("xkeysib-") || (!apiKey.startsWith("xsmtpsib-") && !apiKey.isBlank())) {
                 sent = sendViaBrevoRestApi(to, otp, subject, headerSubtitle, instructionText);
             }
 
-            // Strategy 2: If Brevo REST API failed or key is an SMTP key ("xsmtpsib-"), attempt SMTP relay
+            // Strategy 2: If Brevo REST API failed or key is an SMTP key ("xsmtpsib-"),
+            // attempt SMTP relay
             if (!sent && mailSender != null && (!apiKey.isBlank() || !mailUsername.isBlank())) {
                 sent = sendViaSmtpRelay(to, otp, subject, instructionText);
             }
@@ -97,7 +101,8 @@ public class EmailService {
         });
     }
 
-    private boolean sendViaBrevoRestApi(String to, String otp, String subject, String headerSubtitle, String instructionText) {
+    private boolean sendViaBrevoRestApi(String to, String otp, String subject, String headerSubtitle,
+            String instructionText) {
         try {
             System.out.println(
                     "EmailService: Attempting delivery via Brevo REST API (https://api.brevo.com/v3/smtp/email)...");

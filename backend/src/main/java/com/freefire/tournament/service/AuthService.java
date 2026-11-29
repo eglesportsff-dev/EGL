@@ -83,10 +83,11 @@ public class AuthService {
         // Check if referral code is provided
         if (request.referralCode() != null && !request.referralCode().isBlank()) {
             String refCode = request.referralCode().trim();
-            if (!users.findByUid(refCode).isPresent()) {
-                throw new ApiException(HttpStatus.BAD_REQUEST, "Invalid referral code");
-            }
-            pending.setReferralCode(refCode);
+            User referrer = users.findByUidIgnoreCase(refCode)
+                    .or(() -> users.findByGameUidIgnoreCase(refCode))
+                    .or(() -> users.findByUsernameIgnoreCase(refCode))
+                    .orElseThrow(() -> new ApiException(HttpStatus.BAD_REQUEST, "Invalid referral code: " + refCode));
+            pending.setReferralCode(referrer.getUid());
         } else {
             pending.setReferralCode(null);
         }
@@ -129,7 +130,9 @@ public class AuthService {
         
         User referrer = null;
         if (pending.getReferralCode() != null && !pending.getReferralCode().isBlank()) {
-            referrer = users.findByUid(pending.getReferralCode()).orElse(null);
+            referrer = users.findByUidIgnoreCase(pending.getReferralCode())
+                    .or(() -> users.findByGameUidIgnoreCase(pending.getReferralCode()))
+                    .orElse(null);
             if (referrer != null) {
                 user.setReferredById(referrer.getId());
                 user.setWalletBalance(BigDecimal.valueOf(5.00));
@@ -149,6 +152,9 @@ public class AuthService {
 
             notifications.notifyUser(user, NotificationType.PAYMENT, "Sign-up Bonus Credited",
                     "Rs 5.00 referral bonus has been added to your wallet.");
+
+            notifications.notifyUser(referrer, NotificationType.PAYMENT, "New Friend Joined via Referral!",
+                    user.getUsername() + " joined using your referral code! You will receive Rs 8.00 reward when they make their first deposit or play a match.");
         }
 
         // Delete the pending registration record

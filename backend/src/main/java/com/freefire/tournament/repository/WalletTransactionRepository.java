@@ -15,6 +15,10 @@ public interface WalletTransactionRepository extends JpaRepository<WalletTransac
     @Query("select coalesce(sum(w.amount), 0) from WalletTransaction w where w.type = :type")
     BigDecimal sumByType(TransactionType type);
 
+    @Query("select coalesce(sum(w.amount), 0) from WalletTransaction w where w.user.id = :userId and w.type = :type")
+    BigDecimal sumByUserIdAndType(@org.springframework.data.repository.query.Param("userId") Long userId,
+                                  @org.springframework.data.repository.query.Param("type") TransactionType type);
+
     long countByTypeIn(Collection<TransactionType> types);
 
     void deleteByTypeIn(Collection<TransactionType> types);
