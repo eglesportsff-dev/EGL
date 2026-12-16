@@ -443,7 +443,7 @@ export default function Landing() {
 
             <div className="flex flex-wrap items-center gap-3 shrink-0">
               <a
-                href="https://t.me/+qgPNUKGt9m5mOTZl"
+                href="https://t.me/EliteGrindeSports"
                 target="_blank"
                 rel="noopener noreferrer"
                 className="inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-sky-500 to-blue-600 px-6 py-3 text-sm font-black text-white shadow-[0_0_20px_rgba(14,165,233,0.4)] transition hover:brightness-110 active:scale-95"
@@ -469,21 +469,21 @@ export default function Landing() {
             <div className="relative mt-6 pt-5 border-t border-sky-500/20 flex flex-col sm:flex-row items-center gap-5 bg-black/50 rounded-2xl p-4 sm:p-5">
               <img
                 src={telegramQr}
-                alt="Scan to join Nexus on Telegram"
-                className="h-36 w-36 rounded-xl border-2 border-sky-500/40 shadow-glow bg-white p-1"
+                alt="Scan to join @EliteGrindeSports on Telegram"
+                className="h-36 w-36 rounded-xl border-2 border-sky-500/40 shadow-glow object-cover"
               />
               <div className="text-center sm:text-left space-y-1">
                 <p className="text-base font-black text-white">Scan with phone camera</p>
                 <p className="text-xs sm:text-sm text-slate-300">
-                  Instantly opens the <b>Nexus Free Fire</b> channel invite on your phone Telegram app.
+                  Instantly opens <b>@EliteGrindeSports</b> channel on your phone Telegram app.
                 </p>
                 <a
-                  href="https://t.me/+qgPNUKGt9m5mOTZl"
+                  href="https://t.me/EliteGrindeSports"
                   target="_blank"
                   rel="noopener noreferrer"
                   className="text-xs sm:text-sm text-sky-400 font-mono font-bold hover:underline inline-block mt-1"
                 >
-                  Join Nexus Telegram →
+                  Join @EliteGrindeSports →
                 </a>
               </div>
             </div>
@@ -645,7 +645,7 @@ export default function Landing() {
             <div className="mt-3 space-y-2 text-xs text-slate-400">
               <p className="font-bold text-slate-300">Join our official channel:</p>
               <a
-                href="https://t.me/+qgPNUKGt9m5mOTZl"
+                href="https://t.me/EliteGrindeSports"
                 target="_blank"
                 rel="noopener noreferrer"
                 className="inline-flex items-center gap-1.5 rounded-lg bg-sky-500/15 border border-sky-500/30 px-3 py-1.5 text-xs font-bold text-sky-300 hover:bg-sky-500/25 transition"
