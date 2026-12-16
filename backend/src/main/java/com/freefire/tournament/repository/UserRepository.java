@@ -24,9 +24,6 @@ public interface UserRepository extends JpaRepository<User, Long> {
     List<User> findByRole(Role role);
     Page<User> findByRoleOrderByCreatedAtDesc(Role role, Pageable pageable);
     List<User> findByRoleOrderByWinningPointsDesc(Role role, Pageable pageable);
-    List<User> findByReferredByIdOrderByCreatedAtDesc(Long referredById);
-    long countByReferredById(Long referredById);
-    long countByReferredByIdAndReferralPaidTrue(Long referredById);
 
     @Query("SELECT u FROM User u WHERE u.role = :role AND u.id <> :excludeId " +
            "AND (:search = '' OR LOWER(u.username) LIKE LOWER(CONCAT('%', :search, '%')) OR LOWER(u.gameUid) LIKE LOWER(CONCAT('%', :search, '%'))) " +

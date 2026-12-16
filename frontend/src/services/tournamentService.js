@@ -10,9 +10,6 @@ export const joinMatch = (matchId) => api.post('/matches/join', { matchId }).the
 export const validateTeamJoin = (payload) => api.post('/matches/team/validate', payload).then((r) => r.data);
 export const joinTeam = (payload) => api.post('/matches/join-team', payload).then((r) => r.data);
 export const acceptTeamInvite = (payload) => api.post('/matches/invite/accept', payload).then((r) => r.data);
-export const getFriendInvites = () => api.get('/matches/friend-invites').then((r) => r.data);
-export const acceptFriendInvite = (payload) => api.post('/matches/friend-invites/accept', payload).then((r) => r.data);
-export const rejectFriendInvite = (payload) => api.post('/matches/friend-invites/reject', payload).then((r) => r.data);
 export const getControllerOverview = () => api.get('/matches/overview').then((r) => r.data);
 export const deposit = (payload) => api.post('/wallet/deposit', payload).then((r) => r.data);
 export const withdraw = (payload) => api.post('/wallet/withdraw', payload).then((r) => r.data);
@@ -21,7 +18,6 @@ export const getPointTable = (id = 1) => api.get(`/tournament/${id}/point-table`
 export const getUpdates = () => api.get('/tournaments/updates').then((r) => r.data);
 export const getProfile = () => api.get('/profile').then((r) => r.data);
 export const updateProfile = (payload) => api.put('/profile', payload).then((r) => r.data);
-export const getReferralStats = () => api.get('/profile/referrals').then((r) => r.data);
 export const approveDeposit = (payload) => api.post('/controller/deposit/approve', payload).then((r) => r.data);
 export const rejectDeposit = (payload) => api.post('/controller/deposit/reject', payload).then((r) => r.data);
 export const verifyWithdraw = (payload) => api.post('/controller/withdraw/verify', payload).then((r) => r.data);
@@ -69,11 +65,6 @@ export const getActivePlayers = (page = 0, size = 10, search = '') => {
 
   return api.get(`/players/active?${params.toString()}`).then((r) => r.data);
 };
-export const sendMessage = (payload) => api.post('/players/messages/send', payload).then((r) => r.data);
-export const getMessages = (userId) => api.get(`/players/messages/${userId}`).then((r) => r.data);
-export const deleteConversation = (userId) => api.delete(`/players/messages/${userId}`).then((r) => r.data);
-export const markMessagesRead = (userId) => api.post(`/players/messages/${userId}/read`).then((r) => r.data);
-export const getConversations = () => api.get('/players/conversations').then((r) => r.data);
 
 export const getGlobalMessages = () => api.get('/community/messages').then((r) => r.data);
 export const sendGlobalMessage = (content) => api.post('/community/messages/send', content, { headers: { 'Content-Type': 'text/plain' } }).then((r) => r.data);

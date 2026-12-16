@@ -56,21 +56,6 @@ public class MatchController {
         return matchService.acceptTeamInvite(request.matchId(), currentUser.get());
     }
 
-    @GetMapping("/friend-invites")
-    public List<FriendInviteRow> friendInvites() {
-        return matchService.friendInvites(currentUser.get());
-    }
-
-    @PostMapping("/friend-invites/accept")
-    public MessageResponse acceptFriendInvite(@Valid @RequestBody InviteActionRequest request) {
-        return matchService.acceptTeamInvite(request, currentUser.get());
-    }
-
-    @PostMapping("/friend-invites/reject")
-    public MessageResponse rejectFriendInvite(@Valid @RequestBody InviteActionRequest request) {
-        return matchService.rejectTeamInvite(request, currentUser.get());
-    }
-
     @GetMapping("/overview")
     public ControllerDashboardOverview overview() {
         return matchService.controllerOverview(currentUser.get());

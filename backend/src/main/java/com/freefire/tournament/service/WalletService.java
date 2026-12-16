@@ -7,7 +7,6 @@ import com.freefire.tournament.repository.DepositRequestRepository;
 import com.freefire.tournament.repository.UserRepository;
 import com.freefire.tournament.repository.WalletTransactionRepository;
 import com.freefire.tournament.repository.WithdrawRequestRepository;
-import com.freefire.tournament.repository.MatchParticipantRepository;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -22,17 +21,15 @@ public class WalletService {
     private final WalletTransactionRepository transactions;
     private final UserRepository users;
     private final NotificationService notifications;
-    private final MatchParticipantRepository participants;
 
     public WalletService(DepositRequestRepository deposits, WithdrawRequestRepository withdrawals,
             WalletTransactionRepository transactions, UserRepository users,
-            NotificationService notifications, MatchParticipantRepository participants) {
+            NotificationService notifications) {
         this.deposits = deposits;
         this.withdrawals = withdrawals;
         this.transactions = transactions;
         this.users = users;
         this.notifications = notifications;
-        this.participants = participants;
     }
 
     @Transactional
@@ -101,12 +98,6 @@ public class WalletService {
         transactions.save(tx);
         notifications.notifyUser(user, NotificationType.PAYMENT, "Deposit approved",
                 amount(deposit.getAmount()) + " has been added to your wallet. " + deposit.getNote());
-
-        try {
-            checkAndProcessReferralReward(user);
-        } catch (Exception e) {
-            System.err.println("Failed to process referral reward: " + e.getMessage());
-        }
     }
 
     @Transactional
@@ -190,44 +181,5 @@ public class WalletService {
 
     private String amount(BigDecimal value) {
         return "Rs " + value;
-    }
-
-    @Transactional
-    public void checkAndProcessReferralReward(User user) {
-        if (user == null || user.getReferredById() == null || user.isReferralPaid()) {
-            return;
-        }
-
-        // 1. Check if user has at least one approved deposit
-        boolean hasApprovedDeposit = deposits.existsByUserIdAndStatus(user.getId(), RequestStatus.APPROVED);
-
-        // 2. Check if user has participated in any match
-        boolean hasJoinedMatch = participants.existsByUserId(user.getId());
-
-        // Award referrer when the referred player makes their first deposit OR plays
-        // their first match
-        if (!hasApprovedDeposit && !hasJoinedMatch) {
-            return;
-        }
-
-        // Conditions met! Award the referrer
-        User referrer = users.findById(user.getReferredById()).orElse(null);
-        if (referrer != null) {
-            referrer.setWalletBalance(referrer.getWalletBalance().add(BigDecimal.valueOf(8.00)));
-            users.save(referrer);
-
-            WalletTransaction tx = new WalletTransaction();
-            tx.setUser(referrer);
-            tx.setType(TransactionType.REFERRAL_REWARD);
-            tx.setAmount(BigDecimal.valueOf(8.00));
-            tx.setNote("Referral reward: " + user.getUsername() + " active");
-            transactions.save(tx);
-
-            notifications.notifyUser(referrer, NotificationType.PAYMENT, "Referral Reward Earned",
-                    "You have earned Rs 8.00 referral reward for referring " + user.getUsername() + "!");
-        }
-
-        user.setReferralPaid(true);
-        users.save(user);
     }
 }

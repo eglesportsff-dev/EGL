@@ -92,5 +92,9 @@ public class DataInitializer implements CommandLineRunner {
                 add constraint user_notifications_type_check
                 check (type in ('PAYMENT', 'MATCH', 'UPDATE'))
                 """);
+        jdbc.execute("drop table if exists player_messages cascade");
+        jdbc.execute("alter table if exists users drop column if exists referred_by_id");
+        jdbc.execute("alter table if exists users drop column if exists referral_paid");
+        jdbc.execute("alter table if exists pending_registrations drop column if exists referral_code");
     }
 }

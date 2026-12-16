@@ -39,12 +39,12 @@ public class MatchService {
     private final TeamRepository teams;
     private final UserRepository users;
     private final NotificationService notifications;
-    private final WalletService walletService;
 
-    public MatchService(MatchRepository matches, ControllerReviewRepository controllerReviews, WalletTransactionRepository transactions,
-                        MatchParticipantRepository participants, TeamInviteRepository invites,
-                        TeamMemberRepository teamMembers, TeamRepository teams,
-                        UserRepository users, NotificationService notifications, WalletService walletService) {
+    public MatchService(MatchRepository matches, ControllerReviewRepository controllerReviews,
+            WalletTransactionRepository transactions,
+            MatchParticipantRepository participants, TeamInviteRepository invites,
+            TeamMemberRepository teamMembers, TeamRepository teams,
+            UserRepository users, NotificationService notifications) {
         this.matches = matches;
         this.controllerReviews = controllerReviews;
         this.transactions = transactions;
@@ -54,7 +54,6 @@ public class MatchService {
         this.teams = teams;
         this.users = users;
         this.notifications = notifications;
-        this.walletService = walletService;
     }
 
     public List<MatchSummary> activeMatches(int limit) {
@@ -172,11 +171,6 @@ public class MatchService {
         participant.setMatch(match);
         participant.setUser(user);
         participants.save(participant);
-        try {
-            walletService.checkAndProcessReferralReward(user);
-        } catch (Exception e) {
-            log.error("Failed to check referral reward on match join", e);
-        }
         notifications.notifyUser(user, NotificationType.MATCH, "Match joined",
                 "You are registered for " + match.getTitle() + ". Entry fee has been deducted.",
                 match.getId());
@@ -190,7 +184,8 @@ public class MatchService {
             throw new ApiException(HttpStatus.BAD_REQUEST, "Registration Closed");
         }
         if (!match.isTeamOnly()) {
-            throw new ApiException(HttpStatus.BAD_REQUEST, "This match is open registration. Register directly without player UIDs.");
+            throw new ApiException(HttpStatus.BAD_REQUEST,
+                    "This match is open registration. Register directly without player UIDs.");
         }
         int requiredTeamSize = teamSize(match.getVariant());
         if (requiredTeamSize <= 1) {
@@ -198,50 +193,57 @@ public class MatchService {
         }
         ensureSeatsAvailable(match, requiredTeamSize);
         if (participants.existsByMatchIdAndUserId(match.getId(), requester.getId())) {
-            return new TeamValidationResult(false, List.of(), alreadyRegisteredMessage(match.getId(), requester.getId()));
+            return new TeamValidationResult(false, List.of(),
+                    alreadyRegisteredMessage(match.getId(), requester.getId()));
         }
         int requiredInvitees = requiredTeamSize - 1;
         List<String> otherUids = normalizedUids(request.playerUids());
-        log.info("validateTeamJoin: matchId={}, requesterGameUid={}, otherUids={}", match.getId(), requester.getGameUid(), otherUids);
+        log.info("validateTeamJoin: matchId={}, requesterGameUid={}, otherUids={}", match.getId(),
+                requester.getGameUid(), otherUids);
         otherUids.forEach(uid -> {
             var present = users.findByGameUid(uid).isPresent();
             log.info("validateTeamJoin: lookup gameUid='{}' present={}", uid, present);
         });
         if (otherUids.size() != requiredInvitees) {
-            throw new ApiException(HttpStatus.BAD_REQUEST, "This match requires exactly " + requiredInvitees + " other player UID" + (requiredInvitees == 1 ? "." : "s."));
+            throw new ApiException(HttpStatus.BAD_REQUEST, "This match requires exactly " + requiredInvitees
+                    + " other player UID" + (requiredInvitees == 1 ? "." : "s."));
         }
         if (new LinkedHashSet<>(otherUids).size() != otherUids.size()) {
             return new TeamValidationResult(false, List.of(), "Each invited player UID must be unique.");
         }
         if (otherUids.stream().anyMatch(uid -> uid.equalsIgnoreCase(requester.getGameUid()))) {
-            return new TeamValidationResult(false, List.of(requester.getGameUid()), "Do not enter your own Gaming UID. You are added as the team leader automatically.");
+            return new TeamValidationResult(false, List.of(requester.getGameUid()),
+                    "Do not enter your own Gaming UID. You are added as the team leader automatically.");
         }
         List<String> missing = otherUids.stream()
-            .filter(uid -> users.findByGameUid(uid).isEmpty() && users.findByUid(uid).isEmpty())
-            .toList();
+                .filter(uid -> users.findByGameUid(uid).isEmpty() && users.findByUid(uid).isEmpty())
+                .toList();
         if (!missing.isEmpty()) {
             return new TeamValidationResult(false, missing,
                     "The following player UIDs are not registered: " + String.join(", ", missing));
         }
         List<String> alreadyApplied = otherUids.stream()
-            .map(uid -> users.findByGameUid(uid).or(() -> users.findByUid(uid)).get())
-            .filter(user -> participants.existsByMatchIdAndUserId(match.getId(), user.getId()))
-            .map(user -> user.getGameUid() == null ? user.getUid() : user.getGameUid())
-            .toList();
+                .map(uid -> users.findByGameUid(uid).or(() -> users.findByUid(uid)).get())
+                .filter(user -> participants.existsByMatchIdAndUserId(match.getId(), user.getId()))
+                .map(user -> user.getGameUid() == null ? user.getUid() : user.getGameUid())
+                .toList();
         if (!alreadyApplied.isEmpty()) {
             return new TeamValidationResult(false, alreadyApplied,
                     "Already applied in this match: " + String.join(", ", alreadyApplied));
         }
         List<String> pendingInvites = otherUids.stream()
-            .map(uid -> users.findByGameUid(uid).or(() -> users.findByUid(uid)).get())
-            .filter(user -> invites.findByMatchIdAndInviteeIdAndAcceptedFalseAndRejectedFalse(match.getId(), user.getId()).isPresent())
-            .map(user -> user.getGameUid() == null ? user.getUid() : user.getGameUid())
-            .toList();
+                .map(uid -> users.findByGameUid(uid).or(() -> users.findByUid(uid)).get())
+                .filter(user -> invites
+                        .findByMatchIdAndInviteeIdAndAcceptedFalseAndRejectedFalse(match.getId(), user.getId())
+                        .isPresent())
+                .map(user -> user.getGameUid() == null ? user.getUid() : user.getGameUid())
+                .toList();
         if (!pendingInvites.isEmpty()) {
             return new TeamValidationResult(false, pendingInvites,
                     "Invite already pending for this match: " + String.join(", ", pendingInvites));
         }
-        return new TeamValidationResult(true, List.of(), "All player UIDs are registered. Send invite requests to continue.");
+        return new TeamValidationResult(true, List.of(),
+                "All player UIDs are registered. Send invite requests to continue.");
     }
 
     @Transactional
@@ -266,10 +268,10 @@ public class MatchService {
             return teams.save(created);
         });
         List<User> invitees = normalizedUids(request.playerUids()).stream()
-            .map(uid -> users.findByGameUid(uid)
-                .or(() -> users.findByUid(uid))
-                .orElseThrow(() -> new ApiException(HttpStatus.BAD_REQUEST, "Player UID not found: " + uid)))
-            .toList();
+                .map(uid -> users.findByGameUid(uid)
+                        .or(() -> users.findByUid(uid))
+                        .orElseThrow(() -> new ApiException(HttpStatus.BAD_REQUEST, "Player UID not found: " + uid)))
+                .toList();
         var leader = requester;
         if (participants.existsByMatchIdAndUserId(match.getId(), leader.getId())) {
             throw new ApiException(HttpStatus.BAD_REQUEST, alreadyRegisteredMessage(match.getId(), leader.getId()));
@@ -285,7 +287,8 @@ public class MatchService {
         invitees.forEach(player -> invites.findByMatchIdAndInviteeId(match.getId(), player.getId())
                 .filter(existingInvite -> !existingInvite.isRejected())
                 .ifPresent(existingInvite -> {
-                    throw new ApiException(HttpStatus.BAD_REQUEST, "Invite already exists for this player. Ask them to accept from Matching Friends.");
+                    throw new ApiException(HttpStatus.BAD_REQUEST,
+                            "Invite already exists for this player. Ask them to accept from Notifications.");
                 }));
         deductEntryFee(match, leader, "Team entry fee: " + match.getTitle() + " (" + team.getName() + ")");
         ensureTeamMember(team, leader);
@@ -316,31 +319,36 @@ public class MatchService {
             String noteText = cleanNote(request.note()).isBlank() ? "" : " Note: " + cleanNote(request.note());
             notifications.notifyUser(player, NotificationType.MATCH,
                     "Team Match Invitation",
-                    leader.getUsername() + " invited you to team '" + team.getName() + "' for match '" + match.getTitle() + "'." + noteText,
+                    leader.getUsername() + " invited you to team '" + team.getName() + "' for match '"
+                            + match.getTitle() + "'." + noteText,
                     match.getId());
         });
         notifications.notifyUser(leader, NotificationType.MATCH,
                 "Team invitations sent",
-                "Your team invitation for '" + team.getName() + "' has been sent. Members can accept from Matching With Friends.",
+                "Your team invitation for '" + team.getName()
+                        + "' has been sent. Members can accept from Notifications.",
                 match.getId());
-        return new MessageResponse("Team invitations sent. Each invited player must accept from notifications to complete registration.");
+        return new MessageResponse(
+                "Team invitations sent. Each invited player must accept from notifications to complete registration.");
     }
 
     private MessageResponse registerTeamMembers(TeamJoinRequest request, User requester) {
         GameMatch match = matches.findById(request.matchId())
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Match not found"));
         List<User> teamPlayers = request.playerUids().stream()
-            .map(uid -> users.findByGameUid(uid)
-                .or(() -> users.findByUid(uid))
-                .orElseThrow(() -> new ApiException(HttpStatus.BAD_REQUEST, "Player UID not found: " + uid)))
-            .toList();
+                .map(uid -> users.findByGameUid(uid)
+                        .or(() -> users.findByUid(uid))
+                        .orElseThrow(() -> new ApiException(HttpStatus.BAD_REQUEST, "Player UID not found: " + uid)))
+                .toList();
         teamPlayers.forEach(user -> {
             String resolvedUid = user.getGameUid() == null ? user.getUid() : user.getGameUid();
             if (participants.existsByMatchIdAndUserId(match.getId(), user.getId())) {
-                throw new ApiException(HttpStatus.BAD_REQUEST, "Player already registered for this match: " + resolvedUid);
+                throw new ApiException(HttpStatus.BAD_REQUEST,
+                        "Player already registered for this match: " + resolvedUid);
             }
             if (user.getWalletBalance().compareTo(match.getEntryFee()) < 0) {
-                throw new ApiException(HttpStatus.BAD_REQUEST, "The following players have insufficient wallet balance: " + resolvedUid);
+                throw new ApiException(HttpStatus.BAD_REQUEST,
+                        "The following players have insufficient wallet balance: " + resolvedUid);
             }
         });
         teamPlayers.forEach(user -> {
@@ -356,15 +364,11 @@ public class MatchService {
             participant.setMatch(match);
             participant.setUser(user);
             participants.save(participant);
-            try {
-                walletService.checkAndProcessReferralReward(user);
-            } catch (Exception e) {
-                log.error("Failed to check referral reward on team player registration", e);
-            }
         });
         notifications.notifyUsers(teamPlayers, NotificationType.MATCH,
                 "Team Registered",
-                "Your team '" + request.teamName() + "' has been registered for " + match.getTitle() + ". Entry fees have been deducted.",
+                "Your team '" + request.teamName() + "' has been registered for " + match.getTitle()
+                        + ". Entry fees have been deducted.",
                 match.getId());
         return new MessageResponse("Team registered successfully. Entry fees have been deducted from all players.");
     }
@@ -379,16 +383,12 @@ public class MatchService {
 
     @Transactional
     public MessageResponse acceptTeamInvite(Long matchId, User invitee) {
-        TeamInvite invite = invites.findTopByMatchIdAndInviteeIdAndAcceptedFalseAndRejectedFalseOrderByCreatedAtDesc(matchId, invitee.getId())
-                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "No pending team invite found for this match."));
+        TeamInvite invite = invites
+                .findTopByMatchIdAndInviteeIdAndAcceptedFalseAndRejectedFalseOrderByCreatedAtDesc(matchId,
+                        invitee.getId())
+                .orElseThrow(
+                        () -> new ApiException(HttpStatus.NOT_FOUND, "No pending team invite found for this match."));
         return acceptTeamInvite(invite, invitee, null);
-    }
-
-    @Transactional
-    public MessageResponse acceptTeamInvite(InviteActionRequest request, User invitee) {
-        TeamInvite invite = invites.findByIdAndInviteeId(request.inviteId(), invitee.getId())
-                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "No invite found."));
-        return acceptTeamInvite(invite, invitee, request.note());
     }
 
     private MessageResponse acceptTeamInvite(TeamInvite invite, User invitee, String responseNote) {
@@ -409,18 +409,14 @@ public class MatchService {
         if (participants.existsByMatchIdAndUserId(match.getId(), invitee.getId())) {
             throw new ApiException(HttpStatus.BAD_REQUEST, alreadyRegisteredMessage(match.getId(), invitee.getId()));
         }
-        deductEntryFee(match, invitee, "Team entry fee accepted: " + match.getTitle() + " (" + invite.getTeam().getName() + ")");
+        deductEntryFee(match, invitee,
+                "Team entry fee accepted: " + match.getTitle() + " (" + invite.getTeam().getName() + ")");
         ensureTeamMember(invite.getTeam(), invitee);
         MatchParticipant participant = new MatchParticipant();
         participant.setMatch(match);
         participant.setUser(invitee);
         participant.setTeam(invite.getTeam());
         participants.save(participant);
-        try {
-            walletService.checkAndProcessReferralReward(invitee);
-        } catch (Exception e) {
-            log.error("Failed to check referral reward on team invite accept", e);
-        }
         invite.setAccepted(true);
         invite.setAcceptedAt(Instant.now());
         invite.setResponseNote(cleanNote(responseNote));
@@ -429,7 +425,8 @@ public class MatchService {
                 "Team member accepted",
                 invitee.getUsername() + " accepted your team invite for " + match.getTitle() + ".",
                 match.getId());
-        long pending = invites.countByMatchIdAndTeamIdAndAcceptedFalseAndRejectedFalse(match.getId(), invite.getTeam().getId());
+        long pending = invites.countByMatchIdAndTeamIdAndAcceptedFalseAndRejectedFalse(match.getId(),
+                invite.getTeam().getId());
         if (pending == 0) {
             List<User> allTeam = invites.findByMatchIdAndTeamId(match.getId(), invite.getTeam().getId()).stream()
                     .filter(TeamInvite::isAccepted)
@@ -447,53 +444,12 @@ public class MatchService {
         return new MessageResponse("Invite accepted and your entry fee has been deducted.");
     }
 
-    @Transactional
-    public MessageResponse rejectTeamInvite(InviteActionRequest request, User invitee) {
-        TeamInvite invite = invites.findByIdAndInviteeId(request.inviteId(), invitee.getId())
-                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "No invite found."));
-        if (invite.isAccepted()) {
-            throw new ApiException(HttpStatus.BAD_REQUEST, "Accepted invites cannot be rejected.");
-        }
-        if (invite.isRejected()) {
-            return new MessageResponse("Invite already rejected.");
-        }
-        invite.setRejected(true);
-        invite.setRejectedAt(Instant.now());
-        invite.setResponseNote(cleanNote(request.note()));
-        invites.save(invite);
-        cancelTeamRegistrationAfterReject(invite);
-        notifications.notifyUser(invite.getInviter(), NotificationType.MATCH,
-                "Team invite rejected",
-                invitee.getUsername() + " rejected the invite for " + invite.getMatch().getTitle() + ". Your entry fee has been refunded.",
-                invite.getMatch().getId());
-        return new MessageResponse("Invite rejected. Team leader entry fee has been refunded.");
-    }
-
-    @Transactional(readOnly = true)
-    public List<FriendInviteRow> friendInvites(User user) {
-        return invites.findTop8ByInviteeIdOrInviterIdOrderByCreatedAtDesc(user.getId(), user.getId()).stream()
-                .map(invite -> friendInviteRow(invite, user))
-                .toList();
-    }
-
-    private FriendInviteRow friendInviteRow(TeamInvite invite, User currentUser) {
-        GameMatch match = invite.getMatch();
-        String status = invite.isRejected() ? "REJECTED" : invite.isAccepted() ? "ACCEPTED" : "PENDING";
-        Instant respondedAt = invite.isAccepted() ? invite.getAcceptedAt() : invite.getRejectedAt();
-        return new FriendInviteRow(invite.getId(), match.getId(), match.getTitle(), match.getGameType(),
-                match.getVariant(), invite.getTeam().getName(), invite.getInviter().getUsername(),
-                invite.getInviter().getUid(), invite.getInvitee().getUsername(), invite.getInvitee().getUid(),
-                invite.getNote(), invite.getResponseNote(), status, match.getEntryFee(),
-                (int) invites.countByMatchIdAndTeamIdAndAcceptedTrue(match.getId(), invite.getTeam().getId()),
-                teamSize(match.getVariant()), invite.getInvitee().getId().equals(currentUser.getId()),
-                invite.getCreatedAt(), respondedAt);
-    }
-
     private List<String> normalizedUids(List<String> rawUids) {
-        return rawUids == null ? List.of() : rawUids.stream()
-                .map(uid -> uid == null ? "" : uid.trim())
-                .filter(uid -> !uid.isBlank())
-                .toList();
+        return rawUids == null ? List.of()
+                : rawUids.stream()
+                        .map(uid -> uid == null ? "" : uid.trim())
+                        .filter(uid -> !uid.isBlank())
+                        .toList();
     }
 
     private String cleanNote(String note) {
@@ -519,7 +475,8 @@ public class MatchService {
     }
 
     private TeamInvite findOrCreateTeamInvite(GameMatch match, Team team, User inviter, User invitee) {
-        TeamInvite invite = invites.findByMatchIdAndInviteeId(match.getId(), invitee.getId()).orElseGet(TeamInvite::new);
+        TeamInvite invite = invites.findByMatchIdAndInviteeId(match.getId(), invitee.getId())
+                .orElseGet(TeamInvite::new);
         invite.setMatch(match);
         invite.setTeam(team);
         invite.setInviter(inviter);
@@ -530,34 +487,6 @@ public class MatchService {
     private String participantResultUid(MatchParticipant participant) {
         String gameUid = participant.getUser().getGameUid();
         return gameUid == null || gameUid.isBlank() ? participant.getUser().getUid() : gameUid;
-    }
-
-    private void refundEntryFee(GameMatch match, User user, String note) {
-        if (match.getEntryFee().signum() <= 0) {
-            return;
-        }
-        user.setWalletBalance(user.getWalletBalance().add(match.getEntryFee()));
-        users.save(user);
-        WalletTransaction tx = new WalletTransaction();
-        tx.setUser(user);
-        tx.setType(TransactionType.REFUND);
-        tx.setAmount(match.getEntryFee());
-        tx.setNote(note);
-        transactions.save(tx);
-    }
-
-    private void cancelTeamRegistrationAfterReject(TeamInvite rejectedInvite) {
-        GameMatch match = rejectedInvite.getMatch();
-        Team team = rejectedInvite.getTeam();
-        List<MatchParticipant> teamParticipants = participants.findByMatchIdOrderByJoinedAtAsc(match.getId()).stream()
-                .filter(p -> p.getTeam() != null && p.getTeam().getId().equals(team.getId()))
-                .toList();
-        teamParticipants.forEach(participant -> {
-            participants.delete(participant);
-            refundEntryFee(match, participant.getUser(), "Refund for rejected team invite: " + match.getTitle() + " (" + team.getName() + ")");
-        });
-        List<TeamInvite> teamInvites = invites.findByMatchIdAndTeamId(match.getId(), team.getId());
-        invites.deleteAll(teamInvites);
     }
 
     private void ensureTeamMember(Team team, User user) {
@@ -586,7 +515,8 @@ public class MatchService {
         }
         long pointUpdates = transactions.countByTypeIn(List.of(TransactionType.REWARD));
         long upcomingMatches = matches.countByActiveTrueAndMatchTimeAfter(Instant.now());
-        return new ControllerDashboardOverview(activeMatches, matchesManaged, rewardsDistributed, pointUpdates, upcomingMatches);
+        return new ControllerDashboardOverview(activeMatches, matchesManaged, rewardsDistributed, pointUpdates,
+                upcomingMatches);
     }
 
     @Transactional
@@ -615,7 +545,8 @@ public class MatchService {
         if (registeredPlayers.isEmpty()) {
             return new MessageResponse("Room details saved. No registered players yet.");
         }
-        return new MessageResponse("Room details sent to " + registeredPlayers.size() + " registered player" + (registeredPlayers.size() == 1 ? "." : "s."));
+        return new MessageResponse("Room details sent to " + registeredPlayers.size() + " registered player"
+                + (registeredPlayers.size() == 1 ? "." : "s."));
     }
 
     @Transactional
@@ -680,7 +611,7 @@ public class MatchService {
             }
             if (winnerCount >= 4) {
                 if (request.thirdUid() == null || request.thirdUid().isBlank() ||
-                    request.fourthUid() == null || request.fourthUid().isBlank()) {
+                        request.fourthUid() == null || request.fourthUid().isBlank()) {
                     throw new ApiException(HttpStatus.BAD_REQUEST, "Winner 3 and Winner 4 are required");
                 }
                 winnerUids.add(request.thirdUid());
@@ -695,7 +626,8 @@ public class MatchService {
             for (String uid : winnerUids) {
                 MatchParticipant p = participantByUid.get(uid);
                 if (p == null) {
-                    throw new ApiException(HttpStatus.BAD_REQUEST, "Selected winner is not registered in this match: " + uid);
+                    throw new ApiException(HttpStatus.BAD_REQUEST,
+                            "Selected winner is not registered in this match: " + uid);
                 }
                 winners.add(p);
             }
@@ -703,13 +635,15 @@ public class MatchService {
             for (MatchParticipant winner : winners) {
                 AwardTotals totals = awardPlacement(enrollments, winner, match.getFirstReward(), match.getFirstReward(),
                         "Congratulations! You won.",
-                        "Congratulations! You won and Rs " + match.getFirstReward() + " has been added to your wallet.");
+                        "Congratulations! You won and Rs " + match.getFirstReward()
+                                + " has been added to your wallet.");
                 rewardsUpdated = rewardsUpdated.add(totals.rewardsUpdated());
                 pointsUpdated = pointsUpdated.add(totals.pointsUpdated());
                 positionsUpdated += 1;
             }
 
-            winnerSummary = "Winners: " + winners.stream().map(this::participantLabel).collect(Collectors.joining(" | "));
+            winnerSummary = "Winners: "
+                    + winners.stream().map(this::participantLabel).collect(Collectors.joining(" | "));
             Set<String> winningEntryKeys = winners.stream().map(this::resultEntryKey).collect(Collectors.toSet());
 
             enrollments.stream()
@@ -721,20 +655,13 @@ public class MatchService {
             match.setActive(false);
             matches.saveAndFlush(match);
             recordReview(match, controller, winnerSummary, rewardsUpdated, pointsUpdated, positionsUpdated);
-            
-            for (MatchParticipant p : enrollments) {
-                try {
-                    walletService.checkAndProcessReferralReward(p.getUser());
-                } catch (Exception e) {
-                    log.error("Failed to process referral reward after match", e);
-                }
-            }
             return;
         }
 
         if (request.secondUid() == null || request.secondUid().isBlank()
                 || request.thirdUid() == null || request.thirdUid().isBlank()) {
-            throw new ApiException(HttpStatus.BAD_REQUEST, "First, second and third places are required for this match");
+            throw new ApiException(HttpStatus.BAD_REQUEST,
+                    "First, second and third places are required for this match");
         }
         if (Set.of(request.firstUid(), request.secondUid(), request.thirdUid()).size() < 3) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "First, second and third must be distinct participants");
@@ -743,10 +670,13 @@ public class MatchService {
         MatchParticipant second = participantByUid.get(request.secondUid());
         MatchParticipant third = participantByUid.get(request.thirdUid());
         if (first == null || second == null || third == null) {
-            throw new ApiException(HttpStatus.BAD_REQUEST, "One or more selected winners are not registered in this match");
+            throw new ApiException(HttpStatus.BAD_REQUEST,
+                    "One or more selected winners are not registered in this match");
         }
-        if (Set.of(entryKeyByUid.get(request.firstUid()), entryKeyByUid.get(request.secondUid()), entryKeyByUid.get(request.thirdUid())).size() < 3) {
-            throw new ApiException(HttpStatus.BAD_REQUEST, "One team or player can only be selected for one prize position");
+        if (Set.of(entryKeyByUid.get(request.firstUid()), entryKeyByUid.get(request.secondUid()),
+                entryKeyByUid.get(request.thirdUid())).size() < 3) {
+            throw new ApiException(HttpStatus.BAD_REQUEST,
+                    "One team or player can only be selected for one prize position");
         }
 
         AwardTotals firstTotals = awardPlacement(enrollments, first, match.getFirstReward(), match.getFirstReward(),
@@ -767,7 +697,8 @@ public class MatchService {
                 .add(secondTotals.pointsUpdated())
                 .add(thirdTotals.pointsUpdated());
         positionsUpdated = 3;
-        winnerSummary = "1st: " + participantLabel(first) + " | 2nd: " + participantLabel(second) + " | 3rd: " + participantLabel(third);
+        winnerSummary = "1st: " + participantLabel(first) + " | 2nd: " + participantLabel(second) + " | 3rd: "
+                + participantLabel(third);
         Set<String> winningEntryKeys = Set.of(resultEntryKey(first), resultEntryKey(second), resultEntryKey(third));
 
         enrollments.stream()
@@ -780,14 +711,6 @@ public class MatchService {
         match.setActive(false);
         matches.saveAndFlush(match);
         recordReview(match, controller, winnerSummary, rewardsUpdated, pointsUpdated, positionsUpdated);
-
-        for (MatchParticipant p : enrollments) {
-            try {
-                walletService.checkAndProcessReferralReward(p.getUser());
-            } catch (Exception e) {
-                log.error("Failed to process referral reward after match", e);
-            }
-        }
     }
 
     private boolean usesWinnerOnlyResult(GameMatch match) {
@@ -802,7 +725,7 @@ public class MatchService {
     }
 
     private AwardTotals awardPlacement(List<MatchParticipant> enrollments, MatchParticipant selected,
-                                       BigDecimal reward, BigDecimal points, String title, String message) {
+            BigDecimal reward, BigDecimal points, String title, String message) {
         User user = selected.getUser();
         List<MatchParticipant> recipients = selected.getTeam() == null
                 ? List.of(selected)
@@ -832,8 +755,8 @@ public class MatchService {
             if (selected.getTeam() != null) {
                 selected.getTeam().setTotalWinningPoints(selected.getTeam().getTotalWinningPoints().add(teamPoints));
             } else {
-                teamMembers.findFirstByUserId(user.getId()).ifPresent(member ->
-                        member.getTeam().setTotalWinningPoints(member.getTeam().getTotalWinningPoints().add(points)));
+                teamMembers.findFirstByUserId(user.getId()).ifPresent(member -> member.getTeam()
+                        .setTotalWinningPoints(member.getTeam().getTotalWinningPoints().add(points)));
             }
         }
 
@@ -853,12 +776,11 @@ public class MatchService {
 
         return new AwardTotals(
                 reward.multiply(BigDecimal.valueOf(recipients.size())),
-                points.multiply(BigDecimal.valueOf(recipients.size()))
-        );
+                points.multiply(BigDecimal.valueOf(recipients.size())));
     }
 
     private void recordReview(GameMatch match, User controller, String winnerSummary,
-                              BigDecimal rewardsUpdated, BigDecimal pointsUpdated, int positionsUpdated) {
+            BigDecimal rewardsUpdated, BigDecimal pointsUpdated, int positionsUpdated) {
         ControllerReview review = new ControllerReview();
         review.setMatchId(match.getId());
         review.setMatchTitle(match.getTitle());
@@ -879,10 +801,12 @@ public class MatchService {
     }
 
     private String resultEntryKey(MatchParticipant participant) {
-        return participant.getTeam() == null ? "solo:" + participant.getUser().getId() : "team:" + participant.getTeam().getId();
+        return participant.getTeam() == null ? "solo:" + participant.getUser().getId()
+                : "team:" + participant.getTeam().getId();
     }
 
-    private record AwardTotals(BigDecimal rewardsUpdated, BigDecimal pointsUpdated) {}
+    private record AwardTotals(BigDecimal rewardsUpdated, BigDecimal pointsUpdated) {
+    }
 
     @Transactional
     public void award(AwardPointsRequest request) {
@@ -891,7 +815,8 @@ public class MatchService {
                 .filter(u -> u.getUid().equals(request.userUid()))
                 .findFirst()
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Participant not found in this match"));
-        BigDecimal winningPoints = request.walletReward().signum() > 0 ? request.walletReward() : request.winningPoints();
+        BigDecimal winningPoints = request.walletReward().signum() > 0 ? request.walletReward()
+                : request.winningPoints();
         if (request.walletReward().signum() > 0) {
             user.setWalletBalance(user.getWalletBalance().add(request.walletReward()));
             users.save(user);
@@ -904,13 +829,8 @@ public class MatchService {
         }
         if (winningPoints.signum() > 0) {
             user.setWinningPoints(user.getWinningPoints().add(winningPoints));
-            teamMembers.findFirstByUserId(user.getId()).ifPresent(member ->
-                    member.getTeam().setTotalWinningPoints(member.getTeam().getTotalWinningPoints().add(winningPoints)));
-        }
-        try {
-            walletService.checkAndProcessReferralReward(user);
-        } catch (Exception e) {
-            log.error("Failed to process referral reward after manual award", e);
+            teamMembers.findFirstByUserId(user.getId()).ifPresent(member -> member.getTeam()
+                    .setTotalWinningPoints(member.getTeam().getTotalWinningPoints().add(winningPoints)));
         }
     }
 
@@ -921,7 +841,8 @@ public class MatchService {
         return new MatchSummary(match.getId(), match.getTitle(), match.getGameType(), match.getVariant(),
                 match.getEntryFee(), match.getFirstReward(), match.getSecondReward(), match.getThirdReward(),
                 match.getRoomSize(), match.getMatchTime(), match.getRegisterBefore(),
-                match.isActive() && Instant.now().isBefore(match.getRegisterBefore()), match.isActive(), match.isTeamOnly(),
+                match.isActive() && Instant.now().isBefore(match.getRegisterBefore()), match.isActive(),
+                match.isTeamOnly(),
                 currentParticipants, seatsLeft, pendingInvites);
     }
 
@@ -940,7 +861,8 @@ public class MatchService {
         int size = teamSize(match.getVariant());
         BigDecimal rewardTotal = usesWinnerOnlyResult(match)
                 ? match.getFirstReward().multiply(BigDecimal.valueOf(size))
-                : match.getFirstReward().add(match.getSecondReward()).add(match.getThirdReward()).multiply(BigDecimal.valueOf(size));
+                : match.getFirstReward().add(match.getSecondReward()).add(match.getThirdReward())
+                        .multiply(BigDecimal.valueOf(size));
         return new MasterMatchRow(match.getId(), match.getTitle(), match.getGameType(), match.getVariant(),
                 match.getMatchTime(), match.getRegisterBefore(), players, entryTotal, rewardTotal,
                 entryTotal.subtract(rewardTotal), match.isActive());

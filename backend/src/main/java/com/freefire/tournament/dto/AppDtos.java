@@ -35,14 +35,6 @@ public class AppDtos {
 
     public record AcceptInviteRequest(@NotNull Long matchId) {}
 
-    public record InviteActionRequest(@NotNull Long inviteId, @Size(max = 240) String note) {}
-
-    public record FriendInviteRow(Long id, Long matchId, String matchTitle, GameType gameType, MatchVariant variant,
-                                  String teamName, String inviterUsername, String inviterUid,
-                                  String inviteeUsername, String inviteeUid, String note, String responseNote,
-                                  String status, BigDecimal entryFee, int acceptedCount, int requiredCount,
-                                  boolean incoming, Instant createdAt, Instant respondedAt) {}
-
     public record ControllerDashboardOverview(long activeMatches, long matchesManaged,
                                                BigDecimal rewardsDistributed, long pointUpdates,
                                                long upcomingMatches) {}
@@ -142,19 +134,7 @@ public class AppDtos {
 
     public record DashboardStats(long totalUsers, long totalControllers, long totalMasterControllers, long activeMatches,
                                  BigDecimal totalDeposits, BigDecimal totalWithdrawals, BigDecimal platformRevenue,
-                                 BigDecimal rewardDistribution,
-                                 BigDecimal referralSignUpBonus, BigDecimal referralAcquisitionRewards) {}
-
-    public record ReferralFriendRow(String username, String gameUid, Instant joinedAt, boolean rewardPaid) {}
-
-    public record ReferralSummaryDto(
-            String referralCode,
-            String referralLink,
-            long totalReferred,
-            long rewardsPaidCount,
-            BigDecimal totalEarned,
-            List<ReferralFriendRow> referredFriends
-    ) {}
+                                 BigDecimal rewardDistribution) {}
 
     public record NotificationSummary(Long id, NotificationType type, String title, String message,
                                       boolean seen, Instant createdAt, Long referenceId) {}
@@ -187,14 +167,6 @@ public class AppDtos {
 
     public record ActivePlayerRow(Long userId, String username, String gameUid, String profileScreenshotUrl,
                                   BigDecimal winningPoints, String status, Instant lastActivityAt) {}
-
-    public record SendMessageRequest(@NotNull Long recipientId, @NotBlank @Size(max = 150) String content) {}
-
-    public record PlayerMessageRow(Long id, Long senderId, String senderUsername, String content,
-                                   boolean read, Instant createdAt) {}
-
-    public record MessageConversationRow(Long userId, String username, String gameUid, String profileScreenshotUrl,
-                                        String lastMessage, boolean hasUnread, Instant lastMessageTime) {}
 
     public record PushSubscriptionRequest(String endpoint, String p256dh, String auth) {}
     public record VapidPublicKeyResponse(String publicKey) {}

@@ -1,17 +1,12 @@
 import { useMemo, useState } from 'react';
-import { getActivePlayers, sendMessage } from '../services/tournamentService';
+import { getActivePlayers } from '../services/tournamentService';
 import useAsync from '../hooks/useAsync';
-import Alert from '../components/Alert';
 import { useAuth } from '../context/AuthContext';
 
 export default function ActivePlayers() {
   const { user } = useAuth();
   const [page, setPage] = useState(0);
   const [selectedPlayer, setSelectedPlayer] = useState(null);
-  const [message, setMessage] = useState('');
-  const [sending, setSending] = useState(false);
-  const [alert, setAlert] = useState('');
-  const [wordCount, setWordCount] = useState(0);
   const [search, setSearch] = useState('');
 
   const { data, loading, error } = useAsync(() => getActivePlayers(page, 5, search), [page, search]);
@@ -39,43 +34,6 @@ export default function ActivePlayers() {
     });
   }, [loadedPlayers, search, user]);
 
-  const handleMessageChange = (e) => {
-    const text = e.target.value;
-    setMessage(text);
-    const words = text.trim().split(/\s+/).filter(w => w.length > 0).length;
-    setWordCount(words);
-  };
-
-  const handleSendMessage = async () => {
-    if (!selectedPlayer || !message.trim()) {
-      setAlert('Please enter a message');
-      return;
-    }
-
-    const words = message.trim().split(/\s+/).filter(w => w.length > 0).length;
-    if (words > 10) {
-      setAlert('Message must be 10 words or less');
-      return;
-    }
-
-    setSending(true);
-    try {
-      await sendMessage({
-        recipientId: selectedPlayer.userId,
-        content: message.trim()
-      });
-      setAlert('Message sent successfully!');
-      setMessage('');
-      setSelectedPlayer(null);
-      setWordCount(0);
-      setTimeout(() => setAlert(''), 3000);
-    } catch (err) {
-      setAlert(err?.response?.data?.message || 'Failed to send message');
-    } finally {
-      setSending(false);
-    }
-  };
-
   const activeCount = players.filter(p => p.status === 'ACTIVE').length;
   const recentCount = players.filter(p => p.status === 'RECENT').length;
   const inactiveCount = players.filter(p => p.status === 'INACTIVE').length;
@@ -91,7 +49,7 @@ export default function ActivePlayers() {
         <p className="text-sm font-bold text-gold">Player Community</p>
         <h1 className="mt-2 text-3xl font-black">Active Players</h1>
         <p className="mt-2 text-sm text-secondary">
-          Connect with other players for match making or custom notes (max 10 words).
+          Browse active, recent, and registered players and view their Free Fire profiles.
         </p>
       </section>
 
@@ -119,8 +77,6 @@ export default function ActivePlayers() {
           </button>
         )}
       </section>
-
-      <Alert>{alert}</Alert>
 
       {error && (
         <section className="panel text-center text-red-400">
@@ -201,11 +157,7 @@ export default function ActivePlayers() {
               <button
                 className="text-secondary hover:text-white transition-colors text-2xl p-1"
                 aria-label="Close profile details"
-                onClick={() => {
-                  setSelectedPlayer(null);
-                  setMessage('');
-                  setWordCount(0);
-                }}
+                onClick={() => setSelectedPlayer(null)}
               >
                 ✕
               </button>
@@ -241,50 +193,19 @@ export default function ActivePlayers() {
               <div className="bg-white/5 p-3 rounded-xl border border-white/5">
                 <span className="text-xs text-secondary block">Status</span>
                 <span className="inline-flex items-center gap-1.5 font-bold mt-1 text-sm">
-                  <span className={`h-2.5 w-2.5 rounded-full ${
-                    selectedPlayer.status === 'ACTIVE' ? 'bg-green-500' :
-                    selectedPlayer.status === 'RECENT' ? 'bg-yellow-500' : 'bg-gray-500'
-                  }`} />
+                  <span className={`h-2.5 w-2.5 rounded-full ${selectedPlayer.status === 'ACTIVE' ? 'bg-green-500' :
+                      selectedPlayer.status === 'RECENT' ? 'bg-yellow-500' : 'bg-gray-500'
+                    }`} />
                   {selectedPlayer.status === 'ACTIVE' ? 'Active Now' :
-                   selectedPlayer.status === 'RECENT' ? 'Recently Active' : 'Inactive'}
+                    selectedPlayer.status === 'RECENT' ? 'Recently Active' : 'Inactive'}
                 </span>
-              </div>
-            </div>
-
-            <div className="space-y-2 border-t border-white/10 pt-4">
-              <label className="text-xs font-bold text-gold uppercase block">Send Message</label>
-              <textarea
-                className="input min-h-20 resize-none text-sm"
-                placeholder="Type your message (max 10 words)..."
-                value={message}
-                onChange={handleMessageChange}
-                maxLength={120}
-              />
-              <div className="flex justify-between items-center">
-                <p className={`text-xs ${wordCount > 10 ? 'text-red-400 font-bold' : 'text-secondary'}`}>
-                  Words: {wordCount}/10
-                </p>
-                {wordCount > 10 && (
-                  <p className="text-xs text-red-400 font-semibold">Must be 10 words or less</p>
-                )}
               </div>
             </div>
 
             <div className="flex gap-3 pt-2">
               <button
-                className="btn-primary flex-1 py-2.5 font-bold"
-                disabled={sending || wordCount === 0 || wordCount > 10}
-                onClick={handleSendMessage}
-              >
-                {sending ? 'Sending...' : 'Send Message'}
-              </button>
-              <button
                 className="btn-ghost flex-1 py-2.5 font-bold"
-                onClick={() => {
-                  setSelectedPlayer(null);
-                  setMessage('');
-                  setWordCount(0);
-                }}
+                onClick={() => setSelectedPlayer(null)}
               >
                 Close
               </button>

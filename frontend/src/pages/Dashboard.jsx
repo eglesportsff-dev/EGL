@@ -19,7 +19,6 @@ import {
   Trophy,
   Wallet,
   Calendar,
-  Users,
   MessageSquare,
   Flame,
   Shield,
@@ -170,7 +169,7 @@ export default function Dashboard() {
         </div>
 
         {/* Quick Action Navigation Bar for Players */}
-        <div className="mt-6 pt-5 border-t border-white/10 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 text-xs font-bold">
+        <div className="mt-6 pt-5 border-t border-white/10 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2 text-xs font-bold">
           <Link
             to="/matches"
             className="flex items-center justify-center gap-2 rounded-xl bg-fire-500 px-3 py-2.5 text-white shadow-glow-fire transition hover:brightness-110 active:scale-95"
@@ -200,18 +199,11 @@ export default function Dashboard() {
             <span>Leaderboard</span>
           </Link>
           <Link
-            to="/matching-friends"
-            className="flex items-center justify-center gap-2 rounded-xl border border-white/10 bg-white/5 px-3 py-2.5 text-slate-200 transition hover:border-cyan-400 hover:bg-white/10 active:scale-95"
-          >
-            <Users className="h-3.5 w-3.5 text-cyan-400" />
-            <span>Find Teammate</span>
-          </Link>
-          <Link
             to="/community-chat"
             className="flex items-center justify-center gap-2 rounded-xl border border-white/10 bg-white/5 px-3 py-2.5 text-slate-200 transition hover:border-primary hover:bg-white/10 active:scale-95"
           >
             <MessageSquare className="h-3.5 w-3.5 text-purple-400" />
-            <span>Squad Chat</span>
+            <span>Community Chat</span>
           </Link>
         </div>
       </section>

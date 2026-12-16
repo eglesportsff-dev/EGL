@@ -2,6 +2,7 @@ package com.freefire.tournament.controller;
 
 import com.freefire.tournament.dto.AuthDtos.*;
 import com.freefire.tournament.service.AuthService;
+import com.freefire.tournament.service.CurrentUserService;
 import jakarta.validation.Valid;
 import org.springframework.web.bind.annotation.*;
 
@@ -9,9 +10,11 @@ import org.springframework.web.bind.annotation.*;
 @RequestMapping("/api/auth")
 public class AuthController {
     private final AuthService authService;
+    private final CurrentUserService currentUser;
 
-    public AuthController(AuthService authService) {
+    public AuthController(AuthService authService, CurrentUserService currentUser) {
         this.authService = authService;
+        this.currentUser = currentUser;
     }
 
     @PostMapping("/register")
@@ -27,6 +30,11 @@ public class AuthController {
     @PostMapping("/login")
     public AuthResponse login(@Valid @RequestBody LoginRequest request) {
         return authService.login(request);
+    }
+
+    @PostMapping("/refresh")
+    public AuthResponse refresh() {
+        return authService.refresh(currentUser.get());
     }
 
     @PostMapping("/forgot-password")

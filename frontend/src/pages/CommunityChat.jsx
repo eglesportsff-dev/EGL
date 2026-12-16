@@ -7,8 +7,7 @@ import {
   getPolls,
   createPoll,
   voteInPoll,
-  closePoll,
-  sendMessage // for sending private message inside profile popup
+  closePoll
 } from '../services/tournamentService';
 import { when } from '../utils/format';
 
@@ -31,10 +30,6 @@ export default function CommunityChat() {
 
   // Profile Preview States
   const [selectedPlayer, setSelectedPlayer] = useState(null);
-  const [directMsg, setDirectMsg] = useState('');
-  const [directMsgSending, setDirectMsgSending] = useState(false);
-  const [directMsgAlert, setDirectMsgAlert] = useState('');
-  const [wordCount, setWordCount] = useState(0);
 
   const isStaff = user?.role === 'ADMIN' || user?.role === 'CONTROLLER' || user?.role === 'MASTER_CONTROLLER';
 
@@ -152,41 +147,6 @@ export default function CommunityChat() {
       fetchPollData();
     } catch (err) {
       alert(err?.response?.data?.message || 'Failed to close poll');
-    }
-  };
-
-  // Profile Modal message handling (WhatsApp max 10 words style)
-  const handleDirectMsgChange = (e) => {
-    const text = e.target.value;
-    setDirectMsg(text);
-    const words = text.trim().split(/\s+/).filter(w => w.length > 0).length;
-    setWordCount(words);
-  };
-
-  const handleSendDirectMessage = async () => {
-    if (!selectedPlayer || !directMsg.trim()) return;
-    if (wordCount > 10) {
-      setDirectMsgAlert('Message must be 10 words or less');
-      return;
-    }
-
-    setDirectMsgSending(true);
-    try {
-      await sendMessage({
-        recipientId: selectedPlayer.userId,
-        content: directMsg.trim()
-      });
-      setDirectMsgAlert('Message sent successfully!');
-      setDirectMsg('');
-      setWordCount(0);
-      setTimeout(() => {
-        setSelectedPlayer(null);
-        setDirectMsgAlert('');
-      }, 1500);
-    } catch (err) {
-      setDirectMsgAlert(err?.response?.data?.message || 'Failed to send message');
-    } finally {
-      setDirectMsgSending(false);
     }
   };
 
@@ -486,12 +446,7 @@ export default function CommunityChat() {
               <button
                 className="text-secondary hover:text-white transition-colors text-2xl p-1"
                 aria-label="Close profile details"
-                onClick={() => {
-                  setSelectedPlayer(null);
-                  setDirectMsg('');
-                  setWordCount(0);
-                  setDirectMsgAlert('');
-                }}
+                onClick={() => setSelectedPlayer(null)}
               >
                 ✕
               </button>
@@ -537,48 +492,10 @@ export default function CommunityChat() {
               </div>
             </div>
 
-            {directMsgAlert && <Alert>{directMsgAlert}</Alert>}
-
-            {/* Direct Message (WhatsApp 10 words style) inside user profile modal */}
-            {selectedPlayer.userId !== user?.id && (
-              <div className="space-y-2 border-t border-white/10 pt-4">
-                <label className="text-xs font-bold text-gold uppercase block">Send Direct Message</label>
-                <textarea
-                  className="input min-h-20 resize-none text-sm"
-                  placeholder="Type your message (max 10 words)..."
-                  value={directMsg}
-                  onChange={handleDirectMsgChange}
-                  maxLength={120}
-                />
-                <div className="flex justify-between items-center">
-                  <p className={`text-xs ${wordCount > 10 ? 'text-red-400 font-bold' : 'text-secondary'}`}>
-                    Words: {wordCount}/10
-                  </p>
-                  {wordCount > 10 && (
-                    <p className="text-xs text-red-400 font-semibold">Must be 10 words or less</p>
-                  )}
-                </div>
-              </div>
-            )}
-
             <div className="flex gap-3 pt-2">
-              {selectedPlayer.userId !== user?.id && (
-                <button
-                  className="btn-primary flex-1 py-2.5 font-bold"
-                  disabled={directMsgSending || wordCount === 0 || wordCount > 10}
-                  onClick={handleSendDirectMessage}
-                >
-                  {directMsgSending ? 'Sending...' : 'Send Message'}
-                </button>
-              )}
               <button
                 className="btn-ghost flex-1 py-2.5 font-bold"
-                onClick={() => {
-                  setSelectedPlayer(null);
-                  setDirectMsg('');
-                  setWordCount(0);
-                  setDirectMsgAlert('');
-                }}
+                onClick={() => setSelectedPlayer(null)}
               >
                 Close
               </button>

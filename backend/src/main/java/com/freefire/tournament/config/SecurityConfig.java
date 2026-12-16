@@ -2,7 +2,7 @@ package com.freefire.tournament.config;
 
 import com.freefire.tournament.security.JwtAuthenticationFilter;
 import com.freefire.tournament.security.UserPrincipalService;
-import org.springframework.beans.factory.annotation.Value;
+import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
@@ -33,9 +33,15 @@ public class SecurityConfig {
                 .cors(cors -> {
                 })
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                .exceptionHandling(ex -> ex.authenticationEntryPoint((request, response, authException) -> {
+                    response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
+                    response.setContentType("application/json");
+                    response.getWriter().write("{\"status\":401,\"error\":\"Session expired or unauthorized. Please logout and login again.\"}");
+                }))
                 .authenticationProvider(authProvider)
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/actuator/**").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/auth/refresh").authenticated()
                         .requestMatchers("/api/auth/**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/matches", "/api/leaderboard",
                                 "/api/tournaments/updates", "/api/tournament/*/point-table", "/api/players/active",
@@ -46,9 +52,7 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, "/api/matches/join-team").hasRole("USER")
                         .requestMatchers(HttpMethod.POST, "/api/matches/team/validate").hasRole("USER")
                         .requestMatchers(HttpMethod.GET, "/api/matches/upcoming").hasRole("USER")
-                        .requestMatchers(HttpMethod.GET, "/api/matches/friend-invites").hasRole("USER")
-                        .requestMatchers(HttpMethod.POST, "/api/matches/friend-invites/accept",
-                                "/api/matches/friend-invites/reject", "/api/matches/invite/accept")
+                        .requestMatchers(HttpMethod.POST, "/api/matches/invite/accept")
                         .hasRole("USER")
                         .requestMatchers("/api/help/**").hasRole("USER")
                         .requestMatchers("/api/admin/**").hasRole("ADMIN")

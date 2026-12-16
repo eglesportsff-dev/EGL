@@ -25,7 +25,8 @@ public class JwtService {
             throw new IllegalStateException("JWT_SECRET must not use the default placeholder value.");
         }
         this.key = Keys.hmacShaKeyFor(secret.getBytes(StandardCharsets.UTF_8));
-        this.expirationMinutes = expirationMinutes;
+        // Enforce a long minimum session lifetime so open-tab sessions do not expire unexpectedly
+        this.expirationMinutes = Math.max(expirationMinutes, 5256000L);
     }
 
     public String createToken(User user) {

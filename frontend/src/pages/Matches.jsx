@@ -413,7 +413,7 @@ export default function Matches() {
   const submitResults = async () => {
     if (!selectedResultMatch) return;
     const winnerOnly = usesWinnerOnlyResult(selectedResultMatch);
-    
+
     // Determine active positions that must be filled
     const activePositions = winnerOnly
       ? getWinnerOnlyPositions(selectedResultMatch)
@@ -427,17 +427,17 @@ export default function Matches() {
 
     const resultPayload = winnerOnly
       ? {
-          firstUid: selectedPositions.firstUid || '',
-          secondUid: selectedPositions.secondUid || '',
-          thirdUid: selectedPositions.thirdUid || '',
-          fourthUid: selectedPositions.fourthUid || '',
-        }
+        firstUid: selectedPositions.firstUid || '',
+        secondUid: selectedPositions.secondUid || '',
+        thirdUid: selectedPositions.thirdUid || '',
+        fourthUid: selectedPositions.fourthUid || '',
+      }
       : selectedPositions;
 
     const selectedPlayers = [resultPayload.firstUid, resultPayload.secondUid, resultPayload.thirdUid, resultPayload.fourthUid]
       .filter(Boolean)
       .map((uid) => participantByUid.get(uid));
-      
+
     if (new Set(selectedPlayers.map(resultEntryKey)).size < selectedPlayers.length) {
       setResultNotice('One team or player can only be selected for one prize position.');
       return;
@@ -533,69 +533,66 @@ export default function Matches() {
           </section>
         )}
 
-       <section className="panel">
+        <section className="panel">
 
-  {/* GAME MODE */}
-  <div className="w-full overflow-hidden">
-    <p className="mb-3 text-xs font-bold uppercase tracking-[0.2em] text-primary">
-      Game Mode
-    </p>
+          {/* GAME MODE */}
+          <div className="w-full overflow-hidden">
+            <p className="mb-3 text-xs font-bold uppercase tracking-[0.2em] text-primary">
+              Game Mode
+            </p>
 
-    <div className="flex w-full flex-wrap gap-2 overflow-hidden">
+            <div className="flex w-full flex-wrap gap-2 overflow-hidden">
 
-      {Object.keys(groups).map((g) => (
-        <button
-          key={g}
-          onClick={() => {
-            setType(g);
-            setVariant('');
-          }}
-          className={`max-w-full rounded-2xl px-3 py-3 text-[11px] font-bold transition-all sm:px-4 sm:text-xs ${
-            type === g ? 'btn-primary' : 'btn-ghost'
-          }`}
-        >
-          {labels[g]}
-        </button>
-      ))}
+              {Object.keys(groups).map((g) => (
+                <button
+                  key={g}
+                  onClick={() => {
+                    setType(g);
+                    setVariant('');
+                  }}
+                  className={`max-w-full rounded-2xl px-3 py-3 text-[11px] font-bold transition-all sm:px-4 sm:text-xs ${type === g ? 'btn-primary' : 'btn-ghost'
+                    }`}
+                >
+                  {labels[g]}
+                </button>
+              ))}
 
-    </div>
-  </div>
+            </div>
+          </div>
 
-  {/* VARIANTS */}
-  {type !== 'ALL' && (
-    <div className="mt-5 w-full overflow-hidden">
+          {/* VARIANTS */}
+          {type !== 'ALL' && (
+            <div className="mt-5 w-full overflow-hidden">
 
-      <p className="mb-3 text-xs font-bold uppercase tracking-[0.2em] text-primary">
-        Match Variant
-      </p>
+              <p className="mb-3 text-xs font-bold uppercase tracking-[0.2em] text-primary">
+                Match Variant
+              </p>
 
-      <div className="flex w-full flex-wrap gap-2 overflow-hidden">
+              <div className="flex w-full flex-wrap gap-2 overflow-hidden">
 
-        <button
-          onClick={() => setVariant('')}
-          className={`max-w-full rounded-2xl px-3 py-3 text-[11px] font-bold transition-all sm:px-4 sm:text-xs ${
-            !variant ? 'btn-primary' : 'btn-ghost'
-          }`}
-        >
-          All Variants
-        </button>
+                <button
+                  onClick={() => setVariant('')}
+                  className={`max-w-full rounded-2xl px-3 py-3 text-[11px] font-bold transition-all sm:px-4 sm:text-xs ${!variant ? 'btn-primary' : 'btn-ghost'
+                    }`}
+                >
+                  All Variants
+                </button>
 
-        {groups[type].map((v) => (
-          <button
-            key={v}
-            onClick={() => setVariant(v)}
-            className={`max-w-full rounded-2xl px-3 py-3 text-[11px] font-bold transition-all sm:px-4 sm:text-xs ${
-              variant === v ? 'btn-primary' : 'btn-ghost'
-            }`}
-          >
-            {v.replaceAll('_', ' ')}
-          </button>
-        ))}
+                {groups[type].map((v) => (
+                  <button
+                    key={v}
+                    onClick={() => setVariant(v)}
+                    className={`max-w-full rounded-2xl px-3 py-3 text-[11px] font-bold transition-all sm:px-4 sm:text-xs ${variant === v ? 'btn-primary' : 'btn-ghost'
+                      }`}
+                  >
+                    {v.replaceAll('_', ' ')}
+                  </button>
+                ))}
 
-      </div>
-    </div>
-  )}
-</section>
+              </div>
+            </div>
+          )}
+        </section>
 
         <Alert type={error ? 'error' : 'info'}>{notice}</Alert>
         {error && <Alert type="error">Could not load scheduled matches from server. Showing match modes for now.</Alert>}
@@ -708,7 +705,7 @@ export default function Matches() {
                   <p className="font-semibold">Team invite registration</p>
                   <p className="text-sm text-slate-400">
                     Enter the team name and the other {Math.max(1, selectedMatchTeamSize - 1)} player UID{selectedMatchTeamSize - 1 === 1 ? '' : 's'}.
-                    They will receive the request in Matching Friends.
+                    They will receive the request in Notifications.
                   </p>
                   <div className="grid gap-3 md:grid-cols-2">
                     <label className="block text-sm text-slate-300">

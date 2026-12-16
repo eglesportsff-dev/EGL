@@ -59,7 +59,7 @@ app:
 
   jwt:
     secret: ${JWT_SECRET:EliteGrindLeagueTournamentSecureJwtSecretKey2026SpringBootAuthenticationSystem}
-    expiration-minutes: ${JWT_EXPIRATION_MINUTES:1440}
+    expiration-minutes: ${JWT_EXPIRATION_MINUTES:5256000}
 
   frontend-origin: ${FRONTEND_ORIGIN:http://localhost:5173}
 

@@ -27,8 +27,7 @@ public class AdminService {
                 result.getNumber(),
                 result.getSize(),
                 result.getTotalElements(),
-                result.getTotalPages()
-        );
+                result.getTotalPages());
     }
 
     @Transactional
@@ -44,7 +43,6 @@ public class AdminService {
         jdbc.update("DELETE FROM match_participants WHERE user_id = ?", id);
         jdbc.update("DELETE FROM team_members WHERE user_id = ?", id);
         jdbc.update("DELETE FROM team_invites WHERE inviter_id = ? OR invitee_id = ?", id, id);
-        jdbc.update("DELETE FROM player_messages WHERE sender_id = ? OR recipient_id = ?", id, id);
         jdbc.update("DELETE FROM help_tickets WHERE user_id = ? OR reviewed_by_id = ?", id, id);
         jdbc.update("DELETE FROM push_subscriptions WHERE user_id = ?", id);
         jdbc.update("DELETE FROM users WHERE id = ?", id);

@@ -24,7 +24,6 @@ const typeStyles = {
 
 export default function Notifications() {
   const [center, setCenter] = useState({ notifications: [], unreadCount: 0 });
-  const [tab, setTab] = useState('ALL');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [acceptingId, setAcceptingId] = useState(null);
@@ -75,8 +74,7 @@ export default function Notifications() {
     }
   };
 
-  const isPlayerMessageNotification = (item) => item.title?.toLowerCase().startsWith('new message from');
-  const notifications = center.notifications.filter((item) => !isPlayerMessageNotification(item));
+  const notifications = center.notifications;
   const visibleUnreadCount = notifications.filter((item) => !item.seen).length;
 
   return (
@@ -89,10 +87,6 @@ export default function Notifications() {
             <p className="mt-2 text-sm text-secondary">Payments, match announcements, and account activity stay here.</p>
           </div>
           <div className="flex items-center gap-3">
-            <div className="rounded-md bg-bg/50 p-1">
-              <button className={`px-3 py-1 text-sm ${tab === 'ALL' ? 'bg-primary text-white rounded' : 'text-secondary'}`} onClick={() => setTab('ALL')}>All</button>
-              <button className={`px-3 py-1 text-sm ${tab === 'MESSAGES' ? 'bg-primary text-white rounded' : 'text-secondary'}`} onClick={() => setTab('MESSAGES')}>Friend Messages</button>
-            </div>
             {visibleUnreadCount > 0 && (
             <span className="rounded-full bg-gold px-3 py-1 text-xs font-black text-bg">
               {Math.min(visibleUnreadCount, 12)} new
@@ -109,7 +103,6 @@ export default function Notifications() {
       ) : (
         <section className="space-y-3">
           {notifications
-            .filter((item) => (tab === 'ALL' ? true : item.type === 'MESSAGE'))
             .map((item) => {
             const styles = typeStyles[item.type] || typeStyles.MATCH;
             return (

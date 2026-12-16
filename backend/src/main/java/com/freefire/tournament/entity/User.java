@@ -42,45 +42,123 @@ public class User {
     private Instant createdAt = Instant.now();
     private Instant lastActivityAt;
 
-    @Column(name = "referred_by_id")
-    private Long referredById;
+    public Long getId() {
+        return id;
+    }
 
-    @Column(name = "referral_paid", nullable = false)
-    private boolean referralPaid = false;
+    public String getUid() {
+        return uid;
+    }
 
-    public Long getId() { return id; }
-    public String getUid() { return uid; }
-    public void setUid(String uid) { this.uid = uid; }
-    public String getUsername() { return username; }
-    public void setUsername(String username) { this.username = username; }
-    public String getGameUid() { return gameUid; }
-    public void setGameUid(String gameUid) { this.gameUid = gameUid; }
-    public String getProfileScreenshotUrl() { return profileScreenshotUrl; }
-    public void setProfileScreenshotUrl(String profileScreenshotUrl) { this.profileScreenshotUrl = profileScreenshotUrl; }
-    public String getUpiId() { return upiId; }
-    public void setUpiId(String upiId) { this.upiId = upiId; }
-    public String getEmail() { return email; }
-    public void setEmail(String email) { this.email = email; }
-    public String getPasswordHash() { return passwordHash; }
-    public void setPasswordHash(String passwordHash) { this.passwordHash = passwordHash; }
-    public Role getRole() { return role; }
-    public void setRole(Role role) { this.role = role; }
-    public boolean isEmailVerified() { return emailVerified; }
-    public void setEmailVerified(boolean emailVerified) { this.emailVerified = emailVerified; }
-    public BigDecimal getWalletBalance() { return walletBalance; }
-    public void setWalletBalance(BigDecimal walletBalance) { this.walletBalance = walletBalance; }
-    public BigDecimal getWinningPoints() { return winningPoints; }
-    public void setWinningPoints(BigDecimal winningPoints) { this.winningPoints = winningPoints; }
-    public String getOtpHash() { return otpHash; }
-    public void setOtpHash(String otpHash) { this.otpHash = otpHash; }
-    public Instant getOtpExpiresAt() { return otpExpiresAt; }
-    public void setOtpExpiresAt(Instant otpExpiresAt) { this.otpExpiresAt = otpExpiresAt; }
-    public Instant getCreatedAt() { return createdAt; }
-    public Instant getLastActivityAt() { return lastActivityAt; }
-    public void setLastActivityAt(Instant lastActivityAt) { this.lastActivityAt = lastActivityAt; }
-    
-    public Long getReferredById() { return referredById; }
-    public void setReferredById(Long referredById) { this.referredById = referredById; }
-    public boolean isReferralPaid() { return referralPaid; }
-    public void setReferralPaid(boolean referralPaid) { this.referralPaid = referralPaid; }
+    public void setUid(String uid) {
+        this.uid = uid;
+    }
+
+    public String getUsername() {
+        return username;
+    }
+
+    public void setUsername(String username) {
+        this.username = username;
+    }
+
+    public String getGameUid() {
+        return gameUid;
+    }
+
+    public void setGameUid(String gameUid) {
+        this.gameUid = gameUid;
+    }
+
+    public String getProfileScreenshotUrl() {
+        return profileScreenshotUrl;
+    }
+
+    public void setProfileScreenshotUrl(String profileScreenshotUrl) {
+        this.profileScreenshotUrl = profileScreenshotUrl;
+    }
+
+    public String getUpiId() {
+        return upiId;
+    }
+
+    public void setUpiId(String upiId) {
+        this.upiId = upiId;
+    }
+
+    public String getEmail() {
+        return email;
+    }
+
+    public void setEmail(String email) {
+        this.email = email;
+    }
+
+    public String getPasswordHash() {
+        return passwordHash;
+    }
+
+    public void setPasswordHash(String passwordHash) {
+        this.passwordHash = passwordHash;
+    }
+
+    public Role getRole() {
+        return role;
+    }
+
+    public void setRole(Role role) {
+        this.role = role;
+    }
+
+    public boolean isEmailVerified() {
+        return emailVerified;
+    }
+
+    public void setEmailVerified(boolean emailVerified) {
+        this.emailVerified = emailVerified;
+    }
+
+    public BigDecimal getWalletBalance() {
+        return walletBalance;
+    }
+
+    public void setWalletBalance(BigDecimal walletBalance) {
+        this.walletBalance = walletBalance;
+    }
+
+    public BigDecimal getWinningPoints() {
+        return winningPoints;
+    }
+
+    public void setWinningPoints(BigDecimal winningPoints) {
+        this.winningPoints = winningPoints;
+    }
+
+    public String getOtpHash() {
+        return otpHash;
+    }
+
+    public void setOtpHash(String otpHash) {
+        this.otpHash = otpHash;
+    }
+
+    public Instant getOtpExpiresAt() {
+        return otpExpiresAt;
+    }
+
+    public void setOtpExpiresAt(Instant otpExpiresAt) {
+        this.otpExpiresAt = otpExpiresAt;
+    }
+
+    public Instant getCreatedAt() {
+        return createdAt;
+    }
+
+    public Instant getLastActivityAt() {
+        return lastActivityAt;
+    }
+
+    public void setLastActivityAt(Instant lastActivityAt) {
+        this.lastActivityAt = lastActivityAt;
+    }
 }

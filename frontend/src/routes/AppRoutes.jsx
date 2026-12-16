@@ -9,7 +9,6 @@ const Landing = lazy(() => import('../pages/Landing.jsx'));
 const Dashboard = lazy(() => import('../pages/Dashboard.jsx'));
 const Matches = lazy(() => import('../pages/Matches.jsx'));
 const UpcomingMatches = lazy(() => import('../pages/UpcomingMatches.jsx'));
-const MatchingFriends = lazy(() => import('../pages/MatchingFriends.jsx'));
 const Wallet = lazy(() => import('../pages/Wallet.jsx'));
 const Notifications = lazy(() => import('../pages/Notifications.jsx'));
 const Leaderboard = lazy(() => import('../pages/Leaderboard.jsx'));
@@ -31,9 +30,7 @@ const MasterWithdraws = lazy(() => import('../pages/MasterWithdraws.jsx'));
 const MasterMatches = lazy(() => import('../pages/MasterMatches.jsx'));
 const MasterControllers = lazy(() => import('../pages/MasterControllers.jsx'));
 const ActivePlayers = lazy(() => import('../pages/ActivePlayers.jsx'));
-const Messages = lazy(() => import('../pages/Messages.jsx'));
 const CommunityChat = lazy(() => import('../pages/CommunityChat.jsx'));
-const ReferEarn = lazy(() => import('../pages/ReferEarn.jsx'));
 
 export default function AppRoutes() {
   return (
@@ -46,7 +43,6 @@ export default function AppRoutes() {
           <Route path="/dashboard" element={<Dashboard />} />
           <Route path="/matches" element={<Matches />} />
           <Route path="/upcoming-matches" element={<UpcomingMatches />} />
-          <Route path="/matching-friends" element={<MatchingFriends />} />
           <Route path="/community-chat" element={<CommunityChat />} />
           <Route path="/wallet" element={<Wallet />} />
           <Route path="/notifications" element={<Notifications />} />
@@ -55,8 +51,6 @@ export default function AppRoutes() {
           <Route path="/profile" element={<Profile />} />
           <Route path="/help" element={<HelpCenter />} />
           <Route path="/active-players" element={<ActivePlayers />} />
-          <Route path="/messages" element={<Messages />} />
-          <Route path="/refer-earn" element={<ReferEarn />} />
         </Route>
       </Route>
       <Route element={<ProtectedRoute roles={['CONTROLLER']} loginRole="CONTROLLER" />}>

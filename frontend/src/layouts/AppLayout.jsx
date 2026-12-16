@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { getConversations, getNotifications } from '../services/tournamentService';
+import { getNotifications } from '../services/tournamentService';
 import logo from '../assets/nexus-logo.jpg';
 import {
   LayoutDashboard,
@@ -10,12 +10,10 @@ import {
   Users,
   MessageSquare,
   Radio,
-  Mail,
   Wallet,
   Trophy,
   User as UserIcon,
   HelpCircle,
-  Gift,
   Shield,
   CheckSquare,
   CheckCircle2,
@@ -26,30 +24,24 @@ const nav = [
   ['Dashboard', '/dashboard'],
   ['Matches', '/matches'],
   ['Upcoming Matches', '/upcoming-matches'],
-  ['Matching Friends', '/matching-friends'],
   ['Community Chat', '/community-chat'],
   ['Active Players', '/active-players'],
-  ['Messages', '/messages'],
   ['Wallet', '/wallet'],
   ['Leaderboard', '/leaderboard'],
   ['Profile', '/profile'],
   ['Help Centre', '/help'],
-  ['Refer & Earn', '/refer-earn'],
 ];
 
 const iconMap = {
   Dashboard: LayoutDashboard,
   Matches: Swords,
   'Upcoming Matches': Calendar,
-  'Matching Friends': Users,
   'Community Chat': MessageSquare,
   'Active Players': Radio,
-  Messages: Mail,
   Wallet: Wallet,
   Leaderboard: Trophy,
   Profile: UserIcon,
   'Help Centre': HelpCircle,
-  'Refer & Earn': Gift,
   Players: Users,
   Controllers: Shield,
   'Master Controllers': Trophy,
@@ -97,7 +89,6 @@ export default function AppLayout() {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
   const [unreadCount, setUnreadCount] = useState(0);
-  const [messageUnreadCount, setMessageUnreadCount] = useState(0);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const visibleNav = user?.role === 'ADMIN'
     ? [['Players', '/admin/players'], ['Controllers', '/admin/controllers'], ['Master Controllers', '/admin/masters'], ['Community Chat', '/community-chat'], ['Admin', '/admin']]
@@ -118,24 +109,7 @@ export default function AppLayout() {
         .catch(() => setUnreadCount(0));
     };
 
-    const loadMessageUnread = () => {
-      if (!user) {
-        setMessageUnreadCount(0);
-        return;
-      }
-      getConversations()
-        .then((data) => {
-          if (!Array.isArray(data)) {
-            setMessageUnreadCount(0);
-            return;
-          }
-          setMessageUnreadCount(data.filter((conv) => conv.hasUnread).length);
-        })
-        .catch(() => setMessageUnreadCount(0));
-    };
-
     loadUnread();
-    loadMessageUnread();
     window.addEventListener('notifications:read', loadUnread);
     return () => window.removeEventListener('notifications:read', loadUnread);
   }, [user?.role, user?.email, user]);
@@ -201,11 +175,6 @@ export default function AppLayout() {
                 <>
                   <Icon className={`h-4 w-4 shrink-0 transition-transform duration-200 group-hover:scale-110 ${isActive ? 'text-fire-400' : 'text-slate-400'}`} />
                   <span className="truncate">{label}</span>
-                  {label === 'Messages' && messageUnreadCount > 0 && (
-                    <span className="ml-auto rounded-full bg-fire-500 px-2 py-0.5 text-[10px] font-black text-white shadow-glow-fire">
-                      {Math.min(messageUnreadCount, 9)}+
-                    </span>
-                  )}
                   {isActive && (
                     <span className="ml-auto h-1.5 w-1.5 rounded-full bg-fire-400 shadow-[0_0_8px_#ff5e14]" />
                   )}
