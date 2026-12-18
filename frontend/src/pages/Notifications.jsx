@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Volume2, VolumeX, RefreshCw, ExternalLink } from 'lucide-react';
+import { Volume2, VolumeX, RefreshCw, ExternalLink, BellRing, Send } from 'lucide-react';
 import Alert from '../components/Alert';
 import { useNotifications } from '../context/NotificationContext';
 import { acceptTeamInvite, getNotifications, markNotificationsRead } from '../services/tournamentService';
@@ -18,7 +18,14 @@ const FILTERS = [
 ];
 
 export default function Notifications() {
-  const { soundMuted, toggleSound, syncFullCenter } = useNotifications();
+  const {
+    soundMuted,
+    toggleSound,
+    syncFullCenter,
+    phonePermission,
+    enablePhoneNotifications,
+    sendTestAlert,
+  } = useNotifications();
   const [center, setCenter] = useState({ notifications: [], unreadCount: 0 });
   const [filter, setFilter] = useState('ALL');
   const [loading, setLoading] = useState(true);
@@ -139,6 +146,60 @@ export default function Notifications() {
           })}
         </div>
       </section>
+
+      {/* Phone Notification Status & Test Bar */}
+      {phonePermission !== 'unsupported' && (
+        <section className={`panel flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border ${
+          phonePermission === 'granted'
+            ? 'border-emerald-500/35 bg-emerald-500/10'
+            : 'border-fire-500/40 bg-fire-500/10'
+        }`}>
+          <div className="flex items-start gap-3">
+            <div className={`mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${
+              phonePermission === 'granted' ? 'bg-emerald-500/20 text-emerald-300' : 'bg-fire-500/20 text-fire-300'
+            }`}>
+              <BellRing className="h-5 w-5" />
+            </div>
+            <div>
+              <p className="text-sm font-black text-white">
+                {phonePermission === 'granted'
+                  ? 'Phone Notifications Active'
+                  : phonePermission === 'denied'
+                  ? 'Phone Notifications Blocked'
+                  : 'Turn On Phone Notifications'}
+              </p>
+              <p className="mt-0.5 text-xs text-slate-300">
+                {phonePermission === 'granted'
+                  ? 'Match schedules, Room IDs, wallet approvals, support replies & chat previews will alert right on your phone.'
+                  : phonePermission === 'denied'
+                  ? 'Allow notifications for this site/app in your phone browser or Android Settings to get schedule & update alerts.'
+                  : 'Enable alerts so you know right on your phone whenever a match schedule or any arena update drops.'}
+              </p>
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            {phonePermission === 'granted' ? (
+              <button
+                type="button"
+                onClick={sendTestAlert}
+                className="btn-booyah gap-1.5 px-3.5 py-2 text-xs"
+              >
+                <Send className="h-3.5 w-3.5" />
+                <span>Send Test Alert</span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={enablePhoneNotifications}
+                className="btn-fire gap-1.5 px-4 py-2 text-xs"
+              >
+                <BellRing className="h-3.5 w-3.5" />
+                <span>Turn On Phone Alerts</span>
+              </button>
+            )}
+          </div>
+        </section>
+      )}
 
       <Alert type="error">{error}</Alert>
 

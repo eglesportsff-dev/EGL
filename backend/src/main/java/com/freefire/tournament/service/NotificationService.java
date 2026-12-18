@@ -12,6 +12,8 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.SqlParameterValue;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.sql.Types;
 import java.util.ArrayList;
@@ -29,10 +31,12 @@ public class NotificationService {
     private static final int MAX_POLL_BURST = 8;
 
     private final UserNotificationRepository notifications;
+    private final PushNotificationService pushNotificationService;
     private final JdbcTemplate jdbc;
 
-    public NotificationService(UserNotificationRepository notifications, JdbcTemplate jdbc) {
+    public NotificationService(UserNotificationRepository notifications, PushNotificationService pushNotificationService, JdbcTemplate jdbc) {
         this.notifications = notifications;
+        this.pushNotificationService = pushNotificationService;
         this.jdbc = jdbc;
     }
 
@@ -46,9 +50,14 @@ public class NotificationService {
         if (!isPlayer(user)) {
             return;
         }
-        UserNotification notification = buildNotification(user, type, title, message, referenceId);
+        NotificationType safeType = type == null ? NotificationType.UPDATE : type;
+        UserNotification notification = buildNotification(user, safeType, title, message, referenceId);
         notifications.save(notification);
         trim(user.getId());
+        Long userId = user.getId();
+        String safeTitle = notification.getTitle();
+        String safeMessage = notification.getMessage();
+        afterCommit(() -> pushNotificationService.sendToUserAsync(userId, safeType, safeTitle, safeMessage, referenceId));
     }
 
     @Transactional
@@ -61,6 +70,7 @@ public class NotificationService {
         if (users == null || users.isEmpty()) {
             return;
         }
+        NotificationType safeType = type == null ? NotificationType.UPDATE : type;
         Map<Long, User> uniquePlayers = new LinkedHashMap<>();
         for (User user : users) {
             if (isPlayer(user)) {
@@ -71,10 +81,14 @@ public class NotificationService {
             return;
         }
         List<UserNotification> batch = uniquePlayers.values().stream()
-                .map(player -> buildNotification(player, type, title, message, referenceId))
+                .map(player -> buildNotification(player, safeType, title, message, referenceId))
                 .toList();
         notifications.saveAll(batch);
         uniquePlayers.keySet().forEach(this::trim);
+        String safeTitle = truncate(title, MAX_TITLE_LENGTH, "Notification");
+        String safeMessage = truncate(message, MAX_MESSAGE_LENGTH, "");
+        List<Long> targetIds = List.copyOf(uniquePlayers.keySet());
+        afterCommit(() -> pushNotificationService.sendToUsersAsync(targetIds, safeType, safeTitle, safeMessage, referenceId));
     }
 
     @Transactional
@@ -86,7 +100,8 @@ public class NotificationService {
     public void notifyAllPlayersExcept(Long excludeUserId, NotificationType type, String title, String message, Long referenceId) {
         String safeTitle = truncate(title, MAX_TITLE_LENGTH, "Notification");
         String safeMessage = truncate(message, MAX_MESSAGE_LENGTH, "");
-        String safeType = (type == null ? NotificationType.UPDATE : type).name();
+        NotificationType resolvedType = type == null ? NotificationType.UPDATE : type;
+        String safeType = resolvedType.name();
 
         if (excludeUserId == null) {
             jdbc.update("""
@@ -113,7 +128,21 @@ public class NotificationService {
                     new SqlParameterValue(Types.BIGINT, excludeUserId));
         }
 
-        pruneBroadcastBucket(type);
+        pruneBroadcastBucket(resolvedType);
+        afterCommit(() -> pushNotificationService.sendToAllPlayersAsync(excludeUserId, resolvedType, safeTitle, safeMessage, referenceId));
+    }
+
+    private void afterCommit(Runnable task) {
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    task.run();
+                }
+            });
+        } else {
+            task.run();
+        }
     }
 
     @Transactional(readOnly = true)

@@ -1,53 +1,61 @@
 self.addEventListener('push', function (event) {
-  if (event.data) {
-    try {
-      const payload = event.data.json();
-      const options = {
-        body: payload.body || 'New update from Nexus eSports!',
-        icon: '/nexus-logo.jpg',
-        badge: '/nexus-logo.jpg',
-        vibrate: [100, 50, 100],
-        data: {
-          url: payload.url || '/'
-        }
-      };
+  if (!event.data) return;
 
-      event.waitUntil(
-        self.registration.showNotification(payload.title || 'Nexus eSports', options)
-      );
-    } catch (e) {
-      // Fallback if data is not JSON
-      const text = event.data.text();
-      const options = {
-        body: text,
-        vibrate: [100, 50, 100]
-      };
-      event.waitUntil(
-        self.registration.showNotification('Nexus eSports', options)
-      );
-    }
+  let payload = {};
+  try {
+    payload = event.data.json() || {};
+  } catch (e) {
+    payload = {
+      title: 'Nexus eSports Update',
+      body: event.data.text(),
+    };
   }
+
+  const title = payload.title || 'Nexus eSports Update';
+  const body = payload.body || 'Tap to view the latest arena update in Nexus eSports.';
+  const options = {
+    body,
+    icon: '/nexus-logo.jpg',
+    badge: '/nexus-logo.jpg',
+    vibrate: [120, 60, 120],
+    tag: payload.tag || 'nexus-alert',
+    renotify: true,
+    data: {
+      url: payload.url || '/notifications',
+    },
+  };
+
+  event.waitUntil(self.registration.showNotification(title, options));
 });
 
 self.addEventListener('notificationclick', function (event) {
   event.notification.close();
 
-  // Open the page
-  const urlToOpen = event.notification.data?.url || '/';
+  const rawPath = event.notification.data?.url || '/notifications';
+  const targetUrl = new URL(rawPath, self.location.origin).href;
 
   event.waitUntil(
     clients.matchAll({
       type: 'window',
-      includeUncontrolled: true
+      includeUncontrolled: true,
     }).then(function (windowClients) {
-      for (var i = 0; i < windowClients.length; i++) {
-        var client = windowClients[i];
-        if (client.url === urlToOpen && 'focus' in client) {
-          return client.focus();
+      for (let i = 0; i < windowClients.length; i++) {
+        const client = windowClients[i];
+        try {
+          if (new URL(client.url).origin === self.location.origin) {
+            if ('navigate' in client) {
+              return client.navigate(targetUrl).then(() => client.focus && client.focus());
+            }
+            if ('focus' in client) {
+              return client.focus();
+            }
+          }
+        } catch (err) {
+          // Ignore malformed client URLs
         }
       }
       if (clients.openWindow) {
-        return clients.openWindow(urlToOpen);
+        return clients.openWindow(targetUrl);
       }
     })
   );

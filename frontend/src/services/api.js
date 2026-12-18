@@ -1,7 +1,7 @@
 import axios from 'axios';
 import { getAuthStorage } from '../utils/storage';
 
-const apiBaseUrl = import.meta.env.VITE_API_URL || 'http://localhost:8080/api';
+export const apiBaseUrl = import.meta.env.VITE_API_URL || 'http://localhost:8080/api';
 
 const api = axios.create({
   baseURL: apiBaseUrl,

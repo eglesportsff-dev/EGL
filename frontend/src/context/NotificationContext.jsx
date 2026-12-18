@@ -2,8 +2,15 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { useNavigate } from 'react-router-dom';
 import { Bell, X } from 'lucide-react';
 import { useAuth } from './AuthContext';
+import { apiBaseUrl } from '../services/api';
 import { getNotifications, markNotificationsRead, pollNotifications } from '../services/tournamentService';
 import { getNotificationMeta, getNotificationRoute } from '../utils/notificationRoute';
+import {
+  getWebPushPermission,
+  sendTestPhoneNotification,
+  subscribeToPushNotifications,
+} from '../utils/pushNotifications';
+import { getAuthStorage, isNativeApp } from '../utils/storage';
 
 const NotificationContext = createContext(null);
 const POLL_INTERVAL_MS = 15000;
@@ -17,6 +24,7 @@ export function NotificationProvider({ children }) {
   const [unreadCount, setUnreadCount] = useState(0);
   const [recentNotifications, setRecentNotifications] = useState([]);
   const [toasts, setToasts] = useState([]);
+  const [phonePermission, setPhonePermission] = useState(() => getWebPushPermission());
   const [soundMuted, setSoundMuted] = useState(() => {
     try {
       return window.localStorage.getItem(SOUND_MUTE_KEY) === '1';
@@ -30,6 +38,34 @@ export function NotificationProvider({ children }) {
   const userInteractedRef = useRef(false);
   const recentActionTitlesRef = useRef(new Map());
   const toastCounterRef = useRef(0);
+  const androidPermissionAskedRef = useRef(false);
+
+  const refreshPhonePermission = useCallback(() => {
+    if (isNativeApp() && window.NexusAndroid?.getPermissionStatus) {
+      setPhonePermission(window.NexusAndroid.getPermissionStatus());
+    } else {
+      setPhonePermission(getWebPushPermission());
+    }
+  }, []);
+
+  // Expose SPA navigator for tapped Android notification intents
+  useEffect(() => {
+    window.__nexusNavigate = (route) => {
+      if (route && typeof route === 'string') {
+        navigate(route);
+      }
+    };
+    if (window.__nexusPendingRoute) {
+      const pending = window.__nexusPendingRoute;
+      delete window.__nexusPendingRoute;
+      navigate(pending);
+    }
+    window.addEventListener('nexus:android-permission', refreshPhonePermission);
+    return () => {
+      window.removeEventListener('nexus:android-permission', refreshPhonePermission);
+      if (window.__nexusNavigate) delete window.__nexusNavigate;
+    };
+  }, [navigate, refreshPhonePermission]);
 
   // Track first user interaction so subtle Web Audio chime never triggers autoplay warnings
   useEffect(() => {
@@ -43,6 +79,25 @@ export function NotificationProvider({ children }) {
       window.removeEventListener('keydown', unlock);
     };
   }, []);
+
+  const syncAndroidBridge = useCallback(
+    (latestIdValue = 0) => {
+      if (!isNativeApp() || !window.NexusAndroid?.syncAuth) return;
+      const token = getAuthStorage().getItem('token') || '';
+      const role = user?.role || '';
+      window.NexusAndroid.syncAuth(token, role, apiBaseUrl, Number(latestIdValue || 0));
+      refreshPhonePermission();
+
+      if (token && role === 'USER' && !androidPermissionAskedRef.current) {
+        const status = window.NexusAndroid.getPermissionStatus?.() || 'prompt';
+        if (status !== 'granted' && window.NexusAndroid.requestPermission) {
+          androidPermissionAskedRef.current = true;
+          window.NexusAndroid.requestPermission();
+        }
+      }
+    },
+    [user?.role, refreshPhonePermission]
+  );
 
   const playChime = useCallback(() => {
     if (soundMuted || !userInteractedRef.current || typeof window === 'undefined') return;
@@ -123,6 +178,7 @@ export function NotificationProvider({ children }) {
       setRecentNotifications([]);
       lastSeenIdRef.current = null;
       initializedRef.current = false;
+      syncAndroidBridge(0);
       return;
     }
 
@@ -132,16 +188,15 @@ export function NotificationProvider({ children }) {
       const count = Number(data?.unreadCount || 0);
       setRecentNotifications(list);
       setUnreadCount(count);
-      if (list.length > 0) {
-        lastSeenIdRef.current = Math.max(lastSeenIdRef.current || 0, Number(list[0].id || 0));
-      } else if (lastSeenIdRef.current === null) {
-        lastSeenIdRef.current = 0;
-      }
+      const topId = list.length > 0 ? Number(list[0].id || 0) : 0;
+      lastSeenIdRef.current = Math.max(lastSeenIdRef.current || 0, topId);
       initializedRef.current = true;
+      syncAndroidBridge(lastSeenIdRef.current);
+      refreshPhonePermission();
     } catch {
       // Non-fatal background sync error
     }
-  }, [user?.role, user?.id]);
+  }, [user?.role, user?.id, syncAndroidBridge, refreshPhonePermission]);
 
   const pollUpdates = useCallback(async () => {
     if (user?.role !== 'USER') return;
@@ -157,6 +212,9 @@ export function NotificationProvider({ children }) {
       setUnreadCount(Number(res.unreadCount || 0));
       if (res.latestId) {
         lastSeenIdRef.current = Math.max(lastSeenIdRef.current || 0, Number(res.latestId));
+        if (isNativeApp() && window.NexusAndroid?.updateLastSeenId) {
+          window.NexusAndroid.updateLastSeenId(lastSeenIdRef.current);
+        }
       }
       const incoming = Array.isArray(res.newNotifications) ? res.newNotifications : [];
       if (incoming.length > 0) {
@@ -170,14 +228,18 @@ export function NotificationProvider({ children }) {
         incoming.slice(-3).forEach((item) => {
           if (!isDuplicateOfRecentAction(item)) {
             shouldSound = true;
+            const route = getNotificationRoute(item);
             notifyToast({
               type: item.type || 'UPDATE',
               title: item.title,
               message: item.message,
-              route: getNotificationRoute(item),
+              route,
               duration: 5500,
               withSound: false,
             });
+            if (isNativeApp() && window.NexusAndroid?.showNotification) {
+              window.NexusAndroid.showNotification(Number(item.id || 0), item.title, item.message, route);
+            }
           }
         });
         if (shouldSound) {
@@ -221,6 +283,42 @@ export function NotificationProvider({ children }) {
     });
   }, []);
 
+  const enablePhoneNotifications = useCallback(async () => {
+    const result = await subscribeToPushNotifications(true);
+    refreshPhonePermission();
+    if (result?.status === 'granted') {
+      notifyToast({
+        type: 'SUCCESS',
+        title: 'Phone Alerts Enabled',
+        message: 'You will now receive phone status-bar notifications with update previews.',
+      });
+    } else if (result?.message) {
+      notifyToast({
+        type: result.status === 'denied' ? 'ERROR' : 'INFO',
+        title: 'Phone Notifications',
+        message: result.message,
+      });
+    }
+    return result;
+  }, [refreshPhonePermission, notifyToast]);
+
+  const sendTestAlert = useCallback(async () => {
+    try {
+      const data = await sendTestPhoneNotification();
+      notifyToast({
+        type: 'SUCCESS',
+        title: 'Test Sent',
+        message: data?.message || 'Check your phone notification shade!',
+      });
+    } catch (err) {
+      notifyToast({
+        type: 'ERROR',
+        title: 'Test Failed',
+        message: err?.message || 'Unable to send test notification.',
+      });
+    }
+  }, [notifyToast]);
+
   // Listen for app-wide toast and refresh events
   useEffect(() => {
     const onToast = (event) => {
@@ -253,6 +351,8 @@ export function NotificationProvider({ children }) {
       setRecentNotifications([]);
       lastSeenIdRef.current = null;
       initializedRef.current = false;
+      androidPermissionAskedRef.current = false;
+      syncAndroidBridge(0);
       return;
     }
 
@@ -264,6 +364,7 @@ export function NotificationProvider({ children }) {
     const onVisible = () => {
       if (document.visibilityState === 'visible') {
         pollUpdates();
+        refreshPhonePermission();
       }
     };
     const onOnline = () => pollUpdates();
@@ -275,19 +376,33 @@ export function NotificationProvider({ children }) {
       document.removeEventListener('visibilitychange', onVisible);
       window.removeEventListener('online', onOnline);
     };
-  }, [user?.id, user?.role, syncFullCenter, pollUpdates]);
+  }, [user?.id, user?.role, syncFullCenter, pollUpdates, syncAndroidBridge, refreshPhonePermission]);
 
   const value = useMemo(
     () => ({
       unreadCount,
       recentNotifications,
       soundMuted,
+      phonePermission,
       toggleSound,
       notifyToast,
       syncFullCenter,
       markAllRead,
+      enablePhoneNotifications,
+      sendTestAlert,
     }),
-    [unreadCount, recentNotifications, soundMuted, toggleSound, notifyToast, syncFullCenter, markAllRead]
+    [
+      unreadCount,
+      recentNotifications,
+      soundMuted,
+      phonePermission,
+      toggleSound,
+      notifyToast,
+      syncFullCenter,
+      markAllRead,
+      enablePhoneNotifications,
+      sendTestAlert,
+    ]
   );
 
   return (

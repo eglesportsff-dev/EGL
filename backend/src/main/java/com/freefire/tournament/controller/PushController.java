@@ -33,8 +33,22 @@ public class PushController {
     }
 
     @PostMapping("/unsubscribe")
-    public MessageResponse unsubscribe(@RequestParam String endpoint) {
-        pushService.unsubscribe(endpoint);
+    public MessageResponse unsubscribe(@RequestParam(required = false) String endpoint,
+                                       @RequestBody(required = false) PushSubscriptionRequest body) {
+        String resolved = endpoint != null && !endpoint.isBlank()
+                ? endpoint
+                : (body != null ? body.endpoint() : null);
+        pushService.unsubscribe(resolved);
         return new MessageResponse("Unsubscribed from push notifications successfully");
+    }
+
+    @PostMapping("/test")
+    public MessageResponse sendTestPush() {
+        User user = currentUser.get();
+        int sent = pushService.sendTestPush(user);
+        if (sent == 0) {
+            return new MessageResponse("No subscribed browser device found yet. Allow notifications first.");
+        }
+        return new MessageResponse("Test phone notification sent to " + sent + " subscribed device" + (sent == 1 ? "" : "s") + ".");
     }
 }

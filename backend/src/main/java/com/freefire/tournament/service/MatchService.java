@@ -20,6 +20,9 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.time.Instant;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
+import java.util.Locale;
 import java.math.BigDecimal;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -108,8 +111,9 @@ public class MatchService {
         match.setTeamOnly(request.teamOnly());
         match.setCreatedBy(creator);
         GameMatch saved = matches.save(match);
-        notifications.notifyAllPlayers(NotificationType.MATCH, "New match created",
-                saved.getTitle() + " is open for registration. Entry fee: Rs " + saved.getEntryFee() + ".",
+        String whenText = saved.getMatchTime() != null ? " · Time: " + formatIst(saved.getMatchTime()) : "";
+        notifications.notifyAllPlayers(NotificationType.MATCH, "New match: " + saved.getTitle(),
+                "Open for registration" + whenText + " · Entry: Rs " + saved.getEntryFee() + " · 1st Prize: Rs " + saved.getFirstReward() + ".",
                 saved.getId());
         return summary(saved);
     }
@@ -573,9 +577,16 @@ public class MatchService {
                 .toList();
         notifications.notifyUsers(registeredPlayers, NotificationType.MATCH,
                 "Match schedule updated",
-                match.getTitle() + " match timing was updated. Check Upcoming Matches for details.",
+                match.getTitle() + " moved to " + formatIst(request.matchTime()) + ". Check Upcoming Matches.",
                 match.getId());
         return new MessageResponse("Match time updated successfully.");
+    }
+
+    private static final DateTimeFormatter IST_FORMATTER = DateTimeFormatter.ofPattern("dd MMM, hh:mm a 'IST'", Locale.ENGLISH)
+            .withZone(ZoneId.of("Asia/Kolkata"));
+
+    private String formatIst(Instant instant) {
+        return instant == null ? "TBA" : IST_FORMATTER.format(instant);
     }
 
     @Transactional(readOnly = true)

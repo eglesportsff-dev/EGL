@@ -89,9 +89,10 @@ function CloseIcon() {
 
 export default function AppLayout() {
   const { user, logout } = useAuth();
-  const { unreadCount, notifyToast } = useNotifications();
+  const { unreadCount, notifyToast, phonePermission, enablePhoneNotifications } = useNotifications();
   const navigate = useNavigate();
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [promptDismissed, setPromptDismissed] = useState(false);
   const visibleNav = user?.role === 'ADMIN'
     ? [['Players', '/admin/players'], ['Controllers', '/admin/controllers'], ['Master Controllers', '/admin/masters'], ['Community Chat', '/community-chat'], ['Admin', '/admin']]
     : user?.role === 'MASTER_CONTROLLER'
@@ -268,6 +269,33 @@ export default function AppLayout() {
           </div>
         </header>
         <main className="hero-grid mx-auto min-h-[calc(100vh-64px)] w-full max-w-[96rem] px-4 py-5 sm:px-6">
+          {user?.role === 'USER' && (phonePermission === 'default' || phonePermission === 'prompt') && !promptDismissed && (
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-fire-500/40 bg-gradient-to-r from-fire-500/15 via-[#12182B] to-[#0B1020] px-4 py-2.5 text-xs">
+              <div className="flex items-center gap-2 text-slate-200">
+                <span className="text-fire-400">🔔</span>
+                <span>
+                  <strong className="text-white">Turn on phone alerts</strong> to get match schedules, Room IDs &amp; updates with preview on your phone.
+                </span>
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={enablePhoneNotifications}
+                  className="btn-fire px-3 py-1 text-xs"
+                >
+                  Turn On
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPromptDismissed(true)}
+                  className="rounded-lg px-2 py-1 text-slate-400 hover:bg-white/10 hover:text-white"
+                  aria-label="Dismiss alert prompt"
+                >
+                  Later
+                </button>
+              </div>
+            </div>
+          )}
           <Outlet />
         </main>
       </div>
