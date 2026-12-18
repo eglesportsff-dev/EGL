@@ -148,10 +148,15 @@ export default function Landing() {
               <a
                 href={APK_DOWNLOAD_URL}
                 download="Nexus-eSports.apk"
-                className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-500/40 bg-emerald-500/15 px-3.5 py-2 text-xs sm:text-sm font-black text-emerald-300 transition hover:bg-emerald-500/25 active:scale-95"
+                className="btn-app gap-2 px-4 py-2 text-xs sm:text-sm"
               >
-                <Download className="h-4 w-4" />
+                <span className="relative flex h-2 w-2">
+                  <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-slate-950 opacity-60" />
+                  <span className="relative inline-flex h-2 w-2 rounded-full bg-slate-950" />
+                </span>
+                <Download className="h-4 w-4 stroke-[2.5]" />
                 <span>Download App</span>
+                <span className="rounded bg-slate-950/20 px-1.5 py-0.5 text-[10px] font-black uppercase">APK</span>
               </a>
             )}
             <Link
@@ -174,9 +179,9 @@ export default function Landing() {
               <a
                 href={APK_DOWNLOAD_URL}
                 download="Nexus-eSports.apk"
-                className="inline-flex items-center gap-1 rounded-xl border border-emerald-500/40 bg-emerald-500/15 px-2.5 py-2 text-xs font-black text-emerald-300 transition hover:bg-emerald-500/25 active:scale-95"
+                className="btn-app gap-1.5 px-3 py-2 text-xs"
               >
-                <Download className="h-3.5 w-3.5" />
+                <Download className="h-3.5 w-3.5 stroke-[2.5]" />
                 <span>Get App</span>
               </a>
             )}
@@ -282,9 +287,9 @@ export default function Landing() {
                   <a
                     href={APK_DOWNLOAD_URL}
                     download="Nexus-eSports.apk"
-                    className="inline-flex w-full sm:w-auto items-center justify-center gap-2 rounded-xl border border-emerald-500/40 bg-emerald-500/15 px-6 py-3.5 text-sm sm:text-base font-black text-emerald-300 transition hover:bg-emerald-500/25 active:scale-95"
+                    className="btn-app w-full sm:w-auto gap-2 px-6 py-3.5 text-sm sm:text-base"
                   >
-                    <Download className="h-4 w-4" />
+                    <Download className="h-4 w-4 stroke-[2.5]" />
                     <span>Download App (.apk)</span>
                   </a>
                 )}

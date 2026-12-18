@@ -150,231 +150,231 @@ export default function RoleLogin({ role = 'USER' }) {
     <main className="hero-glow hero-grid grid min-h-screen place-items-center px-4 py-8">
       <div className="w-full max-w-5xl space-y-4">
         {!isNativeApp() && role === 'USER' && (
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-500/35 bg-emerald-500/10 px-4 py-3 text-sm backdrop-blur">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-400/50 bg-gradient-to-r from-emerald-500/20 via-teal-500/15 to-cyan-500/15 px-4 py-3 text-sm shadow-[0_0_25px_rgba(52,211,153,0.2)] backdrop-blur">
             <div className="flex items-center gap-2.5">
-              <span className="inline-flex h-8 w-8 items-center justify-center rounded-xl bg-emerald-500/20 text-emerald-300">
-                <Download className="h-4 w-4" />
+              <span className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-400/25 text-emerald-300 ring-1 ring-emerald-300/40">
+                <Download className="h-4 w-4 stroke-[2.5]" />
               </span>
               <div>
                 <p className="font-black text-white">Nexus eSports Android App</p>
-                <p className="text-xs text-slate-300">Install directly on your phone — no Play Store needed.</p>
+                <p className="text-xs text-slate-200">Install directly on your phone — no Play Store needed.</p>
               </div>
             </div>
             <a
               href={APK_DOWNLOAD_URL}
               download="Nexus-eSports.apk"
-              className="inline-flex items-center gap-2 rounded-xl bg-emerald-500 px-4 py-2 text-xs font-black text-slate-950 transition hover:bg-emerald-400 active:scale-95"
+              className="btn-app gap-2 px-4 py-2 text-xs"
             >
-              <Download className="h-3.5 w-3.5" />
+              <Download className="h-3.5 w-3.5 stroke-[2.5]" />
               <span>Download APK</span>
             </a>
           </div>
         )}
         <section className="grid w-full overflow-hidden rounded-[28px] border border-white/10 bg-card/75 shadow-glow backdrop-blur md:grid-cols-[1fr_.9fr]">
-        <div className="p-7 sm:p-10">
-          <Link to="/" className="inline-flex items-center gap-3 text-lg font-black">
-            <img className="h-12 w-12 rounded-2xl object-cover shadow-glow" src={logo} alt="Nexus eSports" />
-            Nexus eSports
-          </Link>
-          <div className="mt-16">
-            <p className="text-sm font-bold text-gold">{copy.eyebrow}</p>
-            <h1 className="mt-3 text-4xl font-black sm:text-5xl">{copy.title}</h1>
-            <p className="mt-4 max-w-md text-sm leading-6 text-secondary">{copy.body}</p>
+          <div className="p-7 sm:p-10">
+            <Link to="/" className="inline-flex items-center gap-3 text-lg font-black">
+              <img className="h-12 w-12 rounded-2xl object-cover shadow-glow" src={logo} alt="Nexus eSports" />
+              Nexus eSports
+            </Link>
+            <div className="mt-16">
+              <p className="text-sm font-bold text-gold">{copy.eyebrow}</p>
+              <h1 className="mt-3 text-4xl font-black sm:text-5xl">{copy.title}</h1>
+              <p className="mt-4 max-w-md text-sm leading-6 text-secondary">{copy.body}</p>
+            </div>
           </div>
-        </div>
 
-        {view === 'LOGIN' && (
-          <form className="border-t border-white/10 bg-bg/70 p-7 sm:p-10 md:border-l md:border-t-0" onSubmit={submitLogin}>
-            <h2 className="text-2xl font-black">{copy.title}</h2>
-            <p className="mt-2 text-sm text-secondary">Email and password only. OTP is never required during normal login.</p>
-            {message && <div className="mt-4"><Alert type="success">{message}</Alert></div>}
-            <div className="mt-7 space-y-3">
-              <input
-                className="input"
-                type="email"
-                placeholder={`${copy.title} email`}
-                value={form.email}
-                onChange={(e) => setForm({ ...form, email: e.target.value })}
-                required
-              />
-              <input
-                className="input"
-                type="password"
-                placeholder="Password"
-                value={form.password}
-                onChange={(e) => setForm({ ...form, password: e.target.value })}
-                required
-              />
-              <div className="flex justify-end">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setView('FORGOT');
-                    setError('');
-                    setMessage('');
-                    setForgotEmail(form.email || '');
-                  }}
-                  className="text-xs font-semibold text-secondary hover:text-gold transition"
-                >
-                  Forgot password?
-                </button>
-              </div>
-              <Alert type="error">{error}</Alert>
-              {slowLoading && (
-                <div className="flex items-center gap-2 rounded-lg border border-amber-500/30 bg-amber-500/10 p-2.5 text-xs text-amber-300">
-                  <div className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-amber-400 border-t-transparent flex-shrink-0" />
-                  <span>🚀 Server is waking up from standby, please wait a moment...</span>
-                </div>
-              )}
-              <button className="btn-fire w-full py-3 shadow-glow-fire" disabled={loading}>
-                {loading ? 'Checking...' : copy.title}
-              </button>
-            </div>
-            {role === 'USER' && (
-              <p className="mt-5 text-center text-sm text-secondary">
-                New player? <Link className="text-fire-400 font-bold hover:underline" to="/register">Register Free Fire Account</Link>
-              </p>
-            )}
-          </form>
-        )}
-
-        {view === 'FORGOT' && (
-          <form className="border-t border-white/10 bg-bg/70 p-7 sm:p-10 md:border-l md:border-t-0" onSubmit={handleRequestOtp}>
-            <div className="inline-block rounded-full bg-fire-500/10 px-3 py-1 text-xs font-bold text-gold uppercase tracking-wider">
-              Account Recovery
-            </div>
-            <h2 className="mt-3 text-2xl font-black">Reset Password</h2>
-            <p className="mt-2 text-sm text-secondary">
-              Enter your registered Gmail address. We will send a 6-digit OTP code to reset your password.
-            </p>
-            {message && <div className="mt-4"><Alert type="success">{message}</Alert></div>}
-            <div className="mt-7 space-y-3">
-              <div>
-                <label className="mb-1 block text-xs font-semibold text-secondary">Registered Gmail</label>
+          {view === 'LOGIN' && (
+            <form className="border-t border-white/10 bg-bg/70 p-7 sm:p-10 md:border-l md:border-t-0" onSubmit={submitLogin}>
+              <h2 className="text-2xl font-black">{copy.title}</h2>
+              <p className="mt-2 text-sm text-secondary">Email and password only. OTP is never required during normal login.</p>
+              {message && <div className="mt-4"><Alert type="success">{message}</Alert></div>}
+              <div className="mt-7 space-y-3">
                 <input
                   className="input"
                   type="email"
-                  placeholder="yourname@gmail.com"
-                  value={forgotEmail}
-                  onChange={(e) => setForgotEmail(e.target.value)}
+                  placeholder={`${copy.title} email`}
+                  value={form.email}
+                  onChange={(e) => setForm({ ...form, email: e.target.value })}
                   required
                 />
-              </div>
-              <Alert type="error">{error}</Alert>
-              {slowLoading && (
-                <div className="flex items-center gap-2 rounded-lg border border-amber-500/30 bg-amber-500/10 p-2.5 text-xs text-amber-300">
-                  <div className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-amber-400 border-t-transparent flex-shrink-0" />
-                  <span>🚀 Server is waking up from standby, please wait a moment...</span>
+                <input
+                  className="input"
+                  type="password"
+                  placeholder="Password"
+                  value={form.password}
+                  onChange={(e) => setForm({ ...form, password: e.target.value })}
+                  required
+                />
+                <div className="flex justify-end">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setView('FORGOT');
+                      setError('');
+                      setMessage('');
+                      setForgotEmail(form.email || '');
+                    }}
+                    className="text-xs font-semibold text-secondary hover:text-gold transition"
+                  >
+                    Forgot password?
+                  </button>
                 </div>
+                <Alert type="error">{error}</Alert>
+                {slowLoading && (
+                  <div className="flex items-center gap-2 rounded-lg border border-amber-500/30 bg-amber-500/10 p-2.5 text-xs text-amber-300">
+                    <div className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-amber-400 border-t-transparent flex-shrink-0" />
+                    <span>🚀 Server is waking up from standby, please wait a moment...</span>
+                  </div>
+                )}
+                <button className="btn-fire w-full py-3 shadow-glow-fire" disabled={loading}>
+                  {loading ? 'Checking...' : copy.title}
+                </button>
+              </div>
+              {role === 'USER' && (
+                <p className="mt-5 text-center text-sm text-secondary">
+                  New player? <Link className="text-fire-400 font-bold hover:underline" to="/register">Register Free Fire Account</Link>
+                </p>
               )}
-              <button className="btn-fire w-full py-3 shadow-glow-fire" disabled={loading}>
-                {loading ? 'Sending OTP to Gmail...' : 'Send Reset OTP'}
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setView('LOGIN');
-                  setError('');
-                  setMessage('');
-                }}
-                className="btn-secondary w-full py-2.5 text-xs font-bold"
-              >
-                Back to Login
-              </button>
-            </div>
-          </form>
-        )}
+            </form>
+          )}
 
-        {view === 'RESET' && (
-          <form className="border-t border-white/10 bg-bg/70 p-7 sm:p-10 md:border-l md:border-t-0" onSubmit={handleResetPassword}>
-            <div className="inline-block rounded-full bg-fire-500/10 px-3 py-1 text-xs font-bold text-gold uppercase tracking-wider">
-              Verify & Set Password
-            </div>
-            <h2 className="mt-3 text-2xl font-black">Enter OTP & New Password</h2>
-            <p className="mt-2 text-sm text-secondary">
-              OTP has been sent to <span className="text-white font-semibold">{forgotEmail}</span>. Check your inbox or spam folder.
-            </p>
-            {message && <div className="mt-4"><Alert type="success">{message}</Alert></div>}
-            <div className="mt-7 space-y-3">
-              <div>
-                <label className="mb-1 block text-xs font-semibold text-secondary">6-Digit OTP Code</label>
-                <input
-                  className="input tracking-widest text-center text-lg font-bold"
-                  type="text"
-                  maxLength="6"
-                  placeholder="123456"
-                  value={otp}
-                  onChange={(e) => setOtp(e.target.value)}
-                  required
-                />
+          {view === 'FORGOT' && (
+            <form className="border-t border-white/10 bg-bg/70 p-7 sm:p-10 md:border-l md:border-t-0" onSubmit={handleRequestOtp}>
+              <div className="inline-block rounded-full bg-fire-500/10 px-3 py-1 text-xs font-bold text-gold uppercase tracking-wider">
+                Account Recovery
               </div>
-              <div>
-                <label className="mb-1 block text-xs font-semibold text-secondary">New Password (min 8 characters)</label>
-                <input
-                  className="input"
-                  type="password"
-                  placeholder="Enter new password"
-                  value={newPassword}
-                  onChange={(e) => setNewPassword(e.target.value)}
-                  required
-                />
-              </div>
-              <div>
-                <label className="mb-1 block text-xs font-semibold text-secondary">Confirm New Password</label>
-                <input
-                  className="input"
-                  type="password"
-                  placeholder="Confirm new password"
-                  value={confirmPassword}
-                  onChange={(e) => setConfirmPassword(e.target.value)}
-                  required
-                />
-              </div>
-              <div className="flex justify-between items-center text-xs">
-                <button
-                  type="button"
-                  disabled={loading}
-                  onClick={handleRequestOtp}
-                  className="text-gold hover:underline font-semibold"
-                >
-                  Resend OTP
+              <h2 className="mt-3 text-2xl font-black">Reset Password</h2>
+              <p className="mt-2 text-sm text-secondary">
+                Enter your registered Gmail address. We will send a 6-digit OTP code to reset your password.
+              </p>
+              {message && <div className="mt-4"><Alert type="success">{message}</Alert></div>}
+              <div className="mt-7 space-y-3">
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-secondary">Registered Gmail</label>
+                  <input
+                    className="input"
+                    type="email"
+                    placeholder="yourname@gmail.com"
+                    value={forgotEmail}
+                    onChange={(e) => setForgotEmail(e.target.value)}
+                    required
+                  />
+                </div>
+                <Alert type="error">{error}</Alert>
+                {slowLoading && (
+                  <div className="flex items-center gap-2 rounded-lg border border-amber-500/30 bg-amber-500/10 p-2.5 text-xs text-amber-300">
+                    <div className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-amber-400 border-t-transparent flex-shrink-0" />
+                    <span>🚀 Server is waking up from standby, please wait a moment...</span>
+                  </div>
+                )}
+                <button className="btn-fire w-full py-3 shadow-glow-fire" disabled={loading}>
+                  {loading ? 'Sending OTP to Gmail...' : 'Send Reset OTP'}
                 </button>
                 <button
                   type="button"
                   onClick={() => {
-                    setView('FORGOT');
+                    setView('LOGIN');
                     setError('');
                     setMessage('');
                   }}
-                  className="text-secondary hover:underline"
+                  className="btn-secondary w-full py-2.5 text-xs font-bold"
                 >
-                  Change email
+                  Back to Login
                 </button>
               </div>
-              <Alert type="error">{error}</Alert>
-              {slowLoading && (
-                <div className="flex items-center gap-2 rounded-lg border border-amber-500/30 bg-amber-500/10 p-2.5 text-xs text-amber-300">
-                  <div className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-amber-400 border-t-transparent flex-shrink-0" />
-                  <span>🚀 Server is waking up from standby, please wait a moment...</span>
+            </form>
+          )}
+
+          {view === 'RESET' && (
+            <form className="border-t border-white/10 bg-bg/70 p-7 sm:p-10 md:border-l md:border-t-0" onSubmit={handleResetPassword}>
+              <div className="inline-block rounded-full bg-fire-500/10 px-3 py-1 text-xs font-bold text-gold uppercase tracking-wider">
+                Verify & Set Password
+              </div>
+              <h2 className="mt-3 text-2xl font-black">Enter OTP & New Password</h2>
+              <p className="mt-2 text-sm text-secondary">
+                OTP has been sent to <span className="text-white font-semibold">{forgotEmail}</span>. Check your inbox or spam folder.
+              </p>
+              {message && <div className="mt-4"><Alert type="success">{message}</Alert></div>}
+              <div className="mt-7 space-y-3">
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-secondary">6-Digit OTP Code</label>
+                  <input
+                    className="input tracking-widest text-center text-lg font-bold"
+                    type="text"
+                    maxLength="6"
+                    placeholder="123456"
+                    value={otp}
+                    onChange={(e) => setOtp(e.target.value)}
+                    required
+                  />
                 </div>
-              )}
-              <button className="btn-fire w-full py-3 shadow-glow-fire" disabled={loading}>
-                {loading ? 'Updating Password...' : 'Reset & Save Password'}
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setView('LOGIN');
-                  setError('');
-                  setMessage('');
-                }}
-                className="btn-secondary w-full py-2.5 text-xs font-bold"
-              >
-                Cancel & Back to Login
-              </button>
-            </div>
-          </form>
-        )}
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-secondary">New Password (min 8 characters)</label>
+                  <input
+                    className="input"
+                    type="password"
+                    placeholder="Enter new password"
+                    value={newPassword}
+                    onChange={(e) => setNewPassword(e.target.value)}
+                    required
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-secondary">Confirm New Password</label>
+                  <input
+                    className="input"
+                    type="password"
+                    placeholder="Confirm new password"
+                    value={confirmPassword}
+                    onChange={(e) => setConfirmPassword(e.target.value)}
+                    required
+                  />
+                </div>
+                <div className="flex justify-between items-center text-xs">
+                  <button
+                    type="button"
+                    disabled={loading}
+                    onClick={handleRequestOtp}
+                    className="text-gold hover:underline font-semibold"
+                  >
+                    Resend OTP
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setView('FORGOT');
+                      setError('');
+                      setMessage('');
+                    }}
+                    className="text-secondary hover:underline"
+                  >
+                    Change email
+                  </button>
+                </div>
+                <Alert type="error">{error}</Alert>
+                {slowLoading && (
+                  <div className="flex items-center gap-2 rounded-lg border border-amber-500/30 bg-amber-500/10 p-2.5 text-xs text-amber-300">
+                    <div className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-amber-400 border-t-transparent flex-shrink-0" />
+                    <span>🚀 Server is waking up from standby, please wait a moment...</span>
+                  </div>
+                )}
+                <button className="btn-fire w-full py-3 shadow-glow-fire" disabled={loading}>
+                  {loading ? 'Updating Password...' : 'Reset & Save Password'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setView('LOGIN');
+                    setError('');
+                    setMessage('');
+                  }}
+                  className="btn-secondary w-full py-2.5 text-xs font-bold"
+                >
+                  Cancel & Back to Login
+                </button>
+              </div>
+            </form>
+          )}
         </section>
       </div>
     </main>

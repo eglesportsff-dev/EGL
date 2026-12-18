@@ -237,9 +237,9 @@ export default function AppLayout() {
                   href={APK_DOWNLOAD_URL}
                   download="Nexus-eSports.apk"
                   title="Download Nexus eSports Android App"
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-500/40 bg-emerald-500/15 px-2.5 py-1.5 text-xs font-black text-emerald-300 transition hover:bg-emerald-500/25 active:scale-95"
+                  className="btn-app gap-1.5 px-3 py-1.5 text-xs"
                 >
-                  <Download className="h-3.5 w-3.5" />
+                  <Download className="h-3.5 w-3.5 stroke-[2.5]" />
                   <span className="hidden md:inline">Download App</span>
                   <span className="md:hidden">App</span>
                 </a>
