@@ -13,7 +13,8 @@ import {
 import { getAuthStorage, isNativeApp } from '../utils/storage';
 
 const NotificationContext = createContext(null);
-const POLL_INTERVAL_MS = 15000;
+const POLL_INTERVAL_MS = 12000;
+const HIDDEN_NATIVE_POLL_MS = 25000;
 const SOUND_MUTE_KEY = 'nexus_notification_sound_muted';
 const MAX_VISIBLE_TOASTS = 4;
 
@@ -39,6 +40,7 @@ export function NotificationProvider({ children }) {
   const recentActionTitlesRef = useRef(new Map());
   const toastCounterRef = useRef(0);
   const androidPermissionAskedRef = useRef(false);
+  const lastPollAtRef = useRef(0);
 
   const refreshPhonePermission = useCallback(() => {
     if (isNativeApp() && window.NexusAndroid?.getPermissionStatus) {
@@ -189,9 +191,41 @@ export function NotificationProvider({ children }) {
       setRecentNotifications(list);
       setUnreadCount(count);
       const topId = list.length > 0 ? Number(list[0].id || 0) : 0;
+      const prevSessionKey = user?.id ? `nexus_last_notif_${user.id}` : null;
+      let storedHandledId = 0;
+      if (prevSessionKey && isNativeApp()) {
+        try {
+          storedHandledId = Number(window.localStorage.getItem(prevSessionKey) || 0);
+        } catch {
+          storedHandledId = 0;
+        }
+      }
+
       lastSeenIdRef.current = Math.max(lastSeenIdRef.current || 0, topId);
       initializedRef.current = true;
-      syncAndroidBridge(lastSeenIdRef.current);
+      syncAndroidBridge(storedHandledId > 0 ? storedHandledId : lastSeenIdRef.current);
+
+      if (isNativeApp() && prevSessionKey) {
+        if (storedHandledId > 0 && topId > storedHandledId && window.NexusAndroid?.showNotification) {
+          const missed = list
+            .filter((n) => !n.seen && Number(n.id || 0) > storedHandledId)
+            .slice(0, 3)
+            .reverse();
+          missed.forEach((item) => {
+            window.NexusAndroid.showNotification(
+              Number(item.id || 0),
+              item.title,
+              item.message,
+              getNotificationRoute(item)
+            );
+          });
+        }
+        try {
+          if (topId > 0) window.localStorage.setItem(prevSessionKey, String(topId));
+        } catch {
+          // ignore storage errors
+        }
+      }
       refreshPhonePermission();
     } catch {
       // Non-fatal background sync error
@@ -200,22 +234,39 @@ export function NotificationProvider({ children }) {
 
   const pollUpdates = useCallback(async () => {
     if (user?.role !== 'USER') return;
-    if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return;
+    const isHidden = typeof document !== 'undefined' && document.visibilityState !== 'visible';
+    const nativeApp = isNativeApp();
+    if (!nativeApp && isHidden) return;
+    if (nativeApp && isHidden && Date.now() - lastPollAtRef.current < HIDDEN_NATIVE_POLL_MS) {
+      return;
+    }
+
     if (!initializedRef.current || lastSeenIdRef.current === null) {
       await syncFullCenter();
       return;
     }
 
+    lastPollAtRef.current = Date.now();
     try {
-      const res = await pollNotifications(lastSeenIdRef.current);
-      if (!res) return;
-      setUnreadCount(Number(res.unreadCount || 0));
-      if (res.latestId) {
-        lastSeenIdRef.current = Math.max(lastSeenIdRef.current || 0, Number(res.latestId));
-        if (isNativeApp() && window.NexusAndroid?.updateLastSeenId) {
-          window.NexusAndroid.updateLastSeenId(lastSeenIdRef.current);
-        }
+      let res = null;
+      try {
+        res = await pollNotifications(lastSeenIdRef.current);
+      } catch {
+        // Fallback to /notifications when backend /poll isn't deployed yet
+        const centerData = await getNotifications();
+        const list = Array.isArray(centerData?.notifications) ? centerData.notifications : [];
+        const prevSeen = Number(lastSeenIdRef.current || 0);
+        const incomingDesc = list.filter((n) => Number(n.id || 0) > prevSeen);
+        const topId = list.length > 0 ? Number(list[0].id || 0) : prevSeen;
+        res = {
+          unreadCount: Number(centerData?.unreadCount || 0),
+          latestId: topId,
+          newNotifications: [...incomingDesc].reverse(),
+        };
       }
+      if (!res) return;
+
+      setUnreadCount(Number(res.unreadCount || 0));
       const incoming = Array.isArray(res.newNotifications) ? res.newNotifications : [];
       if (incoming.length > 0) {
         setRecentNotifications((prev) => {
@@ -225,7 +276,7 @@ export function NotificationProvider({ children }) {
         });
 
         let shouldSound = false;
-        incoming.slice(-3).forEach((item) => {
+        incoming.slice(-5).forEach((item) => {
           if (!isDuplicateOfRecentAction(item)) {
             shouldSound = true;
             const route = getNotificationRoute(item);
@@ -237,7 +288,7 @@ export function NotificationProvider({ children }) {
               duration: 5500,
               withSound: false,
             });
-            if (isNativeApp() && window.NexusAndroid?.showNotification) {
+            if (nativeApp && window.NexusAndroid?.showNotification) {
               window.NexusAndroid.showNotification(Number(item.id || 0), item.title, item.message, route);
             }
           }
@@ -253,6 +304,20 @@ export function NotificationProvider({ children }) {
           }
         }
         window.dispatchEvent(new CustomEvent('notifications:incoming', { detail: incoming }));
+      }
+
+      if (res.latestId) {
+        lastSeenIdRef.current = Math.max(lastSeenIdRef.current || 0, Number(res.latestId));
+        if (nativeApp && window.NexusAndroid?.updateLastSeenId) {
+          window.NexusAndroid.updateLastSeenId(lastSeenIdRef.current);
+        }
+        if (nativeApp && user?.id) {
+          try {
+            window.localStorage.setItem(`nexus_last_notif_${user.id}`, String(lastSeenIdRef.current));
+          } catch {
+            // ignore storage errors
+          }
+        }
       }
     } catch {
       // Silent background polling failure

@@ -49,6 +49,37 @@ public class NotificationPollWorker extends Worker {
         WorkManager.getInstance(context.getApplicationContext()).cancelUniqueWork(WORK_NAME);
     }
 
+    private String fetchJson(String endpoint, String token) {
+        HttpURLConnection conn = null;
+        try {
+            URL url = new URL(endpoint);
+            conn = (HttpURLConnection) url.openConnection();
+            conn.setRequestMethod("GET");
+            conn.setConnectTimeout(15000);
+            conn.setReadTimeout(15000);
+            conn.setRequestProperty("Authorization", "Bearer " + token);
+            conn.setRequestProperty("Accept", "application/json");
+            if (conn.getResponseCode() != 200) {
+                return null;
+            }
+            StringBuilder sb = new StringBuilder();
+            try (BufferedReader reader = new BufferedReader(
+                    new InputStreamReader(conn.getInputStream(), StandardCharsets.UTF_8))) {
+                String line;
+                while ((line = reader.readLine()) != null) {
+                    sb.append(line);
+                }
+            }
+            return sb.toString();
+        } catch (Exception ignored) {
+            return null;
+        } finally {
+            if (conn != null) {
+                conn.disconnect();
+            }
+        }
+    }
+
     @NonNull
     @Override
     public Result doWork() {
@@ -67,63 +98,79 @@ public class NotificationPollWorker extends Worker {
             return Result.success();
         }
 
-        HttpURLConnection conn = null;
         try {
             String base = apiUrl.endsWith("/") ? apiUrl.substring(0, apiUrl.length() - 1) : apiUrl;
-            String endpoint = base + "/notifications/poll" + (lastSeenId > 0 ? "?afterId=" + lastSeenId : "");
+            String pollEndpoint = base + "/notifications/poll" + (lastSeenId > 0 ? "?afterId=" + lastSeenId : "");
+            String pollBody = fetchJson(pollEndpoint, token);
 
-            URL url = new URL(endpoint);
-            conn = (HttpURLConnection) url.openConnection();
-            conn.setRequestMethod("GET");
-            conn.setConnectTimeout(10000);
-            conn.setReadTimeout(10000);
-            conn.setRequestProperty("Authorization", "Bearer " + token);
-            conn.setRequestProperty("Accept", "application/json");
+            if (pollBody != null) {
+                JSONObject json = new JSONObject(pollBody);
+                long latestId = json.optLong("latestId", 0L);
+                if (lastSeenId <= 0 && latestId > 0) {
+                    NexusNotifier.seedBaselineId(context, latestId);
+                    return Result.success();
+                }
 
-            if (conn.getResponseCode() != 200) {
+                JSONArray arr = json.optJSONArray("newNotifications");
+                if (arr != null && arr.length() > 0) {
+                    int start = Math.max(0, arr.length() - 5);
+                    for (int i = start; i < arr.length(); i++) {
+                        JSONObject item = arr.optJSONObject(i);
+                        if (item == null) continue;
+                        long id = item.optLong("id", 0L);
+                        String type = item.optString("type", "UPDATE");
+                        String title = item.optString("title", "Nexus eSports Update");
+                        String message = item.optString("message", "");
+                        String route = NexusNotifier.getRouteForNotification(type, title);
+                        NexusNotifier.show(context, id, title, message, route, true);
+                    }
+                }
+                if (latestId > 0) {
+                    NexusNotifier.updateLastSeenId(context, latestId);
+                }
                 return Result.success();
             }
 
-            StringBuilder sb = new StringBuilder();
-            try (BufferedReader reader = new BufferedReader(
-                    new InputStreamReader(conn.getInputStream(), StandardCharsets.UTF_8))) {
-                String line;
-                while ((line = reader.readLine()) != null) {
-                    sb.append(line);
+            // Fallback to /notifications when backend hasn't deployed /poll yet
+            String centerBody = fetchJson(base + "/notifications", token);
+            if (centerBody == null) {
+                return Result.success();
+            }
+            JSONObject centerJson = new JSONObject(centerBody);
+            JSONArray list = centerJson.optJSONArray("notifications");
+            if (list == null || list.length() == 0) {
+                return Result.success();
+            }
+            long maxId = 0L;
+            for (int i = 0; i < list.length(); i++) {
+                JSONObject item = list.optJSONObject(i);
+                if (item != null) {
+                    maxId = Math.max(maxId, item.optLong("id", 0L));
                 }
             }
-
-            JSONObject json = new JSONObject(sb.toString());
-            long latestId = json.optLong("latestId", 0L);
-
-            if (lastSeenId <= 0 && latestId > 0) {
-                NexusNotifier.updateLastIds(context, latestId);
+            if (lastSeenId <= 0 && maxId > 0) {
+                NexusNotifier.seedBaselineId(context, maxId);
                 return Result.success();
             }
-
-            JSONArray arr = json.optJSONArray("newNotifications");
-            if (arr != null && arr.length() > 0) {
-                int start = Math.max(0, arr.length() - 5);
-                for (int i = start; i < arr.length(); i++) {
-                    JSONObject item = arr.optJSONObject(i);
-                    if (item == null) continue;
-                    long id = item.optLong("id", 0L);
+            int shown = 0;
+            for (int i = list.length() - 1; i >= 0; i--) {
+                JSONObject item = list.optJSONObject(i);
+                if (item == null) continue;
+                long id = item.optLong("id", 0L);
+                if (id > lastSeenId && shown < 5) {
                     String type = item.optString("type", "UPDATE");
                     String title = item.optString("title", "Nexus eSports Update");
                     String message = item.optString("message", "");
                     String route = NexusNotifier.getRouteForNotification(type, title);
                     NexusNotifier.show(context, id, title, message, route, true);
+                    shown++;
                 }
             }
-            if (latestId > 0) {
-                NexusNotifier.updateLastIds(context, latestId);
+            if (maxId > 0) {
+                NexusNotifier.updateLastSeenId(context, maxId);
             }
         } catch (Exception ignored) {
-            // Transient network error; wait cleanly for next periodic window
-        } finally {
-            if (conn != null) {
-                conn.disconnect();
-            }
+            // Transient error
         }
         return Result.success();
     }

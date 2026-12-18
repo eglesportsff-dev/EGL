@@ -154,15 +154,15 @@ export default function Notifications() {
           <div>
             <p className="text-sm font-black text-white">App Update Required for Phone Notifications</p>
             <p className="mt-1 text-xs text-slate-300">
-              You are running the old v1.0 APK without Android notification permissions. Uninstall this old app once and install v1.2 APK.
+              Update to v1.3 APK to receive live Android phone notifications for matches, Room IDs, and wallet updates.
             </p>
           </div>
           <a
             href={APK_DOWNLOAD_URL}
-            download="Nexus-eSports-v1.2.apk"
+            download="Nexus-eSports-v1.3.apk"
             className="btn-app shrink-0 px-4 py-2 text-xs"
           >
-            Download v1.2 APK
+            Download v1.3 APK
           </a>
         </section>
       ) : phonePermission !== 'unsupported' && (

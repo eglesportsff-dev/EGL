@@ -55,14 +55,31 @@ public final class NexusNotifier {
         return NotificationManagerCompat.from(context).areNotificationsEnabled();
     }
 
-    public static void updateLastIds(Context context, long id) {
+    /**
+     * Updates the polling cursor used by NotificationPollWorker without blocking
+     * foreground notifications from displaying.
+     */
+    public static void updateLastSeenId(Context context, long id) {
+        if (id <= 0) return;
+        SharedPreferences prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+        long prevSeen = prefs.getLong(KEY_LAST_SEEN_ID, 0L);
+        if (id > prevSeen) {
+            prefs.edit().putLong(KEY_LAST_SEEN_ID, id).apply();
+        }
+    }
+
+    /**
+     * Seeds initial baseline ID on login so old pre-existing inbox notifications
+     * are not replayed as fresh phone alerts.
+     */
+    public static void seedBaselineId(Context context, long id) {
         if (id <= 0) return;
         SharedPreferences prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
         long prevSeen = prefs.getLong(KEY_LAST_SEEN_ID, 0L);
         long prevShown = prefs.getLong(KEY_LAST_SHOWN_ID, 0L);
         SharedPreferences.Editor editor = prefs.edit();
         if (id > prevSeen) editor.putLong(KEY_LAST_SEEN_ID, id);
-        if (id > prevShown) editor.putLong(KEY_LAST_SHOWN_ID, id);
+        if (prevShown == 0L) editor.putLong(KEY_LAST_SHOWN_ID, id);
         editor.apply();
     }
 
@@ -77,6 +94,9 @@ public final class NexusNotifier {
                 return;
             }
             prefs.edit().putLong(KEY_LAST_SHOWN_ID, notifId).apply();
+        }
+        if (notifId > 0) {
+            updateLastSeenId(context, notifId);
         }
 
         ensureChannel(context);

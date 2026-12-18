@@ -64,6 +64,18 @@ public class MainActivity extends BridgeActivity {
         handleNotificationIntent(intent);
     }
 
+    @Override
+    public void onResume() {
+        super.onResume();
+        WebView webView = getBridge() != null ? getBridge().getWebView() : null;
+        if (webView != null) {
+            webView.post(() -> webView.evaluateJavascript(
+                    "window.dispatchEvent(new Event('notifications:refresh'));",
+                    null
+            ));
+        }
+    }
+
     private void handleNotificationIntent(Intent intent) {
         if (intent == null) return;
         String route = intent.getStringExtra(NexusNotifier.EXTRA_ROUTE);
@@ -117,10 +129,7 @@ public class MainActivity extends BridgeActivity {
                     .putString(NexusNotifier.KEY_ROLE, role == null ? "" : role)
                     .putString(NexusNotifier.KEY_API_URL, apiBaseUrl == null ? "" : apiBaseUrl);
             if (lastSeenId > 0) {
-                long prevSeen = prefs.getLong(NexusNotifier.KEY_LAST_SEEN_ID, 0L);
-                long prevShown = prefs.getLong(NexusNotifier.KEY_LAST_SHOWN_ID, 0L);
-                if (lastSeenId > prevSeen) editor.putLong(NexusNotifier.KEY_LAST_SEEN_ID, lastSeenId);
-                if (lastSeenId > prevShown) editor.putLong(NexusNotifier.KEY_LAST_SHOWN_ID, lastSeenId);
+                NexusNotifier.seedBaselineId(ctx, lastSeenId);
             }
             editor.apply();
 
@@ -133,7 +142,7 @@ public class MainActivity extends BridgeActivity {
 
         @JavascriptInterface
         public void updateLastSeenId(long lastSeenId) {
-            NexusNotifier.updateLastIds(getApplicationContext(), lastSeenId);
+            NexusNotifier.updateLastSeenId(getApplicationContext(), lastSeenId);
         }
 
         @JavascriptInterface
@@ -176,7 +185,7 @@ public class MainActivity extends BridgeActivity {
 
         @JavascriptInterface
         public String getVersion() {
-            return "1.2";
+            return "1.3";
         }
     }
 }

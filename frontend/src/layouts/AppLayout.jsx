@@ -272,14 +272,14 @@ export default function AppLayout() {
           {isOutdatedNativeApk() && (
             <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-amber-500/50 bg-amber-500/15 px-4 py-3 text-xs">
               <div className="text-amber-100">
-                <strong className="text-white">Old App Version Installed (v1.0):</strong> Android phone status-bar notifications require the new APK. <span className="text-amber-200">Uninstall this old app once, then install v1.2.</span>
+                <strong className="text-white">App Update Available (v1.3):</strong> Update to the latest APK so Android status-bar notifications work properly for matches, Room IDs &amp; updates.
               </div>
               <a
                 href={APK_DOWNLOAD_URL}
-                download="Nexus-eSports-v1.2.apk"
+                download="Nexus-eSports-v1.3.apk"
                 className="btn-app px-3 py-1.5 text-xs"
               >
-                Download v1.2 APK
+                Download v1.3 APK
               </a>
             </div>
           )}
