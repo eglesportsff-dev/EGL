@@ -1,6 +1,5 @@
 import { createContext, useContext, useMemo, useRef, useState, useEffect } from 'react';
 import * as authService from '../services/authService';
-import { subscribeToPushNotifications } from '../utils/pushNotifications';
 import { getAuthStorage } from '../utils/storage';
 
 const AuthContext = createContext(null);
@@ -20,12 +19,6 @@ export function AuthProvider({ children }) {
     }
   });
   const lastRefreshAtRef = useRef(0);
-
-  useEffect(() => {
-    if (user?.id) {
-      subscribeToPushNotifications().catch(err => console.warn(err));
-    }
-  }, [user?.id]);
 
   // Keep the open-tab / app session fresh automatically without ever forcing logout
   useEffect(() => {

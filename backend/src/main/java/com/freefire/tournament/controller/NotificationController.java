@@ -1,6 +1,7 @@
 package com.freefire.tournament.controller;
 
 import com.freefire.tournament.dto.AppDtos.NotificationCenter;
+import com.freefire.tournament.dto.AppDtos.NotificationPollResponse;
 import com.freefire.tournament.dto.AuthDtos.MessageResponse;
 import com.freefire.tournament.service.CurrentUserService;
 import com.freefire.tournament.service.NotificationService;
@@ -20,6 +21,11 @@ public class NotificationController {
     @GetMapping
     public NotificationCenter center() {
         return notificationService.center(currentUser.get());
+    }
+
+    @GetMapping("/poll")
+    public NotificationPollResponse poll(@RequestParam(required = false) Long afterId) {
+        return notificationService.poll(currentUser.get(), afterId);
     }
 
     @PostMapping("/read")

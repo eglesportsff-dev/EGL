@@ -6,6 +6,7 @@ import com.freefire.tournament.entity.GameMatch;
 import com.freefire.tournament.entity.GameType;
 import com.freefire.tournament.entity.MatchVariant;
 import com.freefire.tournament.entity.MasterControllerProfile;
+import com.freefire.tournament.entity.NotificationType;
 import com.freefire.tournament.entity.RequestStatus;
 import com.freefire.tournament.entity.Role;
 import com.freefire.tournament.entity.TransactionType;
@@ -42,12 +43,14 @@ public class MasterService {
         private final UserRepository users;
         private final TeamRepository teams;
         private final WalletTransactionRepository transactions;
+        private final NotificationService notifications;
 
         public MasterService(DepositRequestRepository deposits, WithdrawRequestRepository withdrawals,
                         MasterControllerProfileRepository masters, ControllerProfileRepository controllers,
                         ControllerReviewRepository controllerReviews, MatchRepository matches,
                         MatchParticipantRepository participants, UserRepository users,
-                        TeamRepository teams, WalletTransactionRepository transactions) {
+                        TeamRepository teams, WalletTransactionRepository transactions,
+                        NotificationService notifications) {
                 this.deposits = deposits;
                 this.withdrawals = withdrawals;
                 this.masters = masters;
@@ -58,6 +61,7 @@ public class MasterService {
                 this.users = users;
                 this.teams = teams;
                 this.transactions = transactions;
+                this.notifications = notifications;
         }
 
         @Transactional(readOnly = true)
@@ -95,6 +99,10 @@ public class MasterService {
                         return masters.save(created);
                 });
                 profile.setQrCodeUrl(request.qrCodeUrl());
+                notifications.notifyAllPlayers(NotificationType.PAYMENT,
+                                "Deposit QR updated",
+                                "Master Controller updated the UPI payment QR code for wallet deposits.",
+                                null);
                 return new QrResponse(profile.getQrCodeUrl());
         }
 
@@ -165,6 +173,11 @@ public class MasterService {
                 var allTeams = teams.findAll();
                 allTeams.forEach(team -> team.setTotalWinningPoints(BigDecimal.ZERO));
 
+                notifications.notifyAllPlayers(NotificationType.UPDATE,
+                                "Season leaderboard reset",
+                                "Master Controller reset winning points and team rankings for the new season.",
+                                null);
+
                 return new SeasonResetSummary(playerUsers.size(), allTeams.size(), 0, 0,
                                 0, 0,
                                 "Leaderboard reset successfully. Player winning points and team points were cleared.");
@@ -180,6 +193,10 @@ public class MasterService {
                 }
                 user.setWinningPoints(request.points());
                 users.save(user);
+                notifications.notifyUser(user, NotificationType.UPDATE,
+                                "Winning points updated",
+                                "Master Controller updated your leaderboard winning points to " + request.points()
+                                                + ".");
                 return new MessageResponse("Player points updated successfully.");
         }
 }

@@ -1,6 +1,7 @@
 package com.freefire.tournament.service;
 
 import com.freefire.tournament.dto.AuthDtos.*;
+import com.freefire.tournament.entity.NotificationType;
 import com.freefire.tournament.entity.Role;
 import com.freefire.tournament.entity.User;
 import com.freefire.tournament.exception.ApiException;
@@ -24,17 +25,19 @@ public class AuthService {
     private final PasswordEncoder encoder;
     private final EmailService emailService;
     private final JwtService jwtService;
+    private final NotificationService notifications;
     private final long otpTtlMinutes;
 
     public AuthService(UserRepository users, PendingRegistrationRepository pendingRegistrations,
             PasswordEncoder encoder, EmailService emailService,
-            JwtService jwtService,
+            JwtService jwtService, NotificationService notifications,
             @Value("${app.otp.ttl-minutes}") long otpTtlMinutes) {
         this.users = users;
         this.pendingRegistrations = pendingRegistrations;
         this.encoder = encoder;
         this.emailService = emailService;
         this.jwtService = jwtService;
+        this.notifications = notifications;
         this.otpTtlMinutes = otpTtlMinutes;
     }
 
@@ -106,10 +109,14 @@ public class AuthService {
         user.setPasswordHash(pending.getPasswordHash());
         user.setEmailVerified(true);
 
-        users.save(user);
+        User savedUser = users.save(user);
 
         // Delete the pending registration record
         pendingRegistrations.delete(pending);
+
+        notifications.notifyUser(savedUser, NotificationType.ACCOUNT,
+                "Welcome to Nexus eSports",
+                "Your email is verified. Explore live tournaments and fund your wallet to join matches.");
 
         return new MessageResponse("Email verified. Login with email and password.");
     }
@@ -161,6 +168,10 @@ public class AuthService {
         user.setOtpHash(null);
         user.setOtpExpiresAt(null);
         users.save(user);
+
+        notifications.notifyUser(user, NotificationType.ACCOUNT,
+                "Password reset successful",
+                "Your account password has been updated successfully.");
 
         return new MessageResponse("Password reset successfully. You can now login with your new password.");
     }

@@ -108,8 +108,9 @@ public class MatchService {
         match.setTeamOnly(request.teamOnly());
         match.setCreatedBy(creator);
         GameMatch saved = matches.save(match);
-        notifications.notifyUsers(users.findByRole(Role.USER), NotificationType.MATCH, "New match created",
-                saved.getTitle() + " is open for registration. Entry fee: Rs " + saved.getEntryFee() + ".");
+        notifications.notifyAllPlayers(NotificationType.MATCH, "New match created",
+                saved.getTitle() + " is open for registration. Entry fee: Rs " + saved.getEntryFee() + ".",
+                saved.getId());
         return summary(saved);
     }
 
@@ -134,6 +135,9 @@ public class MatchService {
 
     private void refundDeletedMatchEntry(GameMatch match, User user) {
         if (match.getEntryFee().signum() <= 0) {
+            notifications.notifyUser(user, NotificationType.MATCH,
+                    "Match deleted",
+                    match.getTitle() + " was deleted by the match controller.");
             return;
         }
         user.setWalletBalance(user.getWalletBalance().add(match.getEntryFee()));
@@ -524,6 +528,13 @@ public class MatchService {
         GameMatch match = matches.findById(matchId)
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Match not found"));
         match.setActive(false);
+        List<User> registeredPlayers = participants.findByMatchIdOrderByJoinedAtAsc(matchId).stream()
+                .map(MatchParticipant::getUser)
+                .toList();
+        notifications.notifyUsers(registeredPlayers, NotificationType.MATCH,
+                "Match closed",
+                match.getTitle() + " has been closed by the controller.",
+                match.getId());
     }
 
     @Transactional
@@ -557,6 +568,13 @@ public class MatchService {
             throw new ApiException(HttpStatus.BAD_REQUEST, "Register before time must be before match time");
         }
         match.setMatchTime(request.matchTime());
+        List<User> registeredPlayers = participants.findByMatchIdOrderByJoinedAtAsc(matchId).stream()
+                .map(MatchParticipant::getUser)
+                .toList();
+        notifications.notifyUsers(registeredPlayers, NotificationType.MATCH,
+                "Match schedule updated",
+                match.getTitle() + " match timing was updated. Check Upcoming Matches for details.",
+                match.getId());
         return new MessageResponse("Match time updated successfully.");
     }
 
@@ -831,6 +849,16 @@ public class MatchService {
             user.setWinningPoints(user.getWinningPoints().add(winningPoints));
             teamMembers.findFirstByUserId(user.getId()).ifPresent(member -> member.getTeam()
                     .setTotalWinningPoints(member.getTeam().getTotalWinningPoints().add(winningPoints)));
+        }
+        String rewardMsg = (request.walletReward().signum() > 0 ? "Rs " + request.walletReward() + " added to wallet"
+                : "")
+                + (request.walletReward().signum() > 0 && winningPoints.signum() > 0 ? " and " : "")
+                + (winningPoints.signum() > 0 ? winningPoints + " winning points awarded" : "");
+        if (!rewardMsg.isBlank()) {
+            notifications.notifyUser(user, NotificationType.MATCH,
+                    "Match reward awarded",
+                    rewardMsg + (request.note() != null && !request.note().isBlank() ? ". " + request.note() : "."),
+                    request.matchId());
         }
     }
 

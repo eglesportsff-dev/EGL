@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { getNotifications } from '../services/tournamentService';
+import { useNotifications } from '../context/NotificationContext';
 import { APK_DOWNLOAD_URL, getAuthStorage, isNativeApp } from '../utils/storage';
 import logo from '../assets/nexus-logo.jpg';
 import {
@@ -89,8 +89,8 @@ function CloseIcon() {
 
 export default function AppLayout() {
   const { user, logout } = useAuth();
+  const { unreadCount, notifyToast } = useNotifications();
   const navigate = useNavigate();
-  const [unreadCount, setUnreadCount] = useState(0);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const visibleNav = user?.role === 'ADMIN'
     ? [['Players', '/admin/players'], ['Controllers', '/admin/controllers'], ['Master Controllers', '/admin/masters'], ['Community Chat', '/community-chat'], ['Admin', '/admin']]
@@ -99,22 +99,6 @@ export default function AppLayout() {
       : user?.role === 'CONTROLLER'
         ? [['Matches', '/matches'], ['Control', '/controller'], ['Pending Review', '/controller/reviews/pending'], ["Today's Reviewed", '/controller/reviews/today'], ['Total Reviews', '/controller/reviews/total'], ['Community Chat', '/community-chat']]
         : nav;
-
-  useEffect(() => {
-    const loadUnread = () => {
-      if (user?.role !== 'USER') {
-        setUnreadCount(0);
-        return;
-      }
-      getNotifications()
-        .then((data) => setUnreadCount(Number(data?.unreadCount || 0)))
-        .catch(() => setUnreadCount(0));
-    };
-
-    loadUnread();
-    window.addEventListener('notifications:read', loadUnread);
-    return () => window.removeEventListener('notifications:read', loadUnread);
-  }, [user?.role, user?.email, user]);
 
   useEffect(() => {
     if (user?.role !== 'USER') return;
@@ -137,6 +121,7 @@ export default function AppLayout() {
   const signOut = () => {
     setSidebarOpen(false);
     logout();
+    notifyToast({ type: 'INFO', title: 'Signed Out', message: 'You have been logged out cleanly.' });
     navigate('/login');
   };
 
@@ -266,8 +251,8 @@ export default function AppLayout() {
                 >
                   <BellIcon />
                   {unreadCount > 0 && (
-                    <span className="absolute -right-1 -top-1 min-w-5 rounded-full bg-fire-500 px-1.5 py-0.5 text-center text-[10px] font-black leading-4 text-white shadow-glow-fire">
-                      {Math.min(unreadCount, 12)}
+                    <span className="absolute -right-1 -top-1 min-w-5 animate-pulse rounded-full bg-fire-500 px-1.5 py-0.5 text-center text-[10px] font-black leading-4 text-white shadow-glow-fire">
+                      {unreadCount > 25 ? '25+' : unreadCount}
                     </span>
                   )}
                 </NavLink>

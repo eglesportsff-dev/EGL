@@ -1,64 +1,60 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { Volume2, VolumeX, RefreshCw, ExternalLink } from 'lucide-react';
 import Alert from '../components/Alert';
+import { useNotifications } from '../context/NotificationContext';
 import { acceptTeamInvite, getNotifications, markNotificationsRead } from '../services/tournamentService';
 import { when } from '../utils/format';
+import { getNotificationMeta, getNotificationRoute } from '../utils/notificationRoute';
 
-
-const typeStyles = {
-  PAYMENT: {
-    label: 'Payment',
-    chip: 'bg-emerald-500/15 text-emerald-200',
-    marker: 'bg-emerald-400',
-  },
-  MATCH: {
-    label: 'Match',
-    chip: 'bg-primary/15 text-purple-200',
-    marker: 'bg-gold',
-  },
-  UPDATE: {
-    label: 'Update',
-    chip: 'bg-gold/15 text-yellow-100',
-    marker: 'bg-gold',
-  },
-};
+const FILTERS = [
+  { key: 'ALL', label: 'All' },
+  { key: 'MATCH', label: 'Matches' },
+  { key: 'PAYMENT', label: 'Wallet' },
+  { key: 'MESSAGE', label: 'Chat' },
+  { key: 'SUPPORT', label: 'Support' },
+  { key: 'UPDATE', label: 'Updates' },
+  { key: 'ACCOUNT', label: 'Account' },
+];
 
 export default function Notifications() {
+  const { soundMuted, toggleSound, syncFullCenter } = useNotifications();
   const [center, setCenter] = useState({ notifications: [], unreadCount: 0 });
+  const [filter, setFilter] = useState('ALL');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [acceptingId, setAcceptingId] = useState(null);
   const [acceptedMatches, setAcceptedMatches] = useState([]);
 
-  useEffect(() => {
-    let active = true;
+  const load = useCallback(async (markRead = true) => {
+    try {
+      const data = await getNotifications();
+      const notifications = Array.isArray(data?.notifications) ? data.notifications : [];
+      const unreadCount = Number(data?.unreadCount || 0);
+      setCenter({ notifications, unreadCount });
+      setError('');
 
-    const load = async () => {
-      try {
-        const data = await getNotifications();
-        if (!active) return;
-
-        const notifications = Array.isArray(data?.notifications) ? data.notifications : [];
-        const unreadCount = Number(data?.unreadCount || 0);
-        setCenter({ notifications, unreadCount });
-        setError('');
-
-        if (unreadCount > 0) {
-          markNotificationsRead()
-            .then(() => window.dispatchEvent(new Event('notifications:read')))
-            .catch(() => {});
-        }
-      } catch (err) {
-        if (active) setError(err.message || 'Unable to load notifications');
-      } finally {
-        if (active) setLoading(false);
+      if (markRead && unreadCount > 0) {
+        markNotificationsRead()
+          .then(() => window.dispatchEvent(new Event('notifications:read')))
+          .catch(() => {});
       }
-    };
+      syncFullCenter?.();
+    } catch (err) {
+      setError(err.message || 'Unable to load notifications');
+    } finally {
+      setLoading(false);
+    }
+  }, [syncFullCenter]);
 
-    load();
-    return () => {
-      active = false;
+  useEffect(() => {
+    load(true);
+    const onIncoming = () => {
+      load(true);
     };
-  }, []);
+    window.addEventListener('notifications:incoming', onIncoming);
+    return () => window.removeEventListener('notifications:incoming', onIncoming);
+  }, [load]);
 
   const acceptInvite = async (matchId) => {
     setError('');
@@ -67,6 +63,7 @@ export default function Notifications() {
     try {
       await acceptTeamInvite({ matchId });
       setAcceptedMatches((current) => [...current, matchId]);
+      load(false);
     } catch (err) {
       setError(err?.response?.data?.message || err.message || 'Unable to accept invite');
     } finally {
@@ -77,22 +74,69 @@ export default function Notifications() {
   const notifications = center.notifications;
   const visibleUnreadCount = notifications.filter((item) => !item.seen).length;
 
+  const filtered = useMemo(() => {
+    if (filter === 'ALL') return notifications;
+    return notifications.filter((item) => item.type === filter);
+  }, [notifications, filter]);
+
   return (
     <div className="space-y-5">
       <section className="panel bg-gradient-to-r from-primary/20 via-card to-bg">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <p className="text-sm font-bold text-gold">Notification Centre</p>
-            <h1 className="mt-2 text-3xl font-black">Latest 12 updates</h1>
-            <p className="mt-2 text-sm text-secondary">Payments, match announcements, and account activity stay here.</p>
+            <h1 className="mt-2 text-2xl sm:text-3xl font-black">All in-app alerts & updates</h1>
+            <p className="mt-2 text-sm text-secondary">
+              Matches, room IDs, wallet updates, community chat, polls, support replies, and account actions appear here live.
+            </p>
           </div>
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-2">
             {visibleUnreadCount > 0 && (
-            <span className="rounded-full bg-gold px-3 py-1 text-xs font-black text-bg">
-              {Math.min(visibleUnreadCount, 12)} new
-            </span>
+              <span className="rounded-full bg-gold px-3 py-1 text-xs font-black text-bg">
+                {visibleUnreadCount} new
+              </span>
             )}
+            <button
+              type="button"
+              onClick={toggleSound}
+              className="btn-ghost gap-1.5 px-3 py-1.5 text-xs"
+              title={soundMuted ? 'Unmute alert chime' : 'Mute alert chime'}
+            >
+              {soundMuted ? <VolumeX className="h-3.5 w-3.5 text-slate-400" /> : <Volume2 className="h-3.5 w-3.5 text-fire-400" />}
+              <span>{soundMuted ? 'Muted' : 'Sound On'}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => load(true)}
+              className="btn-ghost gap-1.5 px-3 py-1.5 text-xs"
+            >
+              <RefreshCw className="h-3.5 w-3.5" />
+              <span>Refresh</span>
+            </button>
           </div>
+        </div>
+
+        <div className="mt-4 flex flex-wrap gap-2">
+          {FILTERS.map((f) => {
+            const count = f.key === 'ALL'
+              ? notifications.length
+              : notifications.filter((item) => item.type === f.key).length;
+            const active = filter === f.key;
+            return (
+              <button
+                key={f.key}
+                type="button"
+                onClick={() => setFilter(f.key)}
+                className={`rounded-full px-3 py-1 text-xs font-bold transition ${
+                  active
+                    ? 'bg-fire-500 text-white shadow-glow-fire'
+                    : 'border border-white/10 bg-white/5 text-slate-300 hover:bg-white/10'
+                }`}
+              >
+                {f.label} ({count})
+              </button>
+            );
+          })}
         </div>
       </section>
 
@@ -102,9 +146,9 @@ export default function Notifications() {
         <section className="panel text-center text-secondary">Loading notifications...</section>
       ) : (
         <section className="space-y-3">
-          {notifications
-            .map((item) => {
-            const styles = typeStyles[item.type] || typeStyles.MATCH;
+          {filtered.map((item) => {
+            const styles = getNotificationMeta(item.type);
+            const targetRoute = getNotificationRoute(item);
             return (
               <article className="panel p-0" key={item.id}>
                 <div className="flex gap-3 p-4">
@@ -118,7 +162,18 @@ export default function Notifications() {
                       <span className={`rounded-full px-2 py-1 text-xs font-bold ${styles.chip}`}>{styles.label}</span>
                     </div>
                     <p className="mt-2 text-sm leading-6 text-slate-300">{item.message}</p>
-                    <p className="mt-2 text-xs text-slate-500">{when(item.createdAt)}</p>
+                    <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+                      <p className="text-xs text-slate-500">{when(item.createdAt)}</p>
+                      {targetRoute && targetRoute !== '/notifications' && (
+                        <Link
+                          to={targetRoute}
+                          className="inline-flex items-center gap-1 text-xs font-bold text-fire-400 hover:text-fire-300 transition"
+                        >
+                          <span>Open</span>
+                          <ExternalLink className="h-3 w-3" />
+                        </Link>
+                      )}
+                    </div>
                     {item.referenceId && item.title?.toLowerCase().includes('invite') && (
                       <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
                         <span className="text-xs text-slate-400">Team invite can be accepted to complete registration.</span>
@@ -141,10 +196,12 @@ export default function Notifications() {
               </article>
             );
           })}
-          {!notifications.length && (
+          {!filtered.length && (
             <section className="panel text-center">
-              <h2 className="text-lg font-black">No notifications yet</h2>
-              <p className="mt-2 text-sm text-secondary">New wallet updates and match announcements will appear here.</p>
+              <h2 className="text-lg font-black">No notifications in this category</h2>
+              <p className="mt-2 text-sm text-secondary">
+                New wallet updates, match room details, support replies, and community chat alerts will appear here automatically.
+              </p>
             </section>
           )}
         </section>

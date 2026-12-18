@@ -25,15 +25,17 @@ public class CommunityService {
     private final PollOptionRepository pollOptions;
     private final PollVoteRepository pollVotes;
     private final UserRepository userRepository;
+    private final NotificationService notifications;
 
     public CommunityService(GlobalMessageRepository globalMessages, PollRepository polls,
                             PollOptionRepository pollOptions, PollVoteRepository pollVotes,
-                            UserRepository userRepository) {
+                            UserRepository userRepository, NotificationService notifications) {
         this.globalMessages = globalMessages;
         this.polls = polls;
         this.pollOptions = pollOptions;
         this.pollVotes = pollVotes;
         this.userRepository = userRepository;
+        this.notifications = notifications;
     }
 
     @Transactional
@@ -54,7 +56,7 @@ public class CommunityService {
         message.setUser(sender);
         message.setContent(content.trim());
         message.setCreatedAt(Instant.now());
-        globalMessages.save(message);
+        GlobalMessage saved = globalMessages.save(message);
 
         // Update sender activity
         sender.setLastActivityAt(Instant.now());
@@ -62,6 +64,14 @@ public class CommunityService {
 
         // Run pruning/cleanup to keep Supabase DB size small and stay on Free Plan
         pruneMessages();
+
+        String senderLabel = sender.getRole() == Role.USER
+                ? sender.getUsername()
+                : sender.getUsername() + " (Staff)";
+        notifications.notifyAllPlayersExcept(sender.getId(), NotificationType.MESSAGE,
+                "Chat: " + senderLabel,
+                saved.getContent(),
+                saved.getId());
 
         return new MessageResponse("Message sent successfully");
     }
@@ -152,7 +162,11 @@ public class CommunityService {
         }
         poll.setOptions(options);
 
-        polls.save(poll);
+        Poll saved = polls.save(poll);
+        notifications.notifyAllPlayersExcept(creator.getId(), NotificationType.MESSAGE,
+                "New Community Poll",
+                saved.getQuestion(),
+                saved.getId());
         return new MessageResponse("Poll created successfully");
     }
 
@@ -208,6 +222,10 @@ public class CommunityService {
         vote.setOption(option);
         vote.setUser(voter);
         pollVotes.save(vote);
+        notifications.notifyUser(voter, NotificationType.MESSAGE,
+                "Poll vote recorded",
+                "You voted '" + option.getOptionText() + "' on: " + poll.getQuestion(),
+                poll.getId());
 
         return new MessageResponse("Vote recorded successfully");
     }
@@ -223,6 +241,10 @@ public class CommunityService {
 
         poll.setActive(false);
         polls.save(poll);
+        notifications.notifyAllPlayersExcept(closer.getId(), NotificationType.MESSAGE,
+                "Community Poll Closed",
+                "Voting ended for: " + poll.getQuestion(),
+                poll.getId());
 
         return new MessageResponse("Poll closed successfully");
     }

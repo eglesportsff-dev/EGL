@@ -30,6 +30,10 @@ export const getPendingWithdraws = (page = 0) => api.get(`/master/withdraws/pend
 export const updatePaymentQr = (payload) => api.post('/master/qr', payload).then((r) => r.data);
 export const getDepositQr = () => api.get('/wallet/deposit-qr').then((r) => r.data);
 export const getNotifications = () => api.get('/notifications').then((r) => r.data);
+export const pollNotifications = (afterId) =>
+  api
+    .get(afterId != null ? `/notifications/poll?afterId=${afterId}` : '/notifications/poll')
+    .then((r) => r.data);
 export const markNotificationsRead = () => api.post('/notifications/read').then((r) => r.data);
 export const getMasterMatches = (status) => api.get(`/master/matches?status=${status}`).then((r) => r.data);
 export const getMasterControllers = () => api.get('/master/controllers').then((r) => r.data);

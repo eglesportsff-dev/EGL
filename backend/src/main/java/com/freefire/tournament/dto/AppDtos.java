@@ -165,6 +165,8 @@ public class AppDtos {
 
     public record NotificationCenter(List<NotificationSummary> notifications, long unreadCount) {}
 
+    public record NotificationPollResponse(long unreadCount, Long latestId, List<NotificationSummary> newNotifications) {}
+
     public record ActivePlayerRow(Long userId, String username, String gameUid, String profileScreenshotUrl,
                                   BigDecimal winningPoints, String status, Instant lastActivityAt) {}
 

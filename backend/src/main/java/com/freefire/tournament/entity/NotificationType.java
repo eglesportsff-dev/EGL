@@ -4,5 +4,7 @@ public enum NotificationType {
     PAYMENT,
     MATCH,
     UPDATE,
-    MESSAGE
+    MESSAGE,
+    SUPPORT,
+    ACCOUNT
 }

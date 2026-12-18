@@ -91,6 +91,11 @@ export default function Dashboard() {
     if (playerUid && playerUid !== 'N/A') {
       navigator.clipboard?.writeText(playerUid);
       setCopiedUid(true);
+      window.dispatchEvent(
+        new CustomEvent('app:toast', {
+          detail: { type: 'ACCOUNT', title: 'UID Copied', message: `${playerUid} copied to clipboard.` },
+        })
+      );
       setTimeout(() => setCopiedUid(false), 2000);
     }
   };

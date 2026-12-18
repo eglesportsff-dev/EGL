@@ -36,7 +36,7 @@ public class TournamentUpdateService {
         update.setTitle(request.title().trim());
         update.setMessage(request.message().trim());
         TournamentUpdate saved = updates.save(update);
-        notifications.notifyUsers(users.findByRole(Role.USER), NotificationType.UPDATE, saved.getTitle(), saved.getMessage());
+        notifications.notifyAllPlayers(NotificationType.UPDATE, saved.getTitle(), saved.getMessage(), saved.getId());
         return new UpdateSummary(saved.getId(), saved.getTitle(), saved.getMessage(), saved.getCreatedAt());
     }
 

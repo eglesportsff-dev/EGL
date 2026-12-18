@@ -1,0 +1,366 @@
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { Bell, X } from 'lucide-react';
+import { useAuth } from './AuthContext';
+import { getNotifications, markNotificationsRead, pollNotifications } from '../services/tournamentService';
+import { getNotificationMeta, getNotificationRoute } from '../utils/notificationRoute';
+
+const NotificationContext = createContext(null);
+const POLL_INTERVAL_MS = 15000;
+const SOUND_MUTE_KEY = 'nexus_notification_sound_muted';
+const MAX_VISIBLE_TOASTS = 4;
+
+export function NotificationProvider({ children }) {
+  const { user } = useAuth();
+  const navigate = useNavigate();
+
+  const [unreadCount, setUnreadCount] = useState(0);
+  const [recentNotifications, setRecentNotifications] = useState([]);
+  const [toasts, setToasts] = useState([]);
+  const [soundMuted, setSoundMuted] = useState(() => {
+    try {
+      return window.localStorage.getItem(SOUND_MUTE_KEY) === '1';
+    } catch {
+      return false;
+    }
+  });
+
+  const lastSeenIdRef = useRef(null);
+  const initializedRef = useRef(false);
+  const userInteractedRef = useRef(false);
+  const recentActionTitlesRef = useRef(new Map());
+  const toastCounterRef = useRef(0);
+
+  // Track first user interaction so subtle Web Audio chime never triggers autoplay warnings
+  useEffect(() => {
+    const unlock = () => {
+      userInteractedRef.current = true;
+    };
+    window.addEventListener('pointerdown', unlock, { passive: true, once: true });
+    window.addEventListener('keydown', unlock, { passive: true, once: true });
+    return () => {
+      window.removeEventListener('pointerdown', unlock);
+      window.removeEventListener('keydown', unlock);
+    };
+  }, []);
+
+  const playChime = useCallback(() => {
+    if (soundMuted || !userInteractedRef.current || typeof window === 'undefined') return;
+    try {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtx) return;
+      const ctx = new AudioCtx();
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(740, ctx.currentTime);
+      osc.frequency.exponentialRampToValueAtTime(988, ctx.currentTime + 0.08);
+      gain.gain.setValueAtTime(0.05, ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.22);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start();
+      osc.stop(ctx.currentTime + 0.24);
+      osc.onended = () => ctx.close().catch(() => {});
+    } catch {
+      // Audio unavailable
+    }
+  }, [soundMuted]);
+
+  const dismissToast = useCallback((id) => {
+    setToasts((prev) => prev.filter((item) => item.id !== id));
+  }, []);
+
+  const notifyToast = useCallback(
+    ({ type = 'INFO', title = 'Notification', message = '', route = null, duration = 4500, fromAction = false, withSound = false }) => {
+      const cleanTitle = String(title || 'Notification').trim();
+      const cleanMessage = String(message || '').trim();
+      if (!cleanMessage && !cleanTitle) return;
+
+      if (fromAction) {
+        const key = `${cleanTitle.toLowerCase()}::${cleanMessage.toLowerCase()}`;
+        recentActionTitlesRef.current.set(key, Date.now());
+      }
+
+      const id = `toast-${++toastCounterRef.current}`;
+      const entry = { id, type, title: cleanTitle, message: cleanMessage, route };
+      setToasts((prev) => [entry, ...prev].slice(0, MAX_VISIBLE_TOASTS));
+
+      if (withSound) {
+        playChime();
+      }
+
+      window.setTimeout(() => {
+        setToasts((prev) => prev.filter((item) => item.id !== id));
+      }, duration);
+    },
+    [playChime]
+  );
+
+  const isDuplicateOfRecentAction = useCallback((item) => {
+    const now = Date.now();
+    for (const [key, ts] of recentActionTitlesRef.current.entries()) {
+      if (now - ts > 6000) recentActionTitlesRef.current.delete(key);
+    }
+    const itemTitle = (item?.title || '').toLowerCase();
+    const itemMessage = (item?.message || '').toLowerCase();
+    for (const key of recentActionTitlesRef.current.keys()) {
+      const [actionTitle, actionMsg] = key.split('::');
+      if (
+        (actionMsg && itemTitle && actionMsg.includes(itemTitle)) ||
+        (actionTitle && itemMessage && actionTitle === itemMessage) ||
+        (actionMsg && itemMessage && actionMsg === itemMessage)
+      ) {
+        return true;
+      }
+    }
+    return false;
+  }, []);
+
+  const syncFullCenter = useCallback(async () => {
+    if (user?.role !== 'USER') {
+      setUnreadCount(0);
+      setRecentNotifications([]);
+      lastSeenIdRef.current = null;
+      initializedRef.current = false;
+      return;
+    }
+
+    try {
+      const data = await getNotifications();
+      const list = Array.isArray(data?.notifications) ? data.notifications : [];
+      const count = Number(data?.unreadCount || 0);
+      setRecentNotifications(list);
+      setUnreadCount(count);
+      if (list.length > 0) {
+        lastSeenIdRef.current = Math.max(lastSeenIdRef.current || 0, Number(list[0].id || 0));
+      } else if (lastSeenIdRef.current === null) {
+        lastSeenIdRef.current = 0;
+      }
+      initializedRef.current = true;
+    } catch {
+      // Non-fatal background sync error
+    }
+  }, [user?.role, user?.id]);
+
+  const pollUpdates = useCallback(async () => {
+    if (user?.role !== 'USER') return;
+    if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return;
+    if (!initializedRef.current || lastSeenIdRef.current === null) {
+      await syncFullCenter();
+      return;
+    }
+
+    try {
+      const res = await pollNotifications(lastSeenIdRef.current);
+      if (!res) return;
+      setUnreadCount(Number(res.unreadCount || 0));
+      if (res.latestId) {
+        lastSeenIdRef.current = Math.max(lastSeenIdRef.current || 0, Number(res.latestId));
+      }
+      const incoming = Array.isArray(res.newNotifications) ? res.newNotifications : [];
+      if (incoming.length > 0) {
+        setRecentNotifications((prev) => {
+          const existingIds = new Set(prev.map((n) => n.id));
+          const freshOnes = incoming.filter((n) => !existingIds.has(n.id)).reverse();
+          return [...freshOnes, ...prev].slice(0, 25);
+        });
+
+        let shouldSound = false;
+        incoming.slice(-3).forEach((item) => {
+          if (!isDuplicateOfRecentAction(item)) {
+            shouldSound = true;
+            notifyToast({
+              type: item.type || 'UPDATE',
+              title: item.title,
+              message: item.message,
+              route: getNotificationRoute(item),
+              duration: 5500,
+              withSound: false,
+            });
+          }
+        });
+        if (shouldSound) {
+          playChime();
+          if (typeof navigator !== 'undefined' && navigator.vibrate) {
+            try {
+              navigator.vibrate([40, 30, 40]);
+            } catch {
+              // Ignore vibration restrictions
+            }
+          }
+        }
+        window.dispatchEvent(new CustomEvent('notifications:incoming', { detail: incoming }));
+      }
+    } catch {
+      // Silent background polling failure
+    }
+  }, [user?.role, syncFullCenter, isDuplicateOfRecentAction, notifyToast, playChime]);
+
+  const markAllRead = useCallback(async () => {
+    if (user?.role !== 'USER') return;
+    try {
+      await markNotificationsRead();
+      setUnreadCount(0);
+      setRecentNotifications((prev) => prev.map((item) => ({ ...item, seen: true })));
+      window.dispatchEvent(new Event('notifications:read'));
+    } catch {
+      // Ignore read errors
+    }
+  }, [user?.role]);
+
+  const toggleSound = useCallback(() => {
+    setSoundMuted((prev) => {
+      const next = !prev;
+      try {
+        window.localStorage.setItem(SOUND_MUTE_KEY, next ? '1' : '0');
+      } catch {
+        // ignore storage errors
+      }
+      return next;
+    });
+  }, []);
+
+  // Listen for app-wide toast and refresh events
+  useEffect(() => {
+    const onToast = (event) => {
+      if (event?.detail) {
+        notifyToast(event.detail);
+      }
+    };
+    const onRefresh = () => {
+      pollUpdates();
+    };
+    const onRead = () => {
+      setUnreadCount(0);
+      setRecentNotifications((prev) => prev.map((item) => ({ ...item, seen: true })));
+    };
+
+    window.addEventListener('app:toast', onToast);
+    window.addEventListener('notifications:refresh', onRefresh);
+    window.addEventListener('notifications:read', onRead);
+    return () => {
+      window.removeEventListener('app:toast', onToast);
+      window.removeEventListener('notifications:refresh', onRefresh);
+      window.removeEventListener('notifications:read', onRead);
+    };
+  }, [notifyToast, pollUpdates]);
+
+  // Initial sync + visibility-aware live polling (Players only)
+  useEffect(() => {
+    if (user?.role !== 'USER') {
+      setUnreadCount(0);
+      setRecentNotifications([]);
+      lastSeenIdRef.current = null;
+      initializedRef.current = false;
+      return;
+    }
+
+    initializedRef.current = false;
+    lastSeenIdRef.current = null;
+    syncFullCenter();
+
+    const interval = window.setInterval(pollUpdates, POLL_INTERVAL_MS);
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') {
+        pollUpdates();
+      }
+    };
+    const onOnline = () => pollUpdates();
+
+    document.addEventListener('visibilitychange', onVisible);
+    window.addEventListener('online', onOnline);
+    return () => {
+      window.clearInterval(interval);
+      document.removeEventListener('visibilitychange', onVisible);
+      window.removeEventListener('online', onOnline);
+    };
+  }, [user?.id, user?.role, syncFullCenter, pollUpdates]);
+
+  const value = useMemo(
+    () => ({
+      unreadCount,
+      recentNotifications,
+      soundMuted,
+      toggleSound,
+      notifyToast,
+      syncFullCenter,
+      markAllRead,
+    }),
+    [unreadCount, recentNotifications, soundMuted, toggleSound, notifyToast, syncFullCenter, markAllRead]
+  );
+
+  return (
+    <NotificationContext.Provider value={value}>
+      {children}
+
+      {/* Global Floating In-App Notification Popups */}
+      {toasts.length > 0 && (
+        <div
+          aria-live="polite"
+          className="pointer-events-none fixed inset-x-3 top-3 z-50 flex flex-col gap-2 sm:inset-x-auto sm:right-4 sm:top-4 sm:w-96"
+        >
+          {toasts.map((toast) => {
+            const meta = getNotificationMeta(toast.type);
+            const handleOpen = () => {
+              dismissToast(toast.id);
+              if (toast.route) {
+                navigate(toast.route);
+              }
+            };
+
+            return (
+              <div
+                key={toast.id}
+                role={toast.route ? 'button' : 'status'}
+                tabIndex={toast.route ? 0 : -1}
+                onClick={toast.route ? handleOpen : undefined}
+                onKeyDown={toast.route ? (e) => e.key === 'Enter' && handleOpen() : undefined}
+                className={`pointer-events-auto flex items-start gap-3 rounded-2xl border p-3.5 shadow-2xl backdrop-blur-md transition duration-200 ${meta.toastClass} ${
+                  toast.route ? 'cursor-pointer hover:brightness-110 active:scale-[0.99]' : ''
+                }`}
+              >
+                <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-white/10">
+                  <Bell className={`h-4 w-4 ${meta.accentText}`} />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-2">
+                    <p className="truncate text-xs font-black uppercase tracking-wide text-white">
+                      {toast.title}
+                    </p>
+                    <span className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold ${meta.chip}`}>
+                      {meta.label}
+                    </span>
+                  </div>
+                  {toast.message && (
+                    <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-slate-200">
+                      {toast.message}
+                    </p>
+                  )}
+                  {toast.route && (
+                    <p className={`mt-1 text-[10px] font-bold uppercase tracking-wider ${meta.accentText}`}>
+                      Tap to open →
+                    </p>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  aria-label="Close popup"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    dismissToast(toast.id);
+                  }}
+                  className="rounded-lg p-1 text-slate-400 transition hover:bg-white/10 hover:text-white"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </NotificationContext.Provider>
+  );
+}
+
+export const useNotifications = () => useContext(NotificationContext);

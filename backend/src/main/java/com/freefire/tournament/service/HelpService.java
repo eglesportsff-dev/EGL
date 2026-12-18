@@ -6,6 +6,7 @@ import com.freefire.tournament.dto.AppDtos.HelpTicketResponse;
 import com.freefire.tournament.dto.AppDtos.PagedResponse;
 import com.freefire.tournament.entity.HelpTicket;
 import com.freefire.tournament.entity.HelpTicketStatus;
+import com.freefire.tournament.entity.NotificationType;
 import com.freefire.tournament.entity.User;
 import com.freefire.tournament.exception.ApiException;
 import com.freefire.tournament.repository.HelpTicketRepository;
@@ -19,9 +20,11 @@ import java.time.Instant;
 @Service
 public class HelpService {
     private final HelpTicketRepository tickets;
+    private final NotificationService notifications;
 
-    public HelpService(HelpTicketRepository tickets) {
+    public HelpService(HelpTicketRepository tickets, NotificationService notifications) {
         this.tickets = tickets;
+        this.notifications = notifications;
     }
 
     @Transactional
@@ -30,7 +33,12 @@ public class HelpService {
         ticket.setUser(user);
         ticket.setSubject(request.subject().trim());
         ticket.setMessage(request.message().trim());
-        return toResponse(tickets.save(ticket));
+        HelpTicket saved = tickets.save(ticket);
+        notifications.notifyUser(user, NotificationType.SUPPORT,
+                "Help ticket submitted",
+                "Ticket #" + saved.getId() + " (" + saved.getSubject() + ") was submitted to Master Controller.",
+                saved.getId());
+        return toResponse(saved);
     }
 
     @Transactional(readOnly = true)
@@ -59,6 +67,11 @@ public class HelpService {
         ticket.setStatus(status);
         ticket.setRespondedAt(Instant.now());
         ticket.setUpdatedAt(Instant.now());
+        String statusText = status.name().replace('_', ' ').toLowerCase();
+        notifications.notifyUser(ticket.getUser(), NotificationType.SUPPORT,
+                "Help ticket " + statusText,
+                "Master Controller replied on '" + ticket.getSubject() + "': " + ticket.getMasterResponse(),
+                ticket.getId());
         return toResponse(ticket);
     }
 
