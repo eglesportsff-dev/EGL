@@ -42,6 +42,7 @@ public class MainActivity extends BridgeActivity {
         }
 
         handleNotificationIntent(getIntent());
+        requestNotificationPermissionIfNeeded();
 
         getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
             @Override
@@ -76,6 +77,19 @@ public class MainActivity extends BridgeActivity {
                     "if (window.__nexusNavigate) { window.__nexusNavigate(" + escaped + "); } else { window.__nexusPendingRoute = " + escaped + "; }",
                     null
             ));
+        }
+    }
+
+    private void requestNotificationPermissionIfNeeded() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            if (ActivityCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS)
+                    != PackageManager.PERMISSION_GRANTED) {
+                ActivityCompat.requestPermissions(
+                        this,
+                        new String[]{Manifest.permission.POST_NOTIFICATIONS},
+                        REQ_POST_NOTIFICATIONS
+                );
+            }
         }
     }
 
@@ -158,6 +172,11 @@ public class MainActivity extends BridgeActivity {
         @JavascriptInterface
         public String getPermissionStatus() {
             return NexusNotifier.hasNotificationPermission(getApplicationContext()) ? "granted" : "prompt";
+        }
+
+        @JavascriptInterface
+        public String getVersion() {
+            return "1.2";
         }
     }
 }

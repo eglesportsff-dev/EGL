@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useNotifications } from '../context/NotificationContext';
-import { APK_DOWNLOAD_URL, getAuthStorage, isNativeApp } from '../utils/storage';
+import { APK_DOWNLOAD_URL, getAuthStorage, isNativeApp, isOutdatedNativeApk } from '../utils/storage';
 import logo from '../assets/nexus-logo.jpg';
 import {
   LayoutDashboard,
@@ -269,7 +269,21 @@ export default function AppLayout() {
           </div>
         </header>
         <main className="hero-grid mx-auto min-h-[calc(100vh-64px)] w-full max-w-[96rem] px-4 py-5 sm:px-6">
-          {user?.role === 'USER' && (phonePermission === 'default' || phonePermission === 'prompt') && !promptDismissed && (
+          {isOutdatedNativeApk() && (
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-amber-500/50 bg-amber-500/15 px-4 py-3 text-xs">
+              <div className="text-amber-100">
+                <strong className="text-white">Old App Version Installed (v1.0):</strong> Android phone status-bar notifications require the new APK. <span className="text-amber-200">Uninstall this old app once, then install v1.2.</span>
+              </div>
+              <a
+                href={APK_DOWNLOAD_URL}
+                download="Nexus-eSports-v1.2.apk"
+                className="btn-app px-3 py-1.5 text-xs"
+              >
+                Download v1.2 APK
+              </a>
+            </div>
+          )}
+          {user?.role === 'USER' && !isOutdatedNativeApk() && (phonePermission === 'default' || phonePermission === 'prompt') && !promptDismissed && (
             <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-fire-500/40 bg-gradient-to-r from-fire-500/15 via-[#12182B] to-[#0B1020] px-4 py-2.5 text-xs">
               <div className="flex items-center gap-2 text-slate-200">
                 <span className="text-fire-400">🔔</span>

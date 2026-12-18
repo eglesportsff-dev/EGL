@@ -6,6 +6,7 @@ import { useNotifications } from '../context/NotificationContext';
 import { acceptTeamInvite, getNotifications, markNotificationsRead } from '../services/tournamentService';
 import { when } from '../utils/format';
 import { getNotificationMeta, getNotificationRoute } from '../utils/notificationRoute';
+import { APK_DOWNLOAD_URL, isOutdatedNativeApk } from '../utils/storage';
 
 const FILTERS = [
   { key: 'ALL', label: 'All' },
@@ -148,7 +149,23 @@ export default function Notifications() {
       </section>
 
       {/* Phone Notification Status & Test Bar */}
-      {phonePermission !== 'unsupported' && (
+      {isOutdatedNativeApk() ? (
+        <section className="panel flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border border-amber-500/45 bg-amber-500/10">
+          <div>
+            <p className="text-sm font-black text-white">App Update Required for Phone Notifications</p>
+            <p className="mt-1 text-xs text-slate-300">
+              You are running the old v1.0 APK without Android notification permissions. Uninstall this old app once and install v1.2 APK.
+            </p>
+          </div>
+          <a
+            href={APK_DOWNLOAD_URL}
+            download="Nexus-eSports-v1.2.apk"
+            className="btn-app shrink-0 px-4 py-2 text-xs"
+          >
+            Download v1.2 APK
+          </a>
+        </section>
+      ) : phonePermission !== 'unsupported' && (
         <section className={`panel flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border ${
           phonePermission === 'granted'
             ? 'border-emerald-500/35 bg-emerald-500/10'

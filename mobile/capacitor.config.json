@@ -2,7 +2,7 @@
   "appId": "live.nexusesport.app",
   "appName": "Nexus eSports",
   "webDir": "www",
-  "appendUserAgent": "NexusEsportsApp/1.0",
+  "appendUserAgent": "NexusEsportsApp/1.2",
   "server": {
     "url": "https://www.nexusesport.live",
     "cleartext": false,
