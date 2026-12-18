@@ -683,16 +683,36 @@ export default function Landing() {
           <div>
             <h4 className="text-xs font-black uppercase tracking-wider text-fire-400">Community</h4>
             <div className="mt-3 space-y-2 text-xs text-slate-400">
-              <p className="font-bold text-slate-300">Join our official channel:</p>
-              <a
-                href="https://t.me/EliteGrindeSports"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 rounded-lg bg-sky-500/15 border border-sky-500/30 px-3 py-1.5 text-xs font-bold text-sky-300 hover:bg-sky-500/25 transition"
-              >
-                <Send className="h-3 w-3" />
-                <span>Nexus Telegram Channel</span>
-              </a>
+              <p className="font-bold text-slate-300">Join our official channels:</p>
+              <div className="flex flex-col items-start gap-2">
+                <a
+                  href="https://t.me/EliteGrindeSports"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-sky-500/15 border border-sky-500/30 px-3 py-1.5 text-xs font-bold text-sky-300 hover:bg-sky-500/25 transition"
+                >
+                  <Send className="h-3 w-3" />
+                  <span>Nexus Telegram Channel</span>
+                </a>
+                <a
+                  href="https://whatsapp.com/channel/0029VbBYbezGU3BKFDbuSk2j"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-500/15 border border-emerald-500/30 px-3 py-1.5 text-xs font-bold text-emerald-300 hover:bg-emerald-500/25 transition"
+                >
+                  <span>💬</span>
+                  <span>WhatsApp Channel</span>
+                </a>
+                <a
+                  href="https://www.instagram.com/nexus.live_?avpt=MWRsbTFzdnNtMDM1NQ=="
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-pink-500/15 border border-pink-500/30 px-3 py-1.5 text-xs font-bold text-pink-300 hover:bg-pink-500/25 transition"
+                >
+                  <span>📸</span>
+                  <span>Instagram (@nexus.live_)</span>
+                </a>
+              </div>
               <p className="text-[11px] text-slate-500 pt-1">
                 Room ID drops & live bracket notifications.
               </p>

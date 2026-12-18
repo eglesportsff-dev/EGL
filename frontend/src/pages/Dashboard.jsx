@@ -37,7 +37,33 @@ import {
   Zap,
   Send,
   QrCode,
+  Headphones,
 } from 'lucide-react';
+
+const WHATSAPP_CHANNEL_URL = 'https://whatsapp.com/channel/0029VbBYbezGU3BKFDbuSk2j';
+const INSTAGRAM_URL = 'https://www.instagram.com/nexus.live_?avpt=MWRsbTFzdnNtMDM1NQ==';
+const TELEGRAM_URL = 'https://t.me/EliteGrindeSports';
+
+const miniGameModes = [
+  {
+    label: 'BATTLE ROYALE',
+    image: ffBrMode,
+    alt: 'Free Fire Battle Royale Mode',
+    hoverClass: 'hover:border-fire-500/60 hover:shadow-glow-fire',
+  },
+  {
+    label: 'CLASH SQUAD',
+    image: ffCsMode,
+    alt: 'Free Fire Clash Squad Mode',
+    hoverClass: 'hover:border-cyan-500/60 hover:shadow-glow-cyber',
+  },
+  {
+    label: 'LONE WOLF',
+    image: ff1vs1,
+    alt: 'Free Fire Lone Wolf Mode',
+    hoverClass: 'hover:border-yellow-500/60 hover:shadow-glow-booyah',
+  },
+];
 
 export default function Dashboard() {
   const { user } = useAuth();
@@ -280,174 +306,92 @@ export default function Dashboard() {
         </div>
       </section>
 
-      {/* 3. DEDICATED FREE FIRE GAME MODES SHOWCASE */}
-      <section className="space-y-3">
+      {/* 3. DEDICATED FREE FIRE GAME MODES MINI ICONS + COMMUNITY LINKS */}
+      <section className="space-y-4">
         <div className="flex items-center justify-between">
           <div>
             <h2 className="text-lg sm:text-xl font-black text-white flex items-center gap-2">
               <Swords className="h-5 w-5 text-fire-400" />
-              <span>Choose Your Battleground</span>
+              <span>E-Sports Games</span>
             </h2>
-            <p className="text-xs text-slate-400">Official Free Fire game modes with automated room distribution</p>
+            <p className="text-xs text-slate-400">Tap any mode to join live custom rooms</p>
           </div>
           <Link
             to="/matches"
-            className="hidden sm:inline-flex items-center gap-1 text-xs font-bold text-fire-400 hover:text-fire-300 transition"
+            className="inline-flex items-center gap-1 text-xs font-bold text-fire-400 hover:text-fire-300 transition"
           >
-            <span>View All Matches</span>
+            <span>View Matches</span>
             <ChevronRight className="h-4 w-4" />
           </Link>
         </div>
 
-        <div className="grid gap-4 md:grid-cols-3">
-          {/* Battle Royale Card */}
-          <Link
-            to="/matches"
-            className="group flex flex-col overflow-hidden rounded-2xl border border-white/10 bg-[#0C1220] transition duration-300 hover:-translate-y-1 hover:border-fire-500/50 hover:shadow-glow-fire"
-          >
-            {/* Clean 16:9 Image Container - Zero Badges Over Artwork */}
-            <div className="relative aspect-[16/9] w-full overflow-hidden bg-[#070A12]">
-              <img
-                src={ffBrMode}
-                alt="Free Fire Battle Royale Mode"
-                className="h-full w-full object-cover object-center transition duration-500 group-hover:scale-105"
-              />
-              <div className="absolute inset-x-0 bottom-0 h-8 bg-gradient-to-t from-[#0C1220] to-transparent" />
-            </div>
-
-            {/* Content & Metadata */}
-            <div className="flex flex-1 flex-col justify-between p-4 sm:p-5">
-              <div>
-                <div className="flex flex-wrap items-center justify-between gap-1.5 mb-2.5">
-                  <span className="inline-flex items-center gap-1 rounded-md bg-fire-500/15 border border-fire-500/30 px-2.5 py-0.5 text-[10px] sm:text-xs font-black uppercase text-fire-400">
-                    🔥 8X REWARDS
-                  </span>
-                  <span className="inline-flex items-center rounded-md bg-white/5 border border-white/10 px-2 py-0.5 text-[10px] font-bold text-slate-300">
-                    SOLO / DUO / SQUAD
-                  </span>
-                </div>
-
-                <div className="flex items-center justify-between">
-                  <h3 className="font-black text-white text-base sm:text-lg tracking-tight">Battle Royale (BR)</h3>
-                  <span className="text-[11px] font-extrabold text-amber-400 bg-amber-400/10 px-2 py-0.5 rounded-full border border-amber-400/20">
-                    Survival Room
-                  </span>
-                </div>
-                <p className="mt-2 text-xs text-slate-400 leading-relaxed">
-                  Solo, Duo, and Squad survival matches on Bermuda & Purgatory. Outlast 48 players for Booyah!
+        <div className="grid grid-cols-3 gap-2.5 sm:gap-4 max-w-xl">
+          {miniGameModes.map((mode) => (
+            <Link
+              key={mode.label}
+              to="/matches"
+              className={`group flex flex-col overflow-hidden rounded-xl border border-white/15 bg-[#0C1220] transition duration-200 hover:-translate-y-0.5 ${mode.hoverClass}`}
+            >
+              <div className="aspect-square w-full overflow-hidden bg-[#070A12]">
+                <img
+                  src={mode.image}
+                  alt={mode.alt}
+                  className="h-full w-full object-cover object-center transition duration-300 group-hover:scale-105"
+                />
+              </div>
+              <div className="border-t border-white/10 bg-[#0B0F1A] px-1.5 py-2 text-center">
+                <p className="truncate text-[10px] sm:text-xs font-black uppercase tracking-wider text-white">
+                  {mode.label}
                 </p>
               </div>
+            </Link>
+          ))}
+        </div>
 
-              <div className="mt-4 flex items-center justify-between text-xs font-bold border-t border-white/5 pt-3">
-                <span className="text-slate-400 flex items-center gap-1.5">
-                  <span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse" />
-                  Room Entry Available
-                </span>
-                <span className="flex items-center gap-1 text-fire-400 font-extrabold group-hover:translate-x-1 transition">
-                  PLAY NOW →
-                </span>
-              </div>
-            </div>
-          </Link>
-
-          {/* Clash Squad Card */}
-          <Link
-            to="/matches"
-            className="group flex flex-col overflow-hidden rounded-2xl border border-white/10 bg-[#0C1220] transition duration-300 hover:-translate-y-1 hover:border-cyan-500/50 hover:shadow-glow-cyber"
+        {/* Social Channels & Support */}
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 max-w-2xl pt-1">
+          <a
+            href={WHATSAPP_CHANNEL_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center justify-center gap-2 rounded-xl border border-emerald-500/50 bg-emerald-500/10 px-3 py-2.5 text-xs font-bold text-emerald-300 transition hover:bg-emerald-500/20 active:scale-95"
           >
-            {/* Clean 16:9 Image Container - Zero Badges Over Artwork */}
-            <div className="relative aspect-[16/9] w-full overflow-hidden bg-[#070A12]">
-              <img
-                src={ffCsMode}
-                alt="Free Fire Clash Squad 4v4 Mode"
-                className="h-full w-full object-cover object-center transition duration-500 group-hover:scale-105"
-              />
-              <div className="absolute inset-x-0 bottom-0 h-8 bg-gradient-to-t from-[#0C1220] to-transparent" />
-            </div>
+            <svg className="h-4 w-4 fill-current shrink-0" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M12.04 2c-5.46 0-9.91 4.45-9.91 9.91 0 1.75.46 3.45 1.32 4.95L2.05 22l5.25-1.38c1.45.79 3.08 1.21 4.74 1.21 5.46 0 9.91-4.45 9.91-9.91S17.5 2 12.04 2zm5.79 14.12c-.24.68-1.42 1.3-1.97 1.38-.52.08-1.18.11-1.9-.12-.44-.14-1-.33-1.72-.64-3.03-1.31-5.01-4.37-5.16-4.57-.15-.2-1.23-1.64-1.23-3.13s.78-2.22 1.06-2.52c.28-.3.61-.38.81-.38h.58c.19 0 .44-.07.69.53.25.61.85 2.09.92 2.24.08.15.13.33.02.53-.1.2-.15.33-.3.5-.15.18-.32.4-.45.54-.15.15-.31.32-.13.62.18.3.79 1.3 1.7 2.1 1.17 1.04 2.15 1.37 2.45 1.52.3.15.48.13.66-.08.18-.2.76-.88.96-1.18.2-.3.41-.25.69-.15.28.1 1.77.84 2.07.99.3.15.51.23.58.35.08.13.08.73-.16 1.41z" />
+            </svg>
+            <span>WhatsApp</span>
+          </a>
 
-            {/* Content & Metadata */}
-            <div className="flex flex-1 flex-col justify-between p-4 sm:p-5">
-              <div>
-                <div className="flex flex-wrap items-center justify-between gap-1.5 mb-2.5">
-                  <span className="inline-flex items-center gap-1 rounded-md bg-cyan-500/15 border border-cyan-500/30 px-2.5 py-0.5 text-[10px] sm:text-xs font-black uppercase text-cyan-400">
-                    ⚡ 4v4 SQUAD
-                  </span>
-                  <span className="inline-flex items-center rounded-md bg-white/5 border border-white/10 px-2 py-0.5 text-[10px] font-bold text-slate-300">
-                    FAST 7-ROUNDS
-                  </span>
-                </div>
-
-                <div className="flex items-center justify-between">
-                  <h3 className="font-black text-white text-base sm:text-lg tracking-tight">Clash Squad (CS 4v4)</h3>
-                  <span className="text-[11px] font-extrabold text-cyan-400 bg-cyan-400/10 px-2 py-0.5 rounded-full border border-cyan-400/20">
-                    Team Battle
-                  </span>
-                </div>
-                <p className="mt-2 text-xs text-slate-400 leading-relaxed">
-                  Fast-paced 4v4 tactical combat. Buy weapons each round, wipe out the enemy squad, and take the prize.
-                </p>
-              </div>
-
-              <div className="mt-4 flex items-center justify-between text-xs font-bold border-t border-white/5 pt-3">
-                <span className="text-slate-400 flex items-center gap-1.5">
-                  <span className="h-2 w-2 rounded-full bg-cyan-400 animate-pulse" />
-                  Full & Random Teams
-                </span>
-                <span className="flex items-center gap-1 text-cyan-400 font-extrabold group-hover:translate-x-1 transition">
-                  PLAY NOW →
-                </span>
-              </div>
-            </div>
-          </Link>
-
-          {/* Lone Wolf Card */}
-          <Link
-            to="/matches"
-            className="group flex flex-col overflow-hidden rounded-2xl border border-white/10 bg-[#0C1220] transition duration-300 hover:-translate-y-1 hover:border-yellow-500/50 hover:shadow-glow-booyah"
+          <a
+            href={INSTAGRAM_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center justify-center gap-2 rounded-xl border border-pink-500/50 bg-pink-500/10 px-3 py-2.5 text-xs font-bold text-pink-300 transition hover:bg-pink-500/20 active:scale-95"
           >
-            {/* Clean 16:9 Image Container - Zero Badges Over Artwork */}
-            <div className="relative aspect-[16/9] w-full overflow-hidden bg-[#070A12]">
-              <img
-                src={ff1vs1}
-                alt="Free Fire Lone Wolf 1v1 Mode"
-                className="h-full w-full object-cover object-center transition duration-500 group-hover:scale-105"
-              />
-              <div className="absolute inset-x-0 bottom-0 h-8 bg-gradient-to-t from-[#0C1220] to-transparent" />
-            </div>
+            <svg className="h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <rect width="20" height="20" x="2" y="2" rx="5" ry="5" />
+              <path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z" />
+              <line x1="17.5" x2="17.51" y1="6.5" y2="6.5" />
+            </svg>
+            <span>Instagram</span>
+          </a>
 
-            {/* Content & Metadata */}
-            <div className="flex flex-1 flex-col justify-between p-4 sm:p-5">
-              <div>
-                <div className="flex flex-wrap items-center justify-between gap-1.5 mb-2.5">
-                  <span className="inline-flex items-center gap-1 rounded-md bg-yellow-400/15 border border-yellow-400/30 px-2.5 py-0.5 text-[10px] sm:text-xs font-black uppercase text-yellow-300">
-                    👑 1V1 / 2V2 DUEL
-                  </span>
-                  <span className="inline-flex items-center rounded-md bg-white/5 border border-white/10 px-2 py-0.5 text-[10px] font-bold text-slate-300">
-                    IRON CAGE
-                  </span>
-                </div>
+          <a
+            href={TELEGRAM_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center justify-center gap-2 rounded-xl border border-sky-500/50 bg-sky-500/10 px-3 py-2.5 text-xs font-bold text-sky-300 transition hover:bg-sky-500/20 active:scale-95"
+          >
+            <Send className="h-4 w-4 shrink-0" />
+            <span>Telegram</span>
+          </a>
 
-                <div className="flex items-center justify-between">
-                  <h3 className="font-black text-white text-base sm:text-lg tracking-tight">Lone Wolf (1v1 / 2v2)</h3>
-                  <span className="text-[11px] font-extrabold text-yellow-400 bg-yellow-400/10 px-2 py-0.5 rounded-full border border-yellow-400/20">
-                    Headshot Arena
-                  </span>
-                </div>
-                <p className="mt-2 text-xs text-slate-400 leading-relaxed">
-                  Iron Cage 1v1 duel arena. Prove your aim, fast Gloo Walls, and headshot skills without interference.
-                </p>
-              </div>
-
-              <div className="mt-4 flex items-center justify-between text-xs font-bold border-t border-white/5 pt-3">
-                <span className="text-slate-400 flex items-center gap-1.5">
-                  <span className="h-2 w-2 rounded-full bg-yellow-400 animate-pulse" />
-                  Head-to-Head Duel
-                </span>
-                <span className="flex items-center gap-1 text-amber-400 font-extrabold group-hover:translate-x-1 transition">
-                  PLAY NOW →
-                </span>
-              </div>
-            </div>
+          <Link
+            to="/help"
+            className="inline-flex items-center justify-center gap-2 rounded-xl border border-amber-500/50 bg-amber-500/10 px-3 py-2.5 text-xs font-bold text-amber-300 transition hover:bg-amber-500/20 active:scale-95"
+          >
+            <Headphones className="h-4 w-4 shrink-0" />
+            <span>Support</span>
           </Link>
         </div>
       </section>
