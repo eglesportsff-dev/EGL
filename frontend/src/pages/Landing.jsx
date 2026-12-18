@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link, Navigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import { APK_DOWNLOAD_URL, isNativeApp } from '../utils/storage';
 import logo from '../assets/nexus-logo.jpg';
 import ffBrMode from '../assets/ff-br-mode.jpg';
 import ffCsMode from '../assets/ff-cs-mode.jpg';
@@ -28,13 +29,15 @@ import {
   Sparkles,
   Award,
   Wallet,
-  Play
+  Play,
+  Download
 } from 'lucide-react';
 
 export default function Landing() {
   const { user } = useAuth();
   const [mobileMenu, setMobileMenu] = useState(false);
   const [showQrDrawer, setShowQrDrawer] = useState(false);
+  const hideDownload = isNativeApp();
 
   if (user) return <Navigate to="/dashboard" replace />;
 
@@ -141,6 +144,16 @@ export default function Landing() {
 
           {/* Action Buttons */}
           <div className="hidden items-center gap-3 md:flex">
+            {!hideDownload && (
+              <a
+                href={APK_DOWNLOAD_URL}
+                download="Nexus-eSports.apk"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-500/40 bg-emerald-500/15 px-3.5 py-2 text-xs sm:text-sm font-black text-emerald-300 transition hover:bg-emerald-500/25 active:scale-95"
+              >
+                <Download className="h-4 w-4" />
+                <span>Download App</span>
+              </a>
+            )}
             <Link
               to="/login"
               className="rounded-xl border border-white/10 bg-white/5 px-4 py-2 text-xs sm:text-sm font-bold text-slate-200 transition hover:bg-white/10 hover:border-white/20 active:scale-95"
@@ -155,14 +168,26 @@ export default function Landing() {
             </Link>
           </div>
 
-          {/* Mobile Menu Button */}
-          <button
-            onClick={() => setMobileMenu(!mobileMenu)}
-            className="flex h-10 w-10 items-center justify-center rounded-xl border border-white/10 bg-white/5 text-slate-200 transition hover:bg-white/10 md:hidden"
-            aria-label="Toggle Menu"
-          >
-            {mobileMenu ? <X size={20} /> : <Menu size={20} />}
-          </button>
+          {/* Mobile Top Download + Menu Button */}
+          <div className="flex items-center gap-2 md:hidden">
+            {!hideDownload && (
+              <a
+                href={APK_DOWNLOAD_URL}
+                download="Nexus-eSports.apk"
+                className="inline-flex items-center gap-1 rounded-xl border border-emerald-500/40 bg-emerald-500/15 px-2.5 py-2 text-xs font-black text-emerald-300 transition hover:bg-emerald-500/25 active:scale-95"
+              >
+                <Download className="h-3.5 w-3.5" />
+                <span>Get App</span>
+              </a>
+            )}
+            <button
+              onClick={() => setMobileMenu(!mobileMenu)}
+              className="flex h-10 w-10 items-center justify-center rounded-xl border border-white/10 bg-white/5 text-slate-200 transition hover:bg-white/10"
+              aria-label="Toggle Menu"
+            >
+              {mobileMenu ? <X size={20} /> : <Menu size={20} />}
+            </button>
+          </div>
         </div>
 
         {/* Mobile Dropdown Menu */}
@@ -253,6 +278,16 @@ export default function Landing() {
                   <span>View Scheduled Rooms</span>
                   <ChevronRight className="h-4 w-4" />
                 </Link>
+                {!hideDownload && (
+                  <a
+                    href={APK_DOWNLOAD_URL}
+                    download="Nexus-eSports.apk"
+                    className="inline-flex w-full sm:w-auto items-center justify-center gap-2 rounded-xl border border-emerald-500/40 bg-emerald-500/15 px-6 py-3.5 text-sm sm:text-base font-black text-emerald-300 transition hover:bg-emerald-500/25 active:scale-95"
+                  >
+                    <Download className="h-4 w-4" />
+                    <span>Download App (.apk)</span>
+                  </a>
+                )}
               </div>
 
               {/* Quick 4-Step Player Guide */}

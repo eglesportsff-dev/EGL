@@ -3,7 +3,9 @@ import { Link, Navigate, useNavigate } from 'react-router-dom';
 import Alert from '../components/Alert';
 import { useAuth } from '../context/AuthContext';
 import { forgotPassword, resetPassword } from '../services/authService';
+import { APK_DOWNLOAD_URL, isNativeApp } from '../utils/storage';
 import logo from '../assets/nexus-logo.jpg';
+import { Download } from 'lucide-react';
 
 const roleCopy = {
   USER: {
@@ -146,7 +148,29 @@ export default function RoleLogin({ role = 'USER' }) {
 
   return (
     <main className="hero-glow hero-grid grid min-h-screen place-items-center px-4 py-8">
-      <section className="grid w-full max-w-5xl overflow-hidden rounded-[28px] border border-white/10 bg-card/75 shadow-glow backdrop-blur md:grid-cols-[1fr_.9fr]">
+      <div className="w-full max-w-5xl space-y-4">
+        {!isNativeApp() && role === 'USER' && (
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-500/35 bg-emerald-500/10 px-4 py-3 text-sm backdrop-blur">
+            <div className="flex items-center gap-2.5">
+              <span className="inline-flex h-8 w-8 items-center justify-center rounded-xl bg-emerald-500/20 text-emerald-300">
+                <Download className="h-4 w-4" />
+              </span>
+              <div>
+                <p className="font-black text-white">Nexus eSports Android App</p>
+                <p className="text-xs text-slate-300">Install directly on your phone — no Play Store needed.</p>
+              </div>
+            </div>
+            <a
+              href={APK_DOWNLOAD_URL}
+              download="Nexus-eSports.apk"
+              className="inline-flex items-center gap-2 rounded-xl bg-emerald-500 px-4 py-2 text-xs font-black text-slate-950 transition hover:bg-emerald-400 active:scale-95"
+            >
+              <Download className="h-3.5 w-3.5" />
+              <span>Download APK</span>
+            </a>
+          </div>
+        )}
+        <section className="grid w-full overflow-hidden rounded-[28px] border border-white/10 bg-card/75 shadow-glow backdrop-blur md:grid-cols-[1fr_.9fr]">
         <div className="p-7 sm:p-10">
           <Link to="/" className="inline-flex items-center gap-3 text-lg font-black">
             <img className="h-12 w-12 rounded-2xl object-cover shadow-glow" src={logo} alt="Nexus eSports" />
@@ -351,7 +375,8 @@ export default function RoleLogin({ role = 'USER' }) {
             </div>
           </form>
         )}
-      </section>
+        </section>
+      </div>
     </main>
   );
 }

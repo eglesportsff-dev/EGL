@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { getNotifications } from '../services/tournamentService';
+import { APK_DOWNLOAD_URL, getAuthStorage, isNativeApp } from '../utils/storage';
 import logo from '../assets/nexus-logo.jpg';
 import {
   LayoutDashboard,
@@ -18,6 +19,7 @@ import {
   CheckSquare,
   CheckCircle2,
   FileText,
+  Download,
 } from 'lucide-react';
 
 const nav = [
@@ -118,7 +120,7 @@ export default function AppLayout() {
     if (user?.role !== 'USER') return;
 
     const updateActivity = () => {
-      sessionStorage.setItem('lastActivity', new Date().toISOString());
+      getAuthStorage().setItem('lastActivity', new Date().toISOString());
     };
 
     const interval = setInterval(updateActivity, 30000);
@@ -229,7 +231,19 @@ export default function AppLayout() {
               <span className="text-fire-400 font-black">• LIVE</span>
             </div>
 
-            <div className="flex flex-1 items-center justify-end gap-3 text-xs text-slate-300">
+            <div className="flex flex-1 items-center justify-end gap-2 sm:gap-3 text-xs text-slate-300">
+              {!isNativeApp() && user?.role === 'USER' && (
+                <a
+                  href={APK_DOWNLOAD_URL}
+                  download="Nexus-eSports.apk"
+                  title="Download Nexus eSports Android App"
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-500/40 bg-emerald-500/15 px-2.5 py-1.5 text-xs font-black text-emerald-300 transition hover:bg-emerald-500/25 active:scale-95"
+                >
+                  <Download className="h-3.5 w-3.5" />
+                  <span className="hidden md:inline">Download App</span>
+                  <span className="md:hidden">App</span>
+                </a>
+              )}
               <div className="hidden sm:flex items-center gap-2 rounded-xl border border-white/10 bg-white/5 px-3 py-1.5">
                 <span className="flex h-5 w-5 items-center justify-center rounded-full bg-gradient-to-tr from-fire-500 to-amber-400 text-[10px] font-black text-black">
                   {user?.username?.charAt(0)?.toUpperCase() || 'P'}

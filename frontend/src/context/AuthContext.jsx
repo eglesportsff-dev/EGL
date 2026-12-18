@@ -1,19 +1,21 @@
 import { createContext, useContext, useMemo, useRef, useState, useEffect } from 'react';
 import * as authService from '../services/authService';
 import { subscribeToPushNotifications } from '../utils/pushNotifications';
+import { getAuthStorage } from '../utils/storage';
 
 const AuthContext = createContext(null);
 const REFRESH_INTERVAL_MS = 60 * 60 * 1000;
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(() => {
-    const raw = sessionStorage.getItem('user');
+    const storage = getAuthStorage();
+    const raw = storage.getItem('user');
     if (!raw) return null;
     try {
       return JSON.parse(raw);
     } catch {
-      sessionStorage.removeItem('user');
-      sessionStorage.removeItem('token');
+      storage.removeItem('user');
+      storage.removeItem('token');
       return null;
     }
   });
@@ -25,23 +27,25 @@ export function AuthProvider({ children }) {
     }
   }, [user?.id]);
 
-  // Keep the open-tab session fresh automatically without ever forcing logout
+  // Keep the open-tab / app session fresh automatically without ever forcing logout
   useEffect(() => {
-    const token = sessionStorage.getItem('token');
+    const storage = getAuthStorage();
+    const token = storage.getItem('token');
     if (!user?.id || !token) return;
 
     let cancelled = false;
     const silentRefresh = () => {
-      const currentToken = sessionStorage.getItem('token');
+      const currentStorage = getAuthStorage();
+      const currentToken = currentStorage.getItem('token');
       if (!currentToken) return;
       if (Date.now() - lastRefreshAtRef.current < REFRESH_INTERVAL_MS) return;
 
       lastRefreshAtRef.current = Date.now();
       authService.refreshSession()
         .then((data) => {
-          if (cancelled || !data?.token || !sessionStorage.getItem('token')) return;
-          sessionStorage.setItem('token', data.token);
-          sessionStorage.setItem('user', JSON.stringify(data));
+          if (cancelled || !data?.token || !currentStorage.getItem('token')) return;
+          currentStorage.setItem('token', data.token);
+          currentStorage.setItem('user', JSON.stringify(data));
           setUser((prev) => {
             if (!prev) return data;
             const changed =
@@ -73,17 +77,19 @@ export function AuthProvider({ children }) {
 
   const signIn = async (payload) => {
     const data = await authService.login(payload);
+    const storage = getAuthStorage();
     lastRefreshAtRef.current = Date.now();
-    sessionStorage.setItem('token', data.token);
-    sessionStorage.setItem('user', JSON.stringify(data));
+    storage.setItem('token', data.token);
+    storage.setItem('user', JSON.stringify(data));
     setUser(data);
     return data;
   };
 
   const logout = () => {
+    const storage = getAuthStorage();
     lastRefreshAtRef.current = 0;
-    sessionStorage.removeItem('token');
-    sessionStorage.removeItem('user');
+    storage.removeItem('token');
+    storage.removeItem('user');
     setUser(null);
   };
 
@@ -91,7 +97,7 @@ export function AuthProvider({ children }) {
     setUser((prev) => {
       if (!prev) return null;
       const updated = { ...prev, ...updatedFields };
-      sessionStorage.setItem('user', JSON.stringify(updated));
+      getAuthStorage().setItem('user', JSON.stringify(updated));
       return updated;
     });
   };

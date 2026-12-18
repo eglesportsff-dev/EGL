@@ -1,0 +1,21 @@
+{
+  "appId": "live.nexusesport.app",
+  "appName": "Nexus eSports",
+  "webDir": "www",
+  "appendUserAgent": "NexusEsportsApp/1.0",
+  "server": {
+    "url": "https://www.nexusesport.live",
+    "cleartext": false,
+    "allowNavigation": [
+      "nexusesport.live",
+      "www.nexusesport.live"
+    ],
+    "errorPath": "offline.html"
+  },
+  "android": {
+    "allowMixedContent": false,
+    "captureInput": true,
+    "backgroundColor": "#070B1A",
+    "webContentsDebuggingEnabled": false
+  }
+}

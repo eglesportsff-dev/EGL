@@ -24,6 +24,7 @@ Thumbs.db
 **/dist/
 **/target/
 **/*.jar
+!mobile/android/gradle/wrapper/gradle-wrapper.jar
 **/.next/
 **/.nuxt/
 **/out/
