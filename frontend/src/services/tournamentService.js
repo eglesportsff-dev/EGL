@@ -43,6 +43,7 @@ export const markMatchDone = (matchId) => api.post(`/controller/matches/${matchI
 export const deleteControllerMatch = (matchId) => api.delete(`/controller/matches/${matchId}`).then((r) => r.data);
 export const saveMatchRoomDetails = (matchId, payload) => api.post(`/controller/matches/${matchId}/room-details`, payload).then((r) => r.data);
 export const saveMatchTiming = (matchId, payload) => api.post(`/controller/matches/${matchId}/timing`, payload).then((r) => r.data);
+export const saveMatchPrizePool = (matchId, payload) => api.post(`/controller/matches/${matchId}/prize-pool`, payload).then((r) => r.data);
 export const awardPlayer = (payload) => api.post('/controller/matches/award', payload).then((r) => r.data);
 export const getMatchParticipants = (matchId) => api.get(`/controller/matches/${matchId}/participants`).then((r) => r.data);
 export const submitMatchResults = (payload) => api.post('/controller/matches/' + payload.matchId + '/results', payload).then((r) => r.data);

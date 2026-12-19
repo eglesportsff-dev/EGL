@@ -8,6 +8,7 @@ import com.freefire.tournament.dto.AppDtos.ControllerReviewSummary;
 import com.freefire.tournament.dto.AppDtos.ParticipantSummary;
 import com.freefire.tournament.dto.AppDtos.RegisteredMatchSummary;
 import com.freefire.tournament.dto.AppDtos.RoomDetailsRequest;
+import com.freefire.tournament.dto.AppDtos.UpdatePrizePoolRequest;
 import com.freefire.tournament.dto.AuthDtos.MessageResponse;
 import com.freefire.tournament.service.ControllerReviewService;
 import com.freefire.tournament.service.CurrentUserService;
@@ -77,6 +78,11 @@ public class ControllerManagementController {
     @PostMapping("/matches/{matchId}/timing")
     public MessageResponse timing(@PathVariable Long matchId, @Valid @RequestBody MatchTimingRequest request) {
         return matchService.updateMatchTime(matchId, request);
+    }
+
+    @PostMapping("/matches/{matchId}/prize-pool")
+    public MessageResponse updatePrizePool(@PathVariable Long matchId, @Valid @RequestBody UpdatePrizePoolRequest request) {
+        return matchService.updatePrizePool(matchId, request, currentUser.get());
     }
 
     @PostMapping("/matches/award")

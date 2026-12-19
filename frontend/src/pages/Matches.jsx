@@ -4,7 +4,7 @@ import Alert from '../components/Alert';
 import MatchCard from '../components/MatchCard';
 import { useAuth } from '../context/AuthContext';
 import useAsync from '../hooks/useAsync';
-import { getMatches, getControllerMatches, joinMatch, validateTeamJoin, joinTeam, getMatchParticipants, saveMatchRoomDetails, saveMatchTiming, submitMatchResults, deleteControllerMatch } from '../services/tournamentService';
+import { getMatches, getControllerMatches, joinMatch, validateTeamJoin, joinTeam, getMatchParticipants, saveMatchRoomDetails, saveMatchTiming, saveMatchPrizePool, submitMatchResults, deleteControllerMatch } from '../services/tournamentService';
 import { when } from '../utils/format';
 import ffBrBanner from '../assets/ff-br-tournament-banner.jpg';
 import { Flame, Trophy, Shield, Crosshair } from 'lucide-react';
@@ -28,6 +28,8 @@ const resultPositions = [
   { key: 'firstUid', label: '1st' },
   { key: 'secondUid', label: '2nd' },
   { key: 'thirdUid', label: '3rd' },
+  { key: 'fourthUid', label: '4th' },
+  { key: 'fifthUid', label: '5th' },
 ];
 
 const winnerOnlyPositions = [
@@ -119,6 +121,7 @@ export default function Matches() {
   const [joinNotice, setJoinNotice] = useState('');
   const [selectedJoinMatch, setSelectedJoinMatch] = useState(null);
   const [selectedRoomMatch, setSelectedRoomMatch] = useState(null);
+  const [selectedPrizeMatch, setSelectedPrizeMatch] = useState(null);
   const [selectedResultMatch, setSelectedResultMatch] = useState(null);
   const [selectedDeleteMatch, setSelectedDeleteMatch] = useState(null);
   const [selectedParticipantsMatch, setSelectedParticipantsMatch] = useState(null);
@@ -128,7 +131,10 @@ export default function Matches() {
   const [inviteNote, setInviteNote] = useState('');
   const [teamValidation, setTeamValidation] = useState(null);
   const [participants, setParticipants] = useState([]);
-  const [selectedPositions, setSelectedPositions] = useState({ firstUid: '', secondUid: '', thirdUid: '', fourthUid: '' });
+  const [selectedPositions, setSelectedPositions] = useState({ firstUid: '', secondUid: '', thirdUid: '', fourthUid: '', fifthUid: '' });
+  const [prizeForm, setPrizeForm] = useState({ firstReward: 0, secondReward: 0, thirdReward: 0, fourthReward: 0, fifthReward: 0 });
+  const [prizeNotice, setPrizeNotice] = useState('');
+  const [prizeSaving, setPrizeSaving] = useState(false);
   const [roomDetails, setRoomDetails] = useState({ roomId: '', roomPassword: '' });
   const [roomMatchTime, setRoomMatchTime] = useState('');
   const [roomNotice, setRoomNotice] = useState('');
@@ -199,6 +205,61 @@ export default function Matches() {
     setRoomNotice('');
     setRoomSaving(false);
     setTimingSaving(false);
+  };
+
+  const openPrizeEditor = (match) => {
+    setSelectedPrizeMatch(match);
+    setPrizeForm({
+      firstReward: match.firstReward ?? 0,
+      secondReward: match.secondReward ?? 0,
+      thirdReward: match.thirdReward ?? 0,
+      fourthReward: match.fourthReward ?? 0,
+      fifthReward: match.fifthReward ?? 0,
+    });
+    setPrizeNotice('');
+    setPrizeSaving(false);
+  };
+
+  const closePrizeEditor = () => {
+    setSelectedPrizeMatch(null);
+    setPrizeForm({ firstReward: 0, secondReward: 0, thirdReward: 0, fourthReward: 0, fifthReward: 0 });
+    setPrizeNotice('');
+    setPrizeSaving(false);
+  };
+
+  const submitPrizePool = async () => {
+    if (!selectedPrizeMatch) return;
+    const winnerOnly = usesWinnerOnlyResult(selectedPrizeMatch);
+    const firstReward = Number(prizeForm.firstReward || 0);
+    const secondReward = winnerOnly ? 0 : Number(prizeForm.secondReward || 0);
+    const thirdReward = winnerOnly ? 0 : Number(prizeForm.thirdReward || 0);
+    const fourthReward = winnerOnly ? 0 : Number(prizeForm.fourthReward || 0);
+    const fifthReward = winnerOnly ? 0 : Number(prizeForm.fifthReward || 0);
+
+    if ([firstReward, secondReward, thirdReward, fourthReward, fifthReward].some((val) => Number.isNaN(val) || val < 0)) {
+      setPrizeNotice('Prize amounts must be 0 or greater.');
+      return;
+    }
+
+    setPrizeSaving(true);
+    setPrizeNotice('');
+    try {
+      await saveMatchPrizePool(selectedPrizeMatch.id, {
+        firstReward,
+        secondReward,
+        thirdReward,
+        fourthReward,
+        fifthReward,
+      });
+      setPrizeNotice('Prize pool updated successfully.');
+      setNotice('Match prize pool updated.');
+      refresh();
+      setTimeout(closePrizeEditor, 900);
+    } catch (err) {
+      setPrizeNotice(err.message);
+    } finally {
+      setPrizeSaving(false);
+    }
   };
 
   const submitMatchTime = async () => {
@@ -323,7 +384,7 @@ export default function Matches() {
   const openResultEditor = async (match) => {
     setSelectedResultMatch(match);
     setResultNotice('');
-    setSelectedPositions({ firstUid: '', secondUid: '', thirdUid: '', fourthUid: '' });
+    setSelectedPositions({ firstUid: '', secondUid: '', thirdUid: '', fourthUid: '', fifthUid: '' });
     setLoadingParticipants(true);
     try {
       const data = await getMatchParticipants(match.id);
@@ -361,7 +422,7 @@ export default function Matches() {
   const closeResultEditor = () => {
     setSelectedResultMatch(null);
     setParticipants([]);
-    setSelectedPositions({ firstUid: '', secondUid: '', thirdUid: '', fourthUid: '' });
+    setSelectedPositions({ firstUid: '', secondUid: '', thirdUid: '', fourthUid: '', fifthUid: '' });
     setResultNotice('');
   };
 
@@ -414,27 +475,43 @@ export default function Matches() {
     if (!selectedResultMatch) return;
     const winnerOnly = usesWinnerOnlyResult(selectedResultMatch);
 
-    // Determine active positions that must be filled
-    const activePositions = winnerOnly
-      ? getWinnerOnlyPositions(selectedResultMatch)
-      : resultPositions;
-
-    const unfilled = activePositions.find(({ key }) => !selectedPositions[key]);
-    if (unfilled) {
-      setResultNotice(`Please select a player for ${unfilled.label} before submitting.`);
-      return;
-    }
-
-    const resultPayload = winnerOnly
-      ? {
+    let resultPayload;
+    if (winnerOnly) {
+      const pickedUids = getWinnerOnlyPositions(selectedResultMatch)
+        .map(({ key }) => selectedPositions[key])
+        .filter(Boolean);
+      if (!pickedUids.length) {
+        setResultNotice('Please select at least 1 winner before submitting.');
+        return;
+      }
+      resultPayload = {
+        firstUid: pickedUids[0] || '',
+        secondUid: pickedUids[1] || '',
+        thirdUid: pickedUids[2] || '',
+        fourthUid: pickedUids[3] || '',
+        fifthUid: '',
+      };
+    } else {
+      if (!selectedPositions.firstUid) {
+        setResultNotice('Please select at least the 1st winner before submitting (2nd–5th are optional).');
+        return;
+      }
+      resultPayload = {
         firstUid: selectedPositions.firstUid || '',
         secondUid: selectedPositions.secondUid || '',
         thirdUid: selectedPositions.thirdUid || '',
         fourthUid: selectedPositions.fourthUid || '',
-      }
-      : selectedPositions;
+        fifthUid: selectedPositions.fifthUid || '',
+      };
+    }
 
-    const selectedPlayers = [resultPayload.firstUid, resultPayload.secondUid, resultPayload.thirdUid, resultPayload.fourthUid]
+    const selectedPlayers = [
+      resultPayload.firstUid,
+      resultPayload.secondUid,
+      resultPayload.thirdUid,
+      resultPayload.fourthUid,
+      resultPayload.fifthUid,
+    ]
       .filter(Boolean)
       .map((uid) => participantByUid.get(uid));
 
@@ -612,6 +689,9 @@ export default function Matches() {
                   <div className="mt-4 grid gap-2">
                     <button className="btn-primary w-full" type="button" onClick={() => openRoomEditor(match)}>
                       Room ID & Password
+                    </button>
+                    <button className="btn-ghost w-full" type="button" onClick={() => openPrizeEditor(match)}>
+                      Edit Prize Pool
                     </button>
                     <button className="btn-ghost w-full" type="button" onClick={() => openResultEditor(match)}>
                       Update Result
@@ -829,6 +909,97 @@ export default function Matches() {
         </div>
       )}
 
+      {selectedPrizeMatch && isController && (
+        <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/70 px-3 py-4 sm:px-4 sm:py-6">
+          <div className="max-h-[calc(100vh-2rem)] w-full max-w-lg overflow-y-auto rounded-3xl border border-white/10 bg-card p-4 text-white shadow-2xl sm:p-6">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <p className="text-sm font-bold text-gold">Edit Prize Pool</p>
+                <h2 className="mt-2 text-2xl font-black">{selectedPrizeMatch.title}</h2>
+                <p className="text-sm text-slate-400">
+                  {selectedPrizeMatch.gameType.replaceAll('_', ' ')} · {selectedPrizeMatch.variant.replaceAll('_', ' ')}
+                </p>
+              </div>
+              <button className="btn-ghost" type="button" onClick={closePrizeEditor} disabled={prizeSaving}>Close</button>
+            </div>
+
+            <div className="mt-5 space-y-4">
+              <label className="block text-sm text-slate-300">
+                {usesWinnerOnlyResult(selectedPrizeMatch) ? 'Winner Prize (₹)' : '1st Prize (₹)'}
+                <input
+                  className="input mt-2"
+                  type="number"
+                  min="0"
+                  step="1"
+                  value={prizeForm.firstReward}
+                  onChange={(e) => setPrizeForm({ ...prizeForm, firstReward: e.target.value })}
+                />
+              </label>
+
+              {!usesWinnerOnlyResult(selectedPrizeMatch) && (
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <label className="block text-sm text-slate-300">
+                    2nd Prize (₹)
+                    <input
+                      className="input mt-2"
+                      type="number"
+                      min="0"
+                      step="1"
+                      value={prizeForm.secondReward}
+                      onChange={(e) => setPrizeForm({ ...prizeForm, secondReward: e.target.value })}
+                    />
+                  </label>
+                  <label className="block text-sm text-slate-300">
+                    3rd Prize (₹)
+                    <input
+                      className="input mt-2"
+                      type="number"
+                      min="0"
+                      step="1"
+                      value={prizeForm.thirdReward}
+                      onChange={(e) => setPrizeForm({ ...prizeForm, thirdReward: e.target.value })}
+                    />
+                  </label>
+                  <label className="block text-sm text-slate-300">
+                    4th Prize (₹)
+                    <input
+                      className="input mt-2"
+                      type="number"
+                      min="0"
+                      step="1"
+                      value={prizeForm.fourthReward}
+                      onChange={(e) => setPrizeForm({ ...prizeForm, fourthReward: e.target.value })}
+                    />
+                  </label>
+                  <label className="block text-sm text-slate-300">
+                    5th Prize (₹)
+                    <input
+                      className="input mt-2"
+                      type="number"
+                      min="0"
+                      step="1"
+                      value={prizeForm.fifthReward}
+                      onChange={(e) => setPrizeForm({ ...prizeForm, fifthReward: e.target.value })}
+                    />
+                  </label>
+                </div>
+              )}
+
+              <div className="rounded-2xl bg-bg/80 p-4 text-sm text-secondary">
+                You can update prizes anytime before results are submitted, even if players have already joined ({selectedPrizeMatch.currentParticipants || 0} joined).
+              </div>
+
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                <button className="btn-primary" type="button" onClick={submitPrizePool} disabled={prizeSaving}>
+                  {prizeSaving ? 'Saving...' : 'Save Prize Pool'}
+                </button>
+                {prizeNotice && <p className="text-sm text-slate-300">{prizeNotice}</p>}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
       {selectedParticipantsMatch && isController && (
         <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/70 px-3 py-4 sm:px-4 sm:py-6">
           <div className="max-h-[calc(100vh-2rem)] w-full max-w-2xl overflow-y-auto rounded-3xl border border-white/10 bg-card p-4 text-white shadow-2xl sm:p-6">
@@ -931,7 +1102,7 @@ export default function Matches() {
             </div>
 
             <div className="mt-5 space-y-4">
-              <div className={`grid gap-3 ${usesWinnerOnlyResult(selectedResultMatch) ? '' : 'md:grid-cols-3'}`}>
+              <div className={`grid gap-3 ${usesWinnerOnlyResult(selectedResultMatch) ? '' : 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-5'}`}>
                 <div className="rounded-2xl bg-bg/80 p-4 text-sm">
                   <p className="text-slate-400">{usesWinnerOnlyResult(selectedResultMatch) ? 'Winner prize' : '1st prize'}</p>
                   <p className="mt-2 text-lg font-black">₹{selectedResultMatch.firstReward}</p>
@@ -946,8 +1117,22 @@ export default function Matches() {
                       <p className="text-slate-400">3rd prize</p>
                       <p className="mt-2 text-lg font-black">₹{selectedResultMatch.thirdReward}</p>
                     </div>
+                    <div className="rounded-2xl bg-bg/80 p-4 text-sm">
+                      <p className="text-slate-400">4th prize</p>
+                      <p className="mt-2 text-lg font-black">₹{selectedResultMatch.fourthReward ?? 0}</p>
+                    </div>
+                    <div className="rounded-2xl bg-bg/80 p-4 text-sm">
+                      <p className="text-slate-400">5th prize</p>
+                      <p className="mt-2 text-lg font-black">₹{selectedResultMatch.fifthReward ?? 0}</p>
+                    </div>
                   </>
                 )}
+              </div>
+
+              <div className="rounded-2xl bg-bg/80 px-4 py-3 text-xs text-slate-300">
+                {usesWinnerOnlyResult(selectedResultMatch)
+                  ? 'Select 1 or more winners and submit anytime — works even if match slots are not full.'
+                  : 'Select 1st winner (2nd–5th are optional) and submit anytime — works even if match slots are not full.'}
               </div>
 
               <div className="grid gap-3 md:grid-cols-2">

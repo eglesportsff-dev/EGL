@@ -108,6 +108,18 @@ export default function MatchCard({
                 <span className="text-slate-400">3rd Place:</span>
                 <b className="font-mono text-slate-200">{money(match.thirdReward)}</b>
               </div>
+              {Number(match.fourthReward || 0) > 0 && (
+                <div className="rounded-xl bg-[#080D1A] border border-white/5 p-2 flex items-center justify-between text-[11px]">
+                  <span className="text-slate-400">4th Place:</span>
+                  <b className="font-mono text-slate-200">{money(match.fourthReward)}</b>
+                </div>
+              )}
+              {Number(match.fifthReward || 0) > 0 && (
+                <div className="rounded-xl bg-[#080D1A] border border-white/5 p-2 flex items-center justify-between text-[11px]">
+                  <span className="text-slate-400">5th Place:</span>
+                  <b className="font-mono text-slate-200">{money(match.fifthReward)}</b>
+                </div>
+              )}
             </>
           )}
         </div>

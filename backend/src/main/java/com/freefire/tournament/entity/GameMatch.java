@@ -30,6 +30,10 @@ public class GameMatch {
     private BigDecimal secondReward;
     @Column(nullable = false, precision = 12, scale = 2)
     private BigDecimal thirdReward;
+    @Column(nullable = false, precision = 12, scale = 2, columnDefinition = "numeric(12,2) not null default 0")
+    private BigDecimal fourthReward = BigDecimal.ZERO;
+    @Column(nullable = false, precision = 12, scale = 2, columnDefinition = "numeric(12,2) not null default 0")
+    private BigDecimal fifthReward = BigDecimal.ZERO;
     @Column(nullable = false)
     private Integer roomSize;
     private Instant matchTime;
@@ -59,6 +63,10 @@ public class GameMatch {
     public void setSecondReward(BigDecimal secondReward) { this.secondReward = secondReward; }
     public BigDecimal getThirdReward() { return thirdReward; }
     public void setThirdReward(BigDecimal thirdReward) { this.thirdReward = thirdReward; }
+    public BigDecimal getFourthReward() { return fourthReward; }
+    public void setFourthReward(BigDecimal fourthReward) { this.fourthReward = fourthReward; }
+    public BigDecimal getFifthReward() { return fifthReward; }
+    public void setFifthReward(BigDecimal fifthReward) { this.fifthReward = fifthReward; }
     public Integer getRoomSize() { return roomSize; }
     public void setRoomSize(Integer roomSize) { this.roomSize = roomSize; }
     public Instant getMatchTime() { return matchTime; }

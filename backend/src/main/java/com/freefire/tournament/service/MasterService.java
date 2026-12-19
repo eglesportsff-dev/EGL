@@ -157,7 +157,13 @@ public class MasterService {
                 int size = teamSize(match.getVariant());
                 BigDecimal rewardTotal = usesWinnerOnlyResult(match)
                                 ? match.getFirstReward().multiply(BigDecimal.valueOf(size))
-                                : match.getFirstReward().add(match.getSecondReward()).add(match.getThirdReward())
+                                : match.getFirstReward()
+                                                .add(match.getSecondReward())
+                                                .add(match.getThirdReward())
+                                                .add(match.getFourthReward() != null ? match.getFourthReward()
+                                                                : BigDecimal.ZERO)
+                                                .add(match.getFifthReward() != null ? match.getFifthReward()
+                                                                : BigDecimal.ZERO)
                                                 .multiply(BigDecimal.valueOf(size));
                 return new ControllerMatchRecord(match.getId(), match.getTitle(), match.getGameType(),
                                 match.getVariant(),

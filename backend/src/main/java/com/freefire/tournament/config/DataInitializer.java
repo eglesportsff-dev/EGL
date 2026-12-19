@@ -77,6 +77,8 @@ public class DataInitializer implements CommandLineRunner {
                 """);
         jdbc.execute("alter table if exists matches add column if not exists room_id varchar(80)");
         jdbc.execute("alter table if exists matches add column if not exists room_password varchar(80)");
+        jdbc.execute("alter table if exists matches add column if not exists fourth_reward numeric(12,2) not null default 0");
+        jdbc.execute("alter table if exists matches add column if not exists fifth_reward numeric(12,2) not null default 0");
         jdbc.execute("alter table if exists matches alter column match_time drop not null");
         jdbc.execute("alter table if exists match_participants add column if not exists team_id bigint");
         jdbc.execute("alter table if exists team_invites add column if not exists rejected boolean not null default false");

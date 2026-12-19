@@ -75,6 +75,8 @@ export default function ControllerPanel() {
     firstReward: 0,
     secondReward: 0,
     thirdReward: 0,
+    fourthReward: 0,
+    fifthReward: 0,
     roomSize: 0,
     matchTime: '',
     registerBefore: '',
@@ -91,6 +93,8 @@ export default function ControllerPanel() {
       firstReward: 0,
       secondReward: 0,
       thirdReward: 0,
+      fourthReward: 0,
+      fifthReward: 0,
       roomSize: 0,
       matchTime: '',
       registerBefore: '',
@@ -140,6 +144,8 @@ export default function ControllerPanel() {
       firstReward: current.firstReward || 0,
       secondReward: usesWinnerOnly ? 0 : current.secondReward || 0,
       thirdReward: usesWinnerOnly ? 0 : current.thirdReward || 0,
+      fourthReward: usesWinnerOnly ? 0 : current.fourthReward || 0,
+      fifthReward: usesWinnerOnly ? 0 : current.fifthReward || 0,
       roomSize: defaultRoomSizeForVariant(value),
     }));
   };
@@ -157,6 +163,8 @@ export default function ControllerPanel() {
         firstReward: Number(match.firstReward),
         secondReward: usesWinnerOnly ? 0 : Number(match.secondReward),
         thirdReward: usesWinnerOnly ? 0 : Number(match.thirdReward),
+        fourthReward: usesWinnerOnly ? 0 : Number(match.fourthReward || 0),
+        fifthReward: usesWinnerOnly ? 0 : Number(match.fifthReward || 0),
         roomSize: fixedRoomSize || Number(match.roomSize),
         matchTime: match.matchTime ? new Date(match.matchTime).toISOString() : null,
         registerBefore: new Date(match.registerBefore).toISOString(),
@@ -301,6 +309,24 @@ export default function ControllerPanel() {
                       min="0"
                       value={match.thirdReward}
                       onChange={(e) => setMatch({ ...match, thirdReward: e.target.value })}
+                      required
+                    />
+                    <input
+                      className="input"
+                      type="number"
+                      placeholder="4th prize amount"
+                      min="0"
+                      value={match.fourthReward}
+                      onChange={(e) => setMatch({ ...match, fourthReward: e.target.value })}
+                      required
+                    />
+                    <input
+                      className="input"
+                      type="number"
+                      placeholder="5th prize amount"
+                      min="0"
+                      value={match.fifthReward}
+                      onChange={(e) => setMatch({ ...match, fifthReward: e.target.value })}
                       required
                     />
                     <input

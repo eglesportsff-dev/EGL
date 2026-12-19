@@ -101,10 +101,13 @@ public class MatchService {
         match.setTitle(request.title());
         match.setGameType(request.gameType());
         match.setVariant(request.variant());
-        match.setEntryFee(request.entryFee());
-        match.setFirstReward(request.firstReward());
-        match.setSecondReward(request.secondReward());
-        match.setThirdReward(request.thirdReward());
+        match.setEntryFee(safeAmount(request.entryFee()));
+        match.setFirstReward(safeAmount(request.firstReward()));
+        boolean winnerOnly = usesWinnerOnlyResult(match);
+        match.setSecondReward(winnerOnly ? BigDecimal.ZERO : safeAmount(request.secondReward()));
+        match.setThirdReward(winnerOnly ? BigDecimal.ZERO : safeAmount(request.thirdReward()));
+        match.setFourthReward(winnerOnly ? BigDecimal.ZERO : safeAmount(request.fourthReward()));
+        match.setFifthReward(winnerOnly ? BigDecimal.ZERO : safeAmount(request.fifthReward()));
         match.setRoomSize(request.roomSize());
         match.setMatchTime(request.matchTime());
         match.setRegisterBefore(request.registerBefore());
@@ -113,7 +116,8 @@ public class MatchService {
         GameMatch saved = matches.save(match);
         String whenText = saved.getMatchTime() != null ? " · Time: " + formatIst(saved.getMatchTime()) : "";
         notifications.notifyAllPlayers(NotificationType.MATCH, "New match: " + saved.getTitle(),
-                "Open for registration" + whenText + " · Entry: Rs " + saved.getEntryFee() + " · 1st Prize: Rs " + saved.getFirstReward() + ".",
+                "Open for registration" + whenText + " · Entry: Rs " + saved.getEntryFee() + " · 1st Prize: Rs "
+                        + saved.getFirstReward() + ".",
                 saved.getId());
         return summary(saved);
     }
@@ -582,7 +586,58 @@ public class MatchService {
         return new MessageResponse("Match time updated successfully.");
     }
 
-    private static final DateTimeFormatter IST_FORMATTER = DateTimeFormatter.ofPattern("dd MMM, hh:mm a 'IST'", Locale.ENGLISH)
+    @Transactional
+    public MessageResponse updatePrizePool(Long matchId, UpdatePrizePoolRequest request, User controller) {
+        GameMatch match = matches.findById(matchId)
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Match not found"));
+        if (controller.getRole() != Role.CONTROLLER
+                || match.getCreatedBy() == null
+                || !match.getCreatedBy().getId().equals(controller.getId())) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "You can edit prize pools only for matches created by you");
+        }
+        if (!match.isActive()) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Cannot edit prize pool after match results are recorded");
+        }
+
+        boolean winnerOnly = usesWinnerOnlyResult(match);
+        match.setFirstReward(safeAmount(request.firstReward()));
+        match.setSecondReward(winnerOnly ? BigDecimal.ZERO : safeAmount(request.secondReward()));
+        match.setThirdReward(winnerOnly ? BigDecimal.ZERO : safeAmount(request.thirdReward()));
+        match.setFourthReward(winnerOnly ? BigDecimal.ZERO : safeAmount(request.fourthReward()));
+        match.setFifthReward(winnerOnly ? BigDecimal.ZERO : safeAmount(request.fifthReward()));
+        matches.save(match);
+
+        List<User> registeredPlayers = participants.findByMatchIdOrderByJoinedAtAsc(matchId).stream()
+                .map(MatchParticipant::getUser)
+                .toList();
+        if (!registeredPlayers.isEmpty()) {
+            String prizeSummary = winnerOnly
+                    ? "Winner Prize: Rs " + match.getFirstReward()
+                    : formatRankedPrizeSummary(match);
+            notifications.notifyUsers(registeredPlayers, NotificationType.MATCH,
+                    "Prize pool updated: " + match.getTitle(),
+                    match.getTitle() + " rewards updated (" + prizeSummary + ").",
+                    match.getId());
+        }
+        return new MessageResponse("Prize pool updated successfully.");
+    }
+
+    private String formatRankedPrizeSummary(GameMatch match) {
+        java.util.List<String> parts = new java.util.ArrayList<>();
+        parts.add("1st: Rs " + safeAmount(match.getFirstReward()));
+        if (safeAmount(match.getSecondReward()).signum() > 0) parts.add("2nd: Rs " + safeAmount(match.getSecondReward()));
+        if (safeAmount(match.getThirdReward()).signum() > 0) parts.add("3rd: Rs " + safeAmount(match.getThirdReward()));
+        if (safeAmount(match.getFourthReward()).signum() > 0) parts.add("4th: Rs " + safeAmount(match.getFourthReward()));
+        if (safeAmount(match.getFifthReward()).signum() > 0) parts.add("5th: Rs " + safeAmount(match.getFifthReward()));
+        return String.join(", ", parts);
+    }
+
+    private BigDecimal safeAmount(BigDecimal value) {
+        return value == null ? BigDecimal.ZERO : value;
+    }
+
+    private static final DateTimeFormatter IST_FORMATTER = DateTimeFormatter
+            .ofPattern("dd MMM, hh:mm a 'IST'", Locale.ENGLISH)
             .withZone(ZoneId.of("Asia/Kolkata"));
 
     private String formatIst(Instant instant) {
@@ -614,6 +669,9 @@ public class MatchService {
             throw new ApiException(HttpStatus.BAD_REQUEST, "Match results have already been recorded");
         }
         var enrollments = participants.findByMatchIdOrderByJoinedAtAsc(matchId);
+        if (enrollments.isEmpty()) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "No participants registered for this match yet");
+        }
         Map<String, MatchParticipant> participantByUid = enrollments.stream()
                 .collect(Collectors.toMap(p -> participantResultUid(p), p -> p));
         Map<String, String> entryKeyByUid = enrollments.stream()
@@ -624,48 +682,45 @@ public class MatchService {
         String winnerSummary;
 
         if (usesWinnerOnlyResult(match)) {
-            int winnerCount = getWinnerCount(match);
-            java.util.List<String> winnerUids = new java.util.ArrayList<>();
-            if (winnerCount >= 1) {
-                if (request.firstUid() == null || request.firstUid().isBlank()) {
-                    throw new ApiException(HttpStatus.BAD_REQUEST, "Winner 1 is required");
-                }
-                winnerUids.add(request.firstUid());
-            }
-            if (winnerCount >= 2) {
-                if (request.secondUid() == null || request.secondUid().isBlank()) {
-                    throw new ApiException(HttpStatus.BAD_REQUEST, "Winner 2 is required");
-                }
-                winnerUids.add(request.secondUid());
-            }
-            if (winnerCount >= 4) {
-                if (request.thirdUid() == null || request.thirdUid().isBlank() ||
-                        request.fourthUid() == null || request.fourthUid().isBlank()) {
-                    throw new ApiException(HttpStatus.BAD_REQUEST, "Winner 3 and Winner 4 are required");
-                }
-                winnerUids.add(request.thirdUid());
-                winnerUids.add(request.fourthUid());
-            }
+            int maxWinners = Math.max(1, getWinnerCount(match));
+            java.util.List<String> candidateUids = java.util.stream.Stream.of(
+                    request.firstUid(), request.secondUid(), request.thirdUid(), request.fourthUid(), request.fifthUid())
+                    .filter(uid -> uid != null && !uid.isBlank())
+                    .map(String::trim)
+                    .toList();
 
-            if (new java.util.HashSet<>(winnerUids).size() < winnerCount) {
+            if (candidateUids.isEmpty()) {
+                throw new ApiException(HttpStatus.BAD_REQUEST, "Select at least one winner before submitting");
+            }
+            if (candidateUids.size() > maxWinners) {
+                throw new ApiException(HttpStatus.BAD_REQUEST, "Selected winners exceed maximum allowed winners (" + maxWinners + ")");
+            }
+            if (new java.util.HashSet<>(candidateUids).size() < candidateUids.size()) {
                 throw new ApiException(HttpStatus.BAD_REQUEST, "Selected winners must be distinct");
             }
 
             java.util.List<MatchParticipant> winners = new java.util.ArrayList<>();
-            for (String uid : winnerUids) {
+            java.util.Set<String> seenKeys = new java.util.HashSet<>();
+            for (String uid : candidateUids) {
                 MatchParticipant p = participantByUid.get(uid);
                 if (p == null) {
                     throw new ApiException(HttpStatus.BAD_REQUEST,
                             "Selected winner is not registered in this match: " + uid);
                 }
+                if (!seenKeys.add(entryKeyByUid.get(uid))) {
+                    throw new ApiException(HttpStatus.BAD_REQUEST, "One team or player can only be selected once");
+                }
                 winners.add(p);
             }
 
+            BigDecimal winnerReward = safeAmount(match.getFirstReward());
             for (MatchParticipant winner : winners) {
-                AwardTotals totals = awardPlacement(enrollments, winner, match.getFirstReward(), match.getFirstReward(),
+                String msg = winnerReward.signum() > 0
+                        ? "Congratulations! You won and Rs " + winnerReward + " has been added to your wallet."
+                        : "Congratulations! You won " + match.getTitle() + ".";
+                AwardTotals totals = awardPlacement(enrollments, winner, winnerReward, winnerReward,
                         "Congratulations! You won.",
-                        "Congratulations! You won and Rs " + match.getFirstReward()
-                                + " has been added to your wallet.");
+                        msg);
                 rewardsUpdated = rewardsUpdated.add(totals.rewardsUpdated());
                 pointsUpdated = pointsUpdated.add(totals.pointsUpdated());
                 positionsUpdated += 1;
@@ -687,48 +742,61 @@ public class MatchService {
             return;
         }
 
-        if (request.secondUid() == null || request.secondUid().isBlank()
-                || request.thirdUid() == null || request.thirdUid().isBlank()) {
-            throw new ApiException(HttpStatus.BAD_REQUEST,
-                    "First, second and third places are required for this match");
-        }
-        if (Set.of(request.firstUid(), request.secondUid(), request.thirdUid()).size() < 3) {
-            throw new ApiException(HttpStatus.BAD_REQUEST, "First, second and third must be distinct participants");
-        }
-        MatchParticipant first = participantByUid.get(request.firstUid());
-        MatchParticipant second = participantByUid.get(request.secondUid());
-        MatchParticipant third = participantByUid.get(request.thirdUid());
-        if (first == null || second == null || third == null) {
-            throw new ApiException(HttpStatus.BAD_REQUEST,
-                    "One or more selected winners are not registered in this match");
-        }
-        if (Set.of(entryKeyByUid.get(request.firstUid()), entryKeyByUid.get(request.secondUid()),
-                entryKeyByUid.get(request.thirdUid())).size() < 3) {
-            throw new ApiException(HttpStatus.BAD_REQUEST,
-                    "One team or player can only be selected for one prize position");
+        record RankedSlot(int rank, String label, String uid, BigDecimal reward, String title, String msgPrefix) {}
+        java.util.List<RankedSlot> allSlots = List.of(
+                new RankedSlot(1, "1st", request.firstUid(), safeAmount(match.getFirstReward()),
+                        "Congratulations! You won.", "Congratulations! You won and "),
+                new RankedSlot(2, "2nd", request.secondUid(), safeAmount(match.getSecondReward()),
+                        "Well done! You finished 2nd.", "You finished 2nd and "),
+                new RankedSlot(3, "3rd", request.thirdUid(), safeAmount(match.getThirdReward()),
+                        "Good effort! You finished 3rd.", "You finished 3rd and "),
+                new RankedSlot(4, "4th", request.fourthUid(), safeAmount(match.getFourthReward()),
+                        "Great performance! You finished 4th.", "You finished 4th and "),
+                new RankedSlot(5, "5th", request.fifthUid(), safeAmount(match.getFifthReward()),
+                        "Nice effort! You finished 5th.", "You finished 5th and ")
+        );
+
+        java.util.List<RankedSlot> selectedSlots = allSlots.stream()
+                .filter(slot -> slot.uid() != null && !slot.uid().isBlank())
+                .map(slot -> new RankedSlot(slot.rank(), slot.label(), slot.uid().trim(), slot.reward(), slot.title(), slot.msgPrefix()))
+                .toList();
+
+        if (selectedSlots.isEmpty()) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Select at least 1st winner before submitting results");
         }
 
-        AwardTotals firstTotals = awardPlacement(enrollments, first, match.getFirstReward(), match.getFirstReward(),
-                "Congratulations! You won.",
-                "Congratulations! You won and Rs " + match.getFirstReward() + " has been added to your wallet.");
-        AwardTotals secondTotals = awardPlacement(enrollments, second, match.getSecondReward(), match.getSecondReward(),
-                "Well done! You finished 2nd.",
-                "You finished second and Rs " + match.getSecondReward() + " has been added to your wallet.");
-        AwardTotals thirdTotals = awardPlacement(enrollments, third, match.getThirdReward(), match.getThirdReward(),
-                "Good effort! You finished 3rd.",
-                "You finished third and Rs " + match.getThirdReward() + " has been added to your wallet.");
-        rewardsUpdated = rewardsUpdated
-                .add(firstTotals.rewardsUpdated())
-                .add(secondTotals.rewardsUpdated())
-                .add(thirdTotals.rewardsUpdated());
-        pointsUpdated = pointsUpdated
-                .add(firstTotals.pointsUpdated())
-                .add(secondTotals.pointsUpdated())
-                .add(thirdTotals.pointsUpdated());
-        positionsUpdated = 3;
-        winnerSummary = "1st: " + participantLabel(first) + " | 2nd: " + participantLabel(second) + " | 3rd: "
-                + participantLabel(third);
-        Set<String> winningEntryKeys = Set.of(resultEntryKey(first), resultEntryKey(second), resultEntryKey(third));
+        java.util.Set<String> winningEntryKeys = new java.util.HashSet<>();
+        java.util.List<String> summaryParts = new java.util.ArrayList<>();
+        java.util.List<java.util.Map.Entry<RankedSlot, MatchParticipant>> resolvedAwards = new java.util.ArrayList<>();
+
+        for (RankedSlot slot : selectedSlots) {
+            MatchParticipant participant = participantByUid.get(slot.uid());
+            if (participant == null) {
+                throw new ApiException(HttpStatus.BAD_REQUEST,
+                        "Selected winner (" + slot.label() + ") is not registered in this match");
+            }
+            if (!winningEntryKeys.add(entryKeyByUid.get(slot.uid()))) {
+                throw new ApiException(HttpStatus.BAD_REQUEST,
+                        "One team or player can only be selected for one prize position");
+            }
+            resolvedAwards.add(java.util.Map.entry(slot, participant));
+        }
+
+        for (var entry : resolvedAwards) {
+            RankedSlot slot = entry.getKey();
+            MatchParticipant participant = entry.getValue();
+            String msg = slot.reward().signum() > 0
+                    ? slot.msgPrefix() + "Rs " + slot.reward() + " has been added to your wallet."
+                    : "You placed " + slot.label() + " in " + match.getTitle() + ".";
+            AwardTotals totals = awardPlacement(enrollments, participant, slot.reward(), slot.reward(),
+                    slot.title(), msg);
+            rewardsUpdated = rewardsUpdated.add(totals.rewardsUpdated());
+            pointsUpdated = pointsUpdated.add(totals.pointsUpdated());
+            positionsUpdated += 1;
+            summaryParts.add(slot.label() + ": " + participantLabel(participant));
+        }
+
+        winnerSummary = String.join(" | ", summaryParts);
 
         enrollments.stream()
                 .filter(participant -> !winningEntryKeys.contains(resultEntryKey(participant)))
@@ -878,7 +946,8 @@ public class MatchService {
         long pendingInvites = invites.countByMatchIdAndAcceptedFalseAndRejectedFalse(match.getId());
         int seatsLeft = Math.max(0, match.getRoomSize() - (int) currentParticipants);
         return new MatchSummary(match.getId(), match.getTitle(), match.getGameType(), match.getVariant(),
-                match.getEntryFee(), match.getFirstReward(), match.getSecondReward(), match.getThirdReward(),
+                safeAmount(match.getEntryFee()), safeAmount(match.getFirstReward()), safeAmount(match.getSecondReward()),
+                safeAmount(match.getThirdReward()), safeAmount(match.getFourthReward()), safeAmount(match.getFifthReward()),
                 match.getRoomSize(), match.getMatchTime(), match.getRegisterBefore(),
                 match.isActive() && Instant.now().isBefore(match.getRegisterBefore()), match.isActive(),
                 match.isTeamOnly(),
@@ -889,6 +958,7 @@ public class MatchService {
         MatchSummary summary = summary(match);
         return new RegisteredMatchSummary(summary.id(), summary.title(), summary.gameType(), summary.variant(),
                 summary.entryFee(), summary.firstReward(), summary.secondReward(), summary.thirdReward(),
+                summary.fourthReward(), summary.fifthReward(),
                 summary.roomSize(), summary.matchTime(), summary.registerBefore(), summary.registrationOpen(),
                 summary.active(), summary.teamOnly(), summary.currentParticipants(), summary.seatsLeft(),
                 summary.pendingInvites(), match.getRoomId(), match.getRoomPassword());
@@ -896,11 +966,15 @@ public class MatchService {
 
     private MasterMatchRow masterRow(GameMatch match) {
         long players = participants.countByMatchId(match.getId());
-        BigDecimal entryTotal = match.getEntryFee().multiply(BigDecimal.valueOf(players));
+        BigDecimal entryTotal = safeAmount(match.getEntryFee()).multiply(BigDecimal.valueOf(players));
         int size = teamSize(match.getVariant());
         BigDecimal rewardTotal = usesWinnerOnlyResult(match)
-                ? match.getFirstReward().multiply(BigDecimal.valueOf(size))
-                : match.getFirstReward().add(match.getSecondReward()).add(match.getThirdReward())
+                ? safeAmount(match.getFirstReward()).multiply(BigDecimal.valueOf(size))
+                : safeAmount(match.getFirstReward())
+                        .add(safeAmount(match.getSecondReward()))
+                        .add(safeAmount(match.getThirdReward()))
+                        .add(safeAmount(match.getFourthReward()))
+                        .add(safeAmount(match.getFifthReward()))
                         .multiply(BigDecimal.valueOf(size));
         return new MasterMatchRow(match.getId(), match.getTitle(), match.getGameType(), match.getVariant(),
                 match.getMatchTime(), match.getRegisterBefore(), players, entryTotal, rewardTotal,
