@@ -21,6 +21,8 @@ import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicLong;
 
 @Service
 public class NotificationService {
@@ -29,10 +31,17 @@ public class NotificationService {
     private static final int MAX_TITLE_LENGTH = 120;
     private static final int MAX_MESSAGE_LENGTH = 4000;
     private static final int MAX_POLL_BURST = 8;
+    private static final long POLL_CACHE_TTL_MS = 20_000L;
+    private static final int MAX_POLL_CACHE_ENTRIES = 3000;
+
+    private record CachedPollState(long unreadCount, Long latestId, long globalEpoch, long userVersion, long expiresAtMs) {}
 
     private final UserNotificationRepository notifications;
     private final PushNotificationService pushNotificationService;
     private final JdbcTemplate jdbc;
+    private final AtomicLong globalPollEpoch = new AtomicLong(1L);
+    private final Map<Long, Long> userPollVersions = new ConcurrentHashMap<>();
+    private final Map<Long, CachedPollState> pollStateCache = new ConcurrentHashMap<>();
 
     public NotificationService(UserNotificationRepository notifications, PushNotificationService pushNotificationService, JdbcTemplate jdbc) {
         this.notifications = notifications;
@@ -57,7 +66,11 @@ public class NotificationService {
         Long userId = user.getId();
         String safeTitle = notification.getTitle();
         String safeMessage = notification.getMessage();
-        afterCommit(() -> pushNotificationService.sendToUserAsync(userId, safeType, safeTitle, safeMessage, referenceId));
+        pollStateCache.remove(userId);
+        afterCommit(() -> {
+            bumpUserVersion(userId);
+            pushNotificationService.sendToUserAsync(userId, safeType, safeTitle, safeMessage, referenceId);
+        });
     }
 
     @Transactional
@@ -88,7 +101,11 @@ public class NotificationService {
         String safeTitle = truncate(title, MAX_TITLE_LENGTH, "Notification");
         String safeMessage = truncate(message, MAX_MESSAGE_LENGTH, "");
         List<Long> targetIds = List.copyOf(uniquePlayers.keySet());
-        afterCommit(() -> pushNotificationService.sendToUsersAsync(targetIds, safeType, safeTitle, safeMessage, referenceId));
+        targetIds.forEach(pollStateCache::remove);
+        afterCommit(() -> {
+            targetIds.forEach(this::bumpUserVersion);
+            pushNotificationService.sendToUsersAsync(targetIds, safeType, safeTitle, safeMessage, referenceId);
+        });
     }
 
     @Transactional
@@ -129,7 +146,11 @@ public class NotificationService {
         }
 
         pruneBroadcastBucket(resolvedType);
-        afterCommit(() -> pushNotificationService.sendToAllPlayersAsync(excludeUserId, resolvedType, safeTitle, safeMessage, referenceId));
+        pollStateCache.clear();
+        afterCommit(() -> {
+            globalPollEpoch.incrementAndGet();
+            pushNotificationService.sendToAllPlayersAsync(excludeUserId, resolvedType, safeTitle, safeMessage, referenceId);
+        });
     }
 
     private void afterCommit(Runnable task) {
@@ -158,14 +179,32 @@ public class NotificationService {
         if (!isPlayer(user)) {
             return new NotificationPollResponse(0, null, List.of());
         }
-        long unreadCount = notifications.countByUserIdAndSeenFalse(user.getId());
-        Long latestId = notifications.findTop1ByUserIdOrderByIdDesc(user.getId())
+        Long userId = user.getId();
+        long epoch = globalPollEpoch.get();
+        long version = userPollVersions.getOrDefault(userId, 0L);
+        long nowMs = System.currentTimeMillis();
+        CachedPollState cached = pollStateCache.get(userId);
+        if (cached != null
+                && cached.expiresAtMs() > nowMs
+                && cached.globalEpoch() == epoch
+                && cached.userVersion() == version
+                && (cached.latestId() == null || (afterId != null && afterId >= cached.latestId()))) {
+            return new NotificationPollResponse(cached.unreadCount(), cached.latestId(), List.of());
+        }
+
+        long unreadCount = notifications.countByUserIdAndSeenFalse(userId);
+        Long latestId = notifications.findTop1ByUserIdOrderByIdDesc(userId)
                 .map(UserNotification::getId)
                 .orElse(null);
 
+        if (pollStateCache.size() >= MAX_POLL_CACHE_ENTRIES) {
+            pollStateCache.clear();
+        }
+        pollStateCache.put(userId, new CachedPollState(unreadCount, latestId, epoch, version, nowMs + POLL_CACHE_TTL_MS));
+
         List<NotificationSummary> fresh = List.of();
         if (afterId != null && latestId != null && latestId > afterId) {
-            List<UserNotification> unseenAfter = notifications.findByUserIdAndIdGreaterThanOrderByCreatedAtAscIdAsc(user.getId(), afterId);
+            List<UserNotification> unseenAfter = notifications.findByUserIdAndIdGreaterThanOrderByCreatedAtAscIdAsc(userId, afterId);
             if (unseenAfter.size() > MAX_POLL_BURST) {
                 unseenAfter = unseenAfter.subList(unseenAfter.size() - MAX_POLL_BURST, unseenAfter.size());
             }
@@ -183,6 +222,16 @@ public class NotificationService {
         unseen.forEach(notification -> notification.setSeen(true));
         if (!unseen.isEmpty()) {
             notifications.saveAll(unseen);
+        }
+        Long userId = user.getId();
+        pollStateCache.remove(userId);
+        afterCommit(() -> bumpUserVersion(userId));
+    }
+
+    private void bumpUserVersion(Long userId) {
+        if (userId != null) {
+            userPollVersions.merge(userId, 1L, Long::sum);
+            pollStateCache.remove(userId);
         }
     }
 

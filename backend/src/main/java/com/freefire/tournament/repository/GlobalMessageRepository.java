@@ -14,10 +14,10 @@ import java.util.List;
 
 @Repository
 public interface GlobalMessageRepository extends JpaRepository<GlobalMessage, Long> {
-    @Query("SELECT gm FROM GlobalMessage gm WHERE gm.user.role = :role ORDER BY gm.createdAt DESC")
+    @Query("SELECT gm FROM GlobalMessage gm JOIN FETCH gm.user WHERE gm.user.role = :role ORDER BY gm.createdAt DESC")
     List<GlobalMessage> findRecentPlayerMessages(@Param("role") Role role, Pageable pageable);
 
-    @Query("SELECT gm FROM GlobalMessage gm WHERE gm.user.role IN (:roles) AND gm.createdAt > :since ORDER BY gm.createdAt DESC")
+    @Query("SELECT gm FROM GlobalMessage gm JOIN FETCH gm.user WHERE gm.user.role IN (:roles) AND gm.createdAt > :since ORDER BY gm.createdAt DESC")
     List<GlobalMessage> findRecentStaffMessages(
             @Param("roles") List<Role> roles, @Param("since") Instant since);
 

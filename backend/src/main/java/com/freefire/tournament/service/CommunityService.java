@@ -20,12 +20,20 @@ import java.util.stream.Stream;
 
 @Service
 public class CommunityService {
+    private static final long MESSAGE_CACHE_TTL_MS = 8_000L; // 8 seconds
+    private static final long POLL_CACHE_TTL_MS = 8_000L; // 8 seconds
+
+    private record CachedMessages(List<GlobalMessageRow> rows, long expiresAtMs) {}
+    private record CachedPollSnapshot(List<Poll> polls, Map<Long, Long> optionCounts, long expiresAtMs) {}
+
     private final GlobalMessageRepository globalMessages;
     private final PollRepository polls;
     private final PollOptionRepository pollOptions;
     private final PollVoteRepository pollVotes;
     private final UserRepository userRepository;
     private final NotificationService notifications;
+    private volatile CachedMessages cachedMessages;
+    private volatile CachedPollSnapshot cachedPolls;
 
     public CommunityService(GlobalMessageRepository globalMessages, PollRepository polls,
                             PollOptionRepository pollOptions, PollVoteRepository pollVotes,
@@ -64,6 +72,7 @@ public class CommunityService {
 
         // Run pruning/cleanup to keep Supabase DB size small and stay on Free Plan
         pruneMessages();
+        cachedMessages = null;
 
         String senderLabel = sender.getRole() == Role.USER
                 ? sender.getUsername()
@@ -78,6 +87,12 @@ public class CommunityService {
 
     @Transactional(readOnly = true)
     public List<GlobalMessageRow> getGlobalMessages() {
+        long now = System.currentTimeMillis();
+        CachedMessages hit = cachedMessages;
+        if (hit != null && hit.expiresAtMs() > now) {
+            return hit.rows();
+        }
+
         // 1. Get the last 10 player messages
         List<GlobalMessage> playersMsgs = globalMessages.findRecentPlayerMessages(
                 Role.USER, PageRequest.of(0, 10));
@@ -88,10 +103,12 @@ public class CommunityService {
                 List.of(Role.ADMIN, Role.CONTROLLER, Role.MASTER_CONTROLLER), since24h);
 
         // 3. Merge and sort chronologically (oldest first) for the chat room view
-        return Stream.concat(playersMsgs.stream(), staffMsgs.stream())
+        List<GlobalMessageRow> rows = Stream.concat(playersMsgs.stream(), staffMsgs.stream())
                 .sorted(Comparator.comparing(GlobalMessage::getCreatedAt))
                 .map(this::toMessageRow)
                 .toList();
+        cachedMessages = new CachedMessages(rows, now + MESSAGE_CACHE_TTL_MS);
+        return rows;
     }
 
     private GlobalMessageRow toMessageRow(GlobalMessage msg) {
@@ -113,7 +130,7 @@ public class CommunityService {
                 u.getId(),
                 u.getUsername(),
                 u.getGameUid(),
-                u.getProfileScreenshotUrl(),
+                "",
                 u.getWinningPoints(),
                 status,
                 msg.getContent(),
@@ -163,6 +180,7 @@ public class CommunityService {
         poll.setOptions(options);
 
         Poll saved = polls.save(poll);
+        cachedPolls = null;
         notifications.notifyAllPlayersExcept(creator.getId(), NotificationType.MESSAGE,
                 "New Community Poll",
                 saved.getQuestion(),
@@ -172,19 +190,42 @@ public class CommunityService {
 
     @Transactional(readOnly = true)
     public List<PollDto> getActivePolls(User currentUser) {
-        List<Poll> activePolls = polls.findByActiveTrueOrderByCreatedAtDesc();
-        
+        long now = System.currentTimeMillis();
+        CachedPollSnapshot snapshot = cachedPolls;
+        if (snapshot == null || snapshot.expiresAtMs() <= now) {
+            List<Poll> activePolls = polls.findByActiveTrueOrderByCreatedAtDesc();
+            Map<Long, Long> counts = new java.util.HashMap<>();
+            if (!activePolls.isEmpty()) {
+                List<Long> pollIds = activePolls.stream().map(Poll::getId).toList();
+                for (Object[] row : pollVotes.countVotesByOptionIds(pollIds)) {
+                    counts.put(((Number) row[0]).longValue(), ((Number) row[1]).longValue());
+                }
+            }
+            snapshot = new CachedPollSnapshot(activePolls, counts, now + POLL_CACHE_TTL_MS);
+            cachedPolls = snapshot;
+        }
+
+        List<Poll> activePolls = snapshot.polls();
+        if (activePolls.isEmpty()) {
+            return List.of();
+        }
+
+        List<Long> pollIds = activePolls.stream().map(Poll::getId).toList();
+        Map<Long, Long> votedByPoll = new java.util.HashMap<>();
+        if (currentUser != null && currentUser.getId() != null) {
+            for (Object[] row : pollVotes.findVotedOptionsForUser(pollIds, currentUser.getId())) {
+                votedByPoll.put(((Number) row[0]).longValue(), ((Number) row[1]).longValue());
+            }
+        }
+
+        Map<Long, Long> optionCounts = snapshot.optionCounts();
         List<PollDto> result = new ArrayList<>();
         for (Poll poll : activePolls) {
             List<PollOptionDto> optionsList = new ArrayList<>();
             for (PollOption opt : poll.getOptions()) {
-                long votesCount = pollVotes.countByOptionId(opt.getId());
+                long votesCount = optionCounts.getOrDefault(opt.getId(), 0L);
                 optionsList.add(new PollOptionDto(opt.getId(), opt.getOptionText(), votesCount));
             }
-
-            Long votedOptionId = pollVotes.findVotedOptionIdByPollIdAndUserId(poll.getId(), currentUser.getId())
-                    .orElse(null);
-
             result.add(new PollDto(
                     poll.getId(),
                     poll.getQuestion(),
@@ -192,7 +233,7 @@ public class CommunityService {
                     poll.getCreatedAt(),
                     poll.isActive(),
                     optionsList,
-                    votedOptionId
+                    votedByPoll.get(poll.getId())
             ));
         }
         return result;
@@ -222,6 +263,7 @@ public class CommunityService {
         vote.setOption(option);
         vote.setUser(voter);
         pollVotes.save(vote);
+        cachedPolls = null;
         notifications.notifyUser(voter, NotificationType.MESSAGE,
                 "Poll vote recorded",
                 "You voted '" + option.getOptionText() + "' on: " + poll.getQuestion(),
@@ -241,6 +283,7 @@ public class CommunityService {
 
         poll.setActive(false);
         polls.save(poll);
+        cachedPolls = null;
         notifications.notifyAllPlayersExcept(closer.getId(), NotificationType.MESSAGE,
                 "Community Poll Closed",
                 "Voting ended for: " + poll.getQuestion(),

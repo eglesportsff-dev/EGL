@@ -20,8 +20,6 @@ public class User {
     private String username;
     @Column(unique = true)
     private String gameUid;
-    @Column(columnDefinition = "text")
-    private String profileScreenshotUrl;
     private String upiId;
     @Column(nullable = false, unique = true)
     private String email;
@@ -68,14 +66,6 @@ public class User {
 
     public void setGameUid(String gameUid) {
         this.gameUid = gameUid;
-    }
-
-    public String getProfileScreenshotUrl() {
-        return profileScreenshotUrl;
-    }
-
-    public void setProfileScreenshotUrl(String profileScreenshotUrl) {
-        this.profileScreenshotUrl = profileScreenshotUrl;
     }
 
     public String getUpiId() {

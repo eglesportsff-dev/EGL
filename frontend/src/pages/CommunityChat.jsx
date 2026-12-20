@@ -7,7 +7,8 @@ import {
   getPolls,
   createPoll,
   voteInPoll,
-  closePoll
+  closePoll,
+  getPlayerScreenshot
 } from '../services/tournamentService';
 import { when } from '../utils/format';
 
@@ -30,6 +31,23 @@ export default function CommunityChat() {
 
   // Profile Preview States
   const [selectedPlayer, setSelectedPlayer] = useState(null);
+  const [loadingScreenshot, setLoadingScreenshot] = useState(false);
+
+  const openPlayerProfile = async (player) => {
+    setSelectedPlayer(player);
+    if (player?.profileScreenshotUrl || !player?.userId) return;
+    setLoadingScreenshot(true);
+    try {
+      const url = await getPlayerScreenshot(player.userId);
+      setSelectedPlayer((curr) =>
+        curr && curr.userId === player.userId ? { ...curr, profileScreenshotUrl: url } : curr
+      );
+    } catch {
+      // Ignore screenshot load errors
+    } finally {
+      setLoadingScreenshot(false);
+    }
+  };
 
   const isStaff = user?.role === 'ADMIN' || user?.role === 'CONTROLLER' || user?.role === 'MASTER_CONTROLLER';
 
@@ -59,18 +77,30 @@ export default function CommunityChat() {
     }
   };
 
-  // Load everything on mount
+  // Load everything on mount and poll only while tab is visible
   useEffect(() => {
     fetchChatMessages();
     fetchPollData();
 
-    // Setup periodic polling for real-time feel (every 6 seconds)
     const interval = setInterval(() => {
-      fetchChatMessages();
-      fetchPollData();
-    }, 6000);
+      if (typeof document === 'undefined' || document.visibilityState === 'visible') {
+        fetchChatMessages();
+        fetchPollData();
+      }
+    }, 15000);
 
-    return () => clearInterval(interval);
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') {
+        fetchChatMessages();
+        fetchPollData();
+      }
+    };
+    document.addEventListener('visibilitychange', onVisible);
+
+    return () => {
+      clearInterval(interval);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
   }, []);
 
   // Scroll to bottom when messages update
@@ -290,7 +320,7 @@ export default function CommunityChat() {
                     {/* Username (clickable) */}
                     {!isMe && (
                       <button
-                        onClick={() => setSelectedPlayer({
+                        onClick={() => openPlayerProfile({
                           userId: msg.senderId,
                           username: msg.senderUsername,
                           gameUid: msg.senderGameUid,
@@ -459,6 +489,10 @@ export default function CommunityChat() {
                   alt={selectedPlayer.username}
                   className="max-h-72 w-full object-contain rounded-lg"
                 />
+              </div>
+            ) : loadingScreenshot ? (
+              <div className="w-full h-32 rounded-xl border border-white/10 bg-white/5 flex items-center justify-center text-secondary">
+                Loading screenshot...
               </div>
             ) : (
               <div className="w-full h-32 rounded-xl border border-white/10 bg-white/5 flex items-center justify-center text-secondary">

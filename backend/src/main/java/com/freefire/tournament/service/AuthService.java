@@ -6,10 +6,14 @@ import com.freefire.tournament.entity.Role;
 import com.freefire.tournament.entity.User;
 import com.freefire.tournament.exception.ApiException;
 import com.freefire.tournament.entity.PendingRegistration;
+import com.freefire.tournament.entity.UserScreenshot;
 import com.freefire.tournament.repository.PendingRegistrationRepository;
 import com.freefire.tournament.repository.UserRepository;
+import com.freefire.tournament.repository.UserScreenshotRepository;
 import com.freefire.tournament.security.JwtService;
+import com.freefire.tournament.security.UserPrincipalService;
 import com.freefire.tournament.util.CodeGenerator;
+import com.freefire.tournament.util.ImageCompressionUtil;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -21,23 +25,29 @@ import java.time.Instant;
 @Service
 public class AuthService {
     private final UserRepository users;
+    private final UserScreenshotRepository userScreenshots;
     private final PendingRegistrationRepository pendingRegistrations;
     private final PasswordEncoder encoder;
     private final EmailService emailService;
     private final JwtService jwtService;
     private final NotificationService notifications;
+    private final UserPrincipalService userPrincipals;
     private final long otpTtlMinutes;
 
-    public AuthService(UserRepository users, PendingRegistrationRepository pendingRegistrations,
+    public AuthService(UserRepository users, UserScreenshotRepository userScreenshots,
+            PendingRegistrationRepository pendingRegistrations,
             PasswordEncoder encoder, EmailService emailService,
             JwtService jwtService, NotificationService notifications,
+            UserPrincipalService userPrincipals,
             @Value("${app.otp.ttl-minutes}") long otpTtlMinutes) {
         this.users = users;
+        this.userScreenshots = userScreenshots;
         this.pendingRegistrations = pendingRegistrations;
         this.encoder = encoder;
         this.emailService = emailService;
         this.jwtService = jwtService;
         this.notifications = notifications;
+        this.userPrincipals = userPrincipals;
         this.otpTtlMinutes = otpTtlMinutes;
     }
 
@@ -67,7 +77,8 @@ public class AuthService {
 
         pending.setUsername(request.username());
         pending.setGameUid(request.gameUid());
-        pending.setProfileScreenshotUrl(request.profileScreenshotUrl());
+        pending.setProfileScreenshotUrl(
+                ImageCompressionUtil.compressDataUrlIfOversized(request.profileScreenshotUrl()));
         pending.setUpiId(request.upiId());
         pending.setPasswordHash(encoder.encode(request.password()));
         pending.setOtpHash(otp); // Plain text storage for temporary OTP
@@ -103,13 +114,17 @@ public class AuthService {
         user.setUid(CodeGenerator.uid());
         user.setUsername(pending.getUsername());
         user.setGameUid(pending.getGameUid());
-        user.setProfileScreenshotUrl(pending.getProfileScreenshotUrl());
         user.setUpiId(pending.getUpiId());
         user.setEmail(pending.getEmail());
         user.setPasswordHash(pending.getPasswordHash());
         user.setEmailVerified(true);
 
         User savedUser = users.save(user);
+        String screenshot = ImageCompressionUtil.compressDataUrlIfOversized(pending.getProfileScreenshotUrl());
+        if (screenshot != null && !screenshot.isBlank()) {
+            userScreenshots.save(new UserScreenshot(savedUser.getId(), screenshot));
+        }
+        userPrincipals.evict(savedUser.getEmail());
 
         // Delete the pending registration record
         pendingRegistrations.delete(pending);
@@ -168,6 +183,7 @@ public class AuthService {
         user.setOtpHash(null);
         user.setOtpExpiresAt(null);
         users.save(user);
+        userPrincipals.evict(user.getEmail());
 
         notifications.notifyUser(user, NotificationType.ACCOUNT,
                 "Password reset successful",
@@ -188,7 +204,6 @@ public class AuthService {
         user.setUid(CodeGenerator.uid());
         user.setUsername(username);
         user.setGameUid("STAFF-" + CodeGenerator.uid());
-        user.setProfileScreenshotUrl("Staff account");
         user.setUpiId("staff@upi");
         user.setEmail(email.toLowerCase());
         user.setPasswordHash(encoder.encode(password));
@@ -203,7 +218,7 @@ public class AuthService {
 
     private AuthResponse response(User user) {
         return new AuthResponse(jwtService.createToken(user), user.getId(), user.getUid(),
-                user.getUsername(), user.getGameUid(), user.getProfileScreenshotUrl(), user.getUpiId(),
+                user.getUsername(), user.getGameUid(), "", user.getUpiId(),
                 user.getEmail(), user.getRole());
     }
 

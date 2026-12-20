@@ -2,17 +2,49 @@ package com.freefire.tournament.repository;
 
 import com.freefire.tournament.entity.Role;
 import com.freefire.tournament.entity.User;
-import org.springframework.data.jpa.repository.JpaRepository;
-import org.springframework.data.jpa.repository.Query;
-import org.springframework.data.repository.query.Param;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 
 public interface UserRepository extends JpaRepository<User, Long> {
+    interface UserAuthView {
+        String getEmail();
+        String getPasswordHash();
+        boolean isEmailVerified();
+        Role getRole();
+    }
+
+    interface UserPlayerSummaryView {
+        Long getId();
+        String getUsername();
+        String getGameUid();
+        BigDecimal getWinningPoints();
+        Instant getLastActivityAt();
+    }
+
+    interface UserLeaderboardView {
+        Long getId();
+        String getUid();
+        String getUsername();
+        String getGameUid();
+        BigDecimal getWinningPoints();
+    }
+
     Optional<User> findByEmail(String email);
+
+    @Query("SELECT u.email AS email, u.passwordHash AS passwordHash, u.emailVerified AS emailVerified, u.role AS role FROM User u WHERE u.email = :email")
+    Optional<UserAuthView> findAuthViewByEmail(@Param("email") String email);
+
+    @Query("SELECT u.email FROM User u WHERE u.id = :id")
+    Optional<String> findEmailById(@Param("id") Long id);
+
     Optional<User> findByUid(String uid);
     Optional<User> findByUidIgnoreCase(String uid);
     Optional<User> findByGameUid(String gameUid);
@@ -25,11 +57,28 @@ public interface UserRepository extends JpaRepository<User, Long> {
     Page<User> findByRoleOrderByCreatedAtDesc(Role role, Pageable pageable);
     List<User> findByRoleOrderByWinningPointsDesc(Role role, Pageable pageable);
 
+    @Query("SELECT u.id AS id, u.uid AS uid, u.username AS username, u.gameUid AS gameUid, u.winningPoints AS winningPoints " +
+           "FROM User u WHERE u.role = :role AND u.winningPoints > 0 ORDER BY u.winningPoints DESC")
+    List<UserLeaderboardView> findLeaderboardRows(@Param("role") Role role, Pageable pageable);
+
+    @Query("SELECT u.id AS id, u.username AS username, u.gameUid AS gameUid, u.winningPoints AS winningPoints, u.lastActivityAt AS lastActivityAt " +
+           "FROM User u WHERE u.role = :role AND u.id <> :excludeId " +
+           "AND (:search = '' OR LOWER(u.username) LIKE LOWER(CONCAT('%', :search, '%')) OR LOWER(u.gameUid) LIKE LOWER(CONCAT('%', :search, '%'))) " +
+           "ORDER BY u.lastActivityAt DESC NULLS LAST")
+    Page<UserPlayerSummaryView> findPlayerSummaries(@Param("role") Role role,
+                                                    @Param("excludeId") Long excludeId,
+                                                    @Param("search") String search,
+                                                    Pageable pageable);
+
     @Query("SELECT u FROM User u WHERE u.role = :role AND u.id <> :excludeId " +
            "AND (:search = '' OR LOWER(u.username) LIKE LOWER(CONCAT('%', :search, '%')) OR LOWER(u.gameUid) LIKE LOWER(CONCAT('%', :search, '%'))) " +
            "ORDER BY u.lastActivityAt DESC NULLS LAST")
-    Page<User> findPlayers(@Param("role") Role role, 
-                          @Param("excludeId") Long excludeId, 
-                          @Param("search") String search, 
+    Page<User> findPlayers(@Param("role") Role role,
+                          @Param("excludeId") Long excludeId,
+                          @Param("search") String search,
                           Pageable pageable);
+
+    @Modifying
+    @Query("UPDATE User u SET u.lastActivityAt = :now WHERE u.id = :userId")
+    int updateLastActivityAt(@Param("userId") Long userId, @Param("now") Instant now);
 }

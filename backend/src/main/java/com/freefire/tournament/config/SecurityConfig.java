@@ -44,7 +44,8 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, "/api/auth/refresh").authenticated()
                         .requestMatchers("/api/auth/**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/matches", "/api/leaderboard",
-                                "/api/tournaments/updates", "/api/tournament/*/point-table", "/api/players/active",
+                                "/api/tournaments/updates", "/api/tournament/*/point-table",
+                                "/api/players/active", "/api/players/*/screenshot",
                                 "/api/push/vapid-public-key")
                         .permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/matches/create").hasRole("CONTROLLER")

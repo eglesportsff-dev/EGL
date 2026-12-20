@@ -71,6 +71,18 @@ export const getActivePlayers = (page = 0, size = 10, search = '') => {
   return api.get(`/players/active?${params.toString()}`).then((r) => r.data);
 };
 
+const playerScreenshotCache = new Map();
+export const getPlayerScreenshot = async (userId) => {
+  if (!userId) return '';
+  if (playerScreenshotCache.has(userId)) {
+    return playerScreenshotCache.get(userId);
+  }
+  const data = await api.get(`/players/${userId}/screenshot`).then((r) => r.data);
+  const url = data?.screenshotUrl || '';
+  playerScreenshotCache.set(userId, url);
+  return url;
+};
+
 export const getGlobalMessages = () => api.get('/community/messages').then((r) => r.data);
 export const sendGlobalMessage = (content) => api.post('/community/messages/send', content, { headers: { 'Content-Type': 'text/plain' } }).then((r) => r.data);
 export const getPolls = () => api.get('/community/polls').then((r) => r.data);

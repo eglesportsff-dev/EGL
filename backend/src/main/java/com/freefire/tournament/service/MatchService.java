@@ -33,6 +33,10 @@ import java.util.stream.Collectors;
 @Service
 public class MatchService {
     private static final Logger log = LoggerFactory.getLogger(MatchService.class);
+    private static final long ACTIVE_MATCHES_CACHE_TTL_MS = 5_000L; // 5 seconds
+
+    private record CachedActiveMatches(int limit, List<MatchSummary> rows, long expiresAtMs) {}
+
     private final MatchRepository matches;
     private final ControllerReviewRepository controllerReviews;
     private final WalletTransactionRepository transactions;
@@ -42,12 +46,15 @@ public class MatchService {
     private final TeamRepository teams;
     private final UserRepository users;
     private final NotificationService notifications;
+    private final LeaderboardService leaderboardService;
+    private volatile CachedActiveMatches cachedActiveMatches;
 
     public MatchService(MatchRepository matches, ControllerReviewRepository controllerReviews,
             WalletTransactionRepository transactions,
             MatchParticipantRepository participants, TeamInviteRepository invites,
             TeamMemberRepository teamMembers, TeamRepository teams,
-            UserRepository users, NotificationService notifications) {
+            UserRepository users, NotificationService notifications,
+            LeaderboardService leaderboardService) {
         this.matches = matches;
         this.controllerReviews = controllerReviews;
         this.transactions = transactions;
@@ -57,12 +64,25 @@ public class MatchService {
         this.teams = teams;
         this.users = users;
         this.notifications = notifications;
+        this.leaderboardService = leaderboardService;
     }
 
     public List<MatchSummary> activeMatches(int limit) {
-        return matches.findByActiveTrueOrderByMatchTimeAsc(PageRequest.of(0, Math.min(limit, 30))).stream()
+        int clampedLimit = Math.min(Math.max(limit, 1), 30);
+        long now = System.currentTimeMillis();
+        CachedActiveMatches hit = cachedActiveMatches;
+        if (hit != null && hit.limit() == clampedLimit && hit.expiresAtMs() > now) {
+            return hit.rows();
+        }
+        List<MatchSummary> list = matches.findByActiveTrueOrderByMatchTimeAsc(PageRequest.of(0, clampedLimit)).stream()
                 .map(this::summary)
                 .toList();
+        cachedActiveMatches = new CachedActiveMatches(clampedLimit, list, now + ACTIVE_MATCHES_CACHE_TTL_MS);
+        return list;
+    }
+
+    private void evictActiveMatches() {
+        cachedActiveMatches = null;
     }
 
     public List<RegisteredMatchSummary> controllerMatches(User controller, int limit) {
@@ -110,10 +130,12 @@ public class MatchService {
         match.setFifthReward(winnerOnly ? BigDecimal.ZERO : safeAmount(request.fifthReward()));
         match.setRoomSize(request.roomSize());
         match.setMatchTime(request.matchTime());
+        evictActiveMatches();
         match.setRegisterBefore(request.registerBefore());
         match.setTeamOnly(request.teamOnly());
         match.setCreatedBy(creator);
         GameMatch saved = matches.save(match);
+        evictActiveMatches();
         String whenText = saved.getMatchTime() != null ? " · Time: " + formatIst(saved.getMatchTime()) : "";
         notifications.notifyAllPlayers(NotificationType.MATCH, "New match: " + saved.getTitle(),
                 "Open for registration" + whenText + " · Entry: Rs " + saved.getEntryFee() + " · 1st Prize: Rs "
@@ -138,6 +160,7 @@ public class MatchService {
         invites.deleteByMatchId(matchId);
         participants.deleteByMatchId(matchId);
         matches.delete(match);
+        evictActiveMatches();
         return new MessageResponse("Match deleted successfully.");
     }
 
@@ -183,6 +206,7 @@ public class MatchService {
         participant.setMatch(match);
         participant.setUser(user);
         participants.save(participant);
+        evictActiveMatches();
         notifications.notifyUser(user, NotificationType.MATCH, "Match joined",
                 "You are registered for " + match.getTitle() + ". Entry fee has been deducted.",
                 match.getId());
@@ -328,6 +352,7 @@ public class MatchService {
             invite.setNote(cleanNote(request.note()));
             invite.setResponseNote("");
             invites.save(invite);
+        evictActiveMatches();
             String noteText = cleanNote(request.note()).isBlank() ? "" : " Note: " + cleanNote(request.note());
             notifications.notifyUser(player, NotificationType.MATCH,
                     "Team Match Invitation",
@@ -376,6 +401,7 @@ public class MatchService {
             participant.setMatch(match);
             participant.setUser(user);
             participants.save(participant);
+        evictActiveMatches();
         });
         notifications.notifyUsers(teamPlayers, NotificationType.MATCH,
                 "Team Registered",
@@ -429,10 +455,12 @@ public class MatchService {
         participant.setUser(invitee);
         participant.setTeam(invite.getTeam());
         participants.save(participant);
+        evictActiveMatches();
         invite.setAccepted(true);
         invite.setAcceptedAt(Instant.now());
         invite.setResponseNote(cleanNote(responseNote));
         invites.save(invite);
+        evictActiveMatches();
         notifications.notifyUser(invite.getInviter(), NotificationType.MATCH,
                 "Team member accepted",
                 invitee.getUsername() + " accepted your team invite for " + match.getTitle() + ".",
@@ -536,6 +564,7 @@ public class MatchService {
         GameMatch match = matches.findById(matchId)
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Match not found"));
         match.setActive(false);
+        evictActiveMatches();
         List<User> registeredPlayers = participants.findByMatchIdOrderByJoinedAtAsc(matchId).stream()
                 .map(MatchParticipant::getUser)
                 .toList();
@@ -576,6 +605,7 @@ public class MatchService {
             throw new ApiException(HttpStatus.BAD_REQUEST, "Register before time must be before match time");
         }
         match.setMatchTime(request.matchTime());
+        evictActiveMatches();
         List<User> registeredPlayers = participants.findByMatchIdOrderByJoinedAtAsc(matchId).stream()
                 .map(MatchParticipant::getUser)
                 .toList();
@@ -606,6 +636,7 @@ public class MatchService {
         match.setFourthReward(winnerOnly ? BigDecimal.ZERO : safeAmount(request.fourthReward()));
         match.setFifthReward(winnerOnly ? BigDecimal.ZERO : safeAmount(request.fifthReward()));
         matches.save(match);
+        evictActiveMatches();
 
         List<User> registeredPlayers = participants.findByMatchIdOrderByJoinedAtAsc(matchId).stream()
                 .map(MatchParticipant::getUser)
@@ -738,6 +769,8 @@ public class MatchService {
                             "You can be better next time."));
             match.setActive(false);
             matches.saveAndFlush(match);
+            evictActiveMatches();
+            leaderboardService.evict();
             recordReview(match, controller, winnerSummary, rewardsUpdated, pointsUpdated, positionsUpdated);
             return;
         }
@@ -807,6 +840,8 @@ public class MatchService {
 
         match.setActive(false);
         matches.saveAndFlush(match);
+        evictActiveMatches();
+        leaderboardService.evict();
         recordReview(match, controller, winnerSummary, rewardsUpdated, pointsUpdated, positionsUpdated);
     }
 
@@ -928,6 +963,7 @@ public class MatchService {
             user.setWinningPoints(user.getWinningPoints().add(winningPoints));
             teamMembers.findFirstByUserId(user.getId()).ifPresent(member -> member.getTeam()
                     .setTotalWinningPoints(member.getTeam().getTotalWinningPoints().add(winningPoints)));
+            leaderboardService.evict();
         }
         String rewardMsg = (request.walletReward().signum() > 0 ? "Rs " + request.walletReward() + " added to wallet"
                 : "")

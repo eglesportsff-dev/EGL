@@ -4,6 +4,7 @@ import com.freefire.tournament.entity.Role;
 import com.freefire.tournament.entity.User;
 import com.freefire.tournament.repository.UserRepository;
 import com.freefire.tournament.util.CodeGenerator;
+import com.freefire.tournament.util.ImageCompressionUtil;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -54,7 +55,6 @@ public class DataInitializer implements CommandLineRunner {
         admin.setUid(CodeGenerator.uid());
         admin.setUsername(adminUsername);
         admin.setGameUid("ADMIN-" + CodeGenerator.uid());
-        admin.setProfileScreenshotUrl("Backend seeded admin account");
         admin.setUpiId("admin@egl");
         admin.setEmail(adminEmail);
         admin.setPasswordHash(encoder.encode(adminPassword));
@@ -98,5 +98,55 @@ public class DataInitializer implements CommandLineRunner {
         jdbc.execute("alter table if exists users drop column if exists referred_by_id");
         jdbc.execute("alter table if exists users drop column if exists referral_paid");
         jdbc.execute("alter table if exists pending_registrations drop column if exists referral_code");
+        jdbc.execute("""
+                create table if not exists user_screenshots (
+                    user_id bigint primary key,
+                    screenshot_url text not null,
+                    updated_at timestamptz not null default now()
+                )
+                """);
+        jdbc.execute("""
+                do $$
+                begin
+                    if exists (
+                        select 1 from information_schema.columns
+                        where table_name = 'users' and column_name = 'profile_screenshot_url'
+                    ) then
+                        alter table users alter column profile_screenshot_url drop not null;
+                        insert into user_screenshots (user_id, screenshot_url, updated_at)
+                        select id, profile_screenshot_url, current_timestamp
+                        from users
+                        where profile_screenshot_url is not null
+                          and trim(profile_screenshot_url) <> ''
+                          and profile_screenshot_url not in ('Staff account', 'Backend seeded admin account')
+                        on conflict (user_id) do nothing;
+                        update users set profile_screenshot_url = null where profile_screenshot_url is not null;
+                    end if;
+                end $$;
+                """);
+        compressOversizedScreenshots();
+    }
+
+    private void compressOversizedScreenshots() {
+        long lastId = 0L;
+        while (true) {
+            var rows = jdbc.queryForList(
+                    "select user_id, screenshot_url from user_screenshots where length(screenshot_url) > ? and user_id > ? order by user_id asc limit 20",
+                    ImageCompressionUtil.DEFAULT_MAX_CHARS,
+                    lastId);
+            if (rows.isEmpty()) {
+                break;
+            }
+            for (var row : rows) {
+                long userId = ((Number) row.get("user_id")).longValue();
+                lastId = userId;
+                String raw = (String) row.get("screenshot_url");
+                String shrunk = ImageCompressionUtil.compressDataUrlIfOversized(raw);
+                if (shrunk != null && shrunk.length() < raw.length()) {
+                    jdbc.update("update user_screenshots set screenshot_url = ?, updated_at = current_timestamp where user_id = ?",
+                            shrunk, userId);
+                }
+            }
+        }
     }
 }

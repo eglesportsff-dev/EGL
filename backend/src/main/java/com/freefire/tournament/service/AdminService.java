@@ -5,6 +5,7 @@ import com.freefire.tournament.dto.AppDtos.PagedResponse;
 import com.freefire.tournament.entity.Role;
 import com.freefire.tournament.entity.User;
 import com.freefire.tournament.repository.UserRepository;
+import com.freefire.tournament.security.UserPrincipalService;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -12,10 +13,12 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class AdminService {
     private final UserRepository users;
+    private final UserPrincipalService userPrincipals;
     private final org.springframework.jdbc.core.JdbcTemplate jdbc;
 
-    public AdminService(UserRepository users, org.springframework.jdbc.core.JdbcTemplate jdbc) {
+    public AdminService(UserRepository users, UserPrincipalService userPrincipals, org.springframework.jdbc.core.JdbcTemplate jdbc) {
         this.users = users;
+        this.userPrincipals = userPrincipals;
         this.jdbc = jdbc;
     }
 
@@ -32,6 +35,7 @@ public class AdminService {
 
     @Transactional
     public void deleteUser(Long id) {
+        users.findEmailById(id).ifPresent(userPrincipals::evict);
         jdbc.update("UPDATE matches SET created_by_id = NULL WHERE created_by_id = ?", id);
         jdbc.update("DELETE FROM controller_reviews WHERE controller_id = ?", id);
         jdbc.update("DELETE FROM controllers WHERE user_id = ?", id);
@@ -45,6 +49,7 @@ public class AdminService {
         jdbc.update("DELETE FROM team_invites WHERE inviter_id = ? OR invitee_id = ?", id, id);
         jdbc.update("DELETE FROM help_tickets WHERE user_id = ? OR reviewed_by_id = ?", id, id);
         jdbc.update("DELETE FROM push_subscriptions WHERE user_id = ?", id);
+        jdbc.update("DELETE FROM user_screenshots WHERE user_id = ?", id);
         jdbc.update("DELETE FROM users WHERE id = ?", id);
     }
 

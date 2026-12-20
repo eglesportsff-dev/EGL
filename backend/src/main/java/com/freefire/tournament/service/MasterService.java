@@ -44,13 +44,15 @@ public class MasterService {
         private final TeamRepository teams;
         private final WalletTransactionRepository transactions;
         private final NotificationService notifications;
+        private final LeaderboardService leaderboardService;
+        private volatile String cachedActiveQr;
 
         public MasterService(DepositRequestRepository deposits, WithdrawRequestRepository withdrawals,
                         MasterControllerProfileRepository masters, ControllerProfileRepository controllers,
                         ControllerReviewRepository controllerReviews, MatchRepository matches,
                         MatchParticipantRepository participants, UserRepository users,
                         TeamRepository teams, WalletTransactionRepository transactions,
-                        NotificationService notifications) {
+                        NotificationService notifications, LeaderboardService leaderboardService) {
                 this.deposits = deposits;
                 this.withdrawals = withdrawals;
                 this.masters = masters;
@@ -62,6 +64,7 @@ public class MasterService {
                 this.teams = teams;
                 this.transactions = transactions;
                 this.notifications = notifications;
+                this.leaderboardService = leaderboardService;
         }
 
         @Transactional(readOnly = true)
@@ -99,6 +102,7 @@ public class MasterService {
                         return masters.save(created);
                 });
                 profile.setQrCodeUrl(request.qrCodeUrl());
+                cachedActiveQr = request.qrCodeUrl();
                 notifications.notifyAllPlayers(NotificationType.PAYMENT,
                                 "Deposit QR updated",
                                 "Master Controller updated the UPI payment QR code for wallet deposits.",
@@ -106,10 +110,17 @@ public class MasterService {
                 return new QrResponse(profile.getQrCodeUrl());
         }
 
+        @Transactional(readOnly = true)
         public QrResponse activeQr() {
-                return new QrResponse(masters.findFirstByActiveTrueAndQrCodeUrlIsNotNullAndQrCodeUrlNotOrderByIdDesc("")
+                String cached = cachedActiveQr;
+                if (cached != null) {
+                        return new QrResponse(cached);
+                }
+                String loaded = masters.findFirstByActiveTrueAndQrCodeUrlIsNotNullAndQrCodeUrlNotOrderByIdDesc("")
                                 .map(MasterControllerProfile::getQrCodeUrl)
-                                .orElse(""));
+                                .orElse("");
+                cachedActiveQr = loaded;
+                return new QrResponse(loaded);
         }
 
         @Transactional(readOnly = true)
@@ -178,6 +189,7 @@ public class MasterService {
 
                 var allTeams = teams.findAll();
                 allTeams.forEach(team -> team.setTotalWinningPoints(BigDecimal.ZERO));
+                leaderboardService.evict();
 
                 notifications.notifyAllPlayers(NotificationType.UPDATE,
                                 "Season leaderboard reset",
@@ -199,6 +211,7 @@ public class MasterService {
                 }
                 user.setWinningPoints(request.points());
                 users.save(user);
+                leaderboardService.evict();
                 notifications.notifyUser(user, NotificationType.UPDATE,
                                 "Winning points updated",
                                 "Master Controller updated your leaderboard winning points to " + request.points()

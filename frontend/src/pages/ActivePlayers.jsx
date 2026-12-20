@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { getActivePlayers } from '../services/tournamentService';
+import { getActivePlayers, getPlayerScreenshot } from '../services/tournamentService';
 import useAsync from '../hooks/useAsync';
 import { useAuth } from '../context/AuthContext';
 
@@ -7,7 +7,24 @@ export default function ActivePlayers() {
   const { user } = useAuth();
   const [page, setPage] = useState(0);
   const [selectedPlayer, setSelectedPlayer] = useState(null);
+  const [loadingScreenshot, setLoadingScreenshot] = useState(false);
   const [search, setSearch] = useState('');
+
+  const openPlayerProfile = async (player) => {
+    setSelectedPlayer(player);
+    if (player?.profileScreenshotUrl || !player?.userId) return;
+    setLoadingScreenshot(true);
+    try {
+      const url = await getPlayerScreenshot(player.userId);
+      setSelectedPlayer((curr) =>
+        curr && curr.userId === player.userId ? { ...curr, profileScreenshotUrl: url } : curr
+      );
+    } catch {
+      // Ignore screenshot load errors
+    } finally {
+      setLoadingScreenshot(false);
+    }
+  };
 
   const { data, loading, error } = useAsync(() => getActivePlayers(page, 5, search), [page, search]);
   const loadedPlayers = data || [];
@@ -101,7 +118,7 @@ export default function ActivePlayers() {
               <p className="text-xs font-bold text-gold uppercase">Active Now ({activeCount})</p>
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
                 {players.filter(p => p.status === 'ACTIVE').map((player) => (
-                  <PlayerCard key={player.userId} player={player} onClick={setSelectedPlayer} />
+                  <PlayerCard key={player.userId} player={player} onClick={openPlayerProfile} />
                 ))}
               </div>
             </section>
@@ -112,7 +129,7 @@ export default function ActivePlayers() {
               <p className="text-xs font-bold text-gold uppercase">Recently Active ({recentCount})</p>
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
                 {players.filter(p => p.status === 'RECENT').map((player) => (
-                  <PlayerCard key={player.userId} player={player} onClick={setSelectedPlayer} />
+                  <PlayerCard key={player.userId} player={player} onClick={openPlayerProfile} />
                 ))}
               </div>
             </section>
@@ -123,7 +140,7 @@ export default function ActivePlayers() {
               <p className="text-xs font-bold text-gold uppercase">Other Players ({inactiveCount})</p>
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
                 {players.filter(p => p.status === 'INACTIVE').map((player) => (
-                  <PlayerCard key={player.userId} player={player} onClick={setSelectedPlayer} />
+                  <PlayerCard key={player.userId} player={player} onClick={openPlayerProfile} />
                 ))}
               </div>
             </section>
@@ -170,6 +187,10 @@ export default function ActivePlayers() {
                   alt={selectedPlayer.username}
                   className="max-h-72 w-full object-contain rounded-lg"
                 />
+              </div>
+            ) : loadingScreenshot ? (
+              <div className="w-full h-32 rounded-xl border border-white/10 bg-white/5 flex items-center justify-center text-secondary">
+                Loading screenshot...
               </div>
             ) : (
               <div className="w-full h-32 rounded-xl border border-white/10 bg-white/5 flex items-center justify-center text-secondary">
