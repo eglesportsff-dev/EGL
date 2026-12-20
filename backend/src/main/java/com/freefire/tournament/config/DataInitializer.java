@@ -22,9 +22,9 @@ public class DataInitializer implements CommandLineRunner {
     private final String adminUsername;
 
     public DataInitializer(UserRepository users, PasswordEncoder encoder, JdbcTemplate jdbc,
-                           @Value("${app.admin.email:}") String adminEmail,
-                           @Value("${app.admin.password:}") String adminPassword,
-                           @Value("${app.admin.username:Admin}") String adminUsername) {
+            @Value("${app.admin.email:}") String adminEmail,
+            @Value("${app.admin.password:}") String adminPassword,
+            @Value("${app.admin.username:Admin}") String adminUsername) {
         this.users = users;
         this.encoder = encoder;
         this.jdbc = jdbc;
@@ -77,18 +77,22 @@ public class DataInitializer implements CommandLineRunner {
                 """);
         jdbc.execute("alter table if exists matches add column if not exists room_id varchar(80)");
         jdbc.execute("alter table if exists matches add column if not exists room_password varchar(80)");
-        jdbc.execute("alter table if exists matches add column if not exists fourth_reward numeric(12,2) not null default 0");
-        jdbc.execute("alter table if exists matches add column if not exists fifth_reward numeric(12,2) not null default 0");
+        jdbc.execute(
+                "alter table if exists matches add column if not exists fourth_reward numeric(12,2) not null default 0");
+        jdbc.execute(
+                "alter table if exists matches add column if not exists fifth_reward numeric(12,2) not null default 0");
         jdbc.execute("alter table if exists matches alter column match_time drop not null");
         jdbc.execute("alter table if exists match_participants add column if not exists team_id bigint");
-        jdbc.execute("alter table if exists team_invites add column if not exists rejected boolean not null default false");
+        jdbc.execute(
+                "alter table if exists team_invites add column if not exists rejected boolean not null default false");
         jdbc.execute("alter table if exists team_invites add column if not exists note varchar(240)");
         jdbc.execute("alter table if exists team_invites add column if not exists response_note varchar(240)");
         jdbc.execute("alter table if exists team_invites add column if not exists rejected_at timestamptz");
         jdbc.execute("alter table if exists tournament_updates alter column message type varchar(4000)");
         jdbc.execute("alter table if exists user_notifications alter column message type varchar(4000)");
         jdbc.execute("alter table if exists user_notifications add column if not exists reference_id bigint");
-        jdbc.execute("alter table if exists user_notifications drop constraint if exists user_notifications_type_check");
+        jdbc.execute(
+                "alter table if exists user_notifications drop constraint if exists user_notifications_type_check");
         jdbc.execute("""
                 alter table if exists user_notifications
                 add constraint user_notifications_type_check
@@ -97,6 +101,7 @@ public class DataInitializer implements CommandLineRunner {
         jdbc.execute("drop table if exists player_messages cascade");
         jdbc.execute("alter table if exists users drop column if exists referred_by_id");
         jdbc.execute("alter table if exists users drop column if exists referral_paid");
+        jdbc.execute("alter table if exists users add column if not exists last_username_updated_at timestamptz");
         jdbc.execute("alter table if exists pending_registrations drop column if exists referral_code");
         jdbc.execute("""
                 create table if not exists user_screenshots (
@@ -143,7 +148,8 @@ public class DataInitializer implements CommandLineRunner {
                 String raw = (String) row.get("screenshot_url");
                 String shrunk = ImageCompressionUtil.compressDataUrlIfOversized(raw);
                 if (shrunk != null && shrunk.length() < raw.length()) {
-                    jdbc.update("update user_screenshots set screenshot_url = ?, updated_at = current_timestamp where user_id = ?",
+                    jdbc.update(
+                            "update user_screenshots set screenshot_url = ?, updated_at = current_timestamp where user_id = ?",
                             shrunk, userId);
                 }
             }

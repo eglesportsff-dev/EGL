@@ -26,7 +26,7 @@ const actionMetaForRequest = (method, url, data) => {
     return { type: 'SUCCESS', title: 'Success', message: data.message };
   }
   if (path.includes('/auth/login')) return { type: 'ACCOUNT', title: 'Signed In', message: 'Welcome back to Nexus eSports!' };
-  if (path.includes('/profile')) return { type: 'ACCOUNT', title: 'Profile Saved', message: 'Your UPI ID has been saved.' };
+  if (path.includes('/profile')) return { type: 'ACCOUNT', title: 'Profile Saved', message: 'Your profile changes have been saved.' };
   if (path.includes('/help/tickets')) return { type: 'SUPPORT', title: 'Support Ticket Created', message: 'Your request was sent to Master Controller.' };
   if (path.includes('/master/help/respond')) return { type: 'SUPPORT', title: 'Reply Sent', message: 'Support response saved for the player.' };
   if (path.includes('/master/help/updates')) return { type: 'UPDATE', title: 'Update Broadcast', message: 'Players notified with your update.' };

@@ -73,10 +73,13 @@ public class AppDtos {
 
     public record UserProfile(Long id, String uid, String username, String gameUid, String profileScreenshotUrl,
             String upiId, String email, Role role, BigDecimal walletBalance,
-            BigDecimal winningPoints, boolean emailVerified, String passwordStatus) {
+            BigDecimal winningPoints, boolean emailVerified, String passwordStatus,
+            Instant lastUsernameUpdatedAt, Instant nextUsernameEditAt, boolean canEditUsername) {
     }
 
-    public record UpdateProfileRequest(@NotBlank @Size(min = 3, max = 80) String upiId) {
+    public record UpdateProfileRequest(
+            @NotBlank @Size(min = 3, max = 80) String upiId,
+            @Size(min = 3, max = 40) String username) {
     }
 
     public record RequestAction(@NotNull Long requestId, String note, String rejectionReason,

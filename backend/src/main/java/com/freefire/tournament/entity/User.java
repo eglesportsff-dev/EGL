@@ -39,6 +39,7 @@ public class User {
     @Column(nullable = false)
     private Instant createdAt = Instant.now();
     private Instant lastActivityAt;
+    private Instant lastUsernameUpdatedAt;
 
     public Long getId() {
         return id;
@@ -150,5 +151,13 @@ public class User {
 
     public void setLastActivityAt(Instant lastActivityAt) {
         this.lastActivityAt = lastActivityAt;
+    }
+
+    public Instant getLastUsernameUpdatedAt() {
+        return lastUsernameUpdatedAt;
+    }
+
+    public void setLastUsernameUpdatedAt(Instant lastUsernameUpdatedAt) {
+        this.lastUsernameUpdatedAt = lastUsernameUpdatedAt;
     }
 }

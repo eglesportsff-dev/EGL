@@ -3,11 +3,12 @@ import Alert from '../components/Alert';
 import StatCard from '../components/StatCard';
 import { getProfile, updateProfile } from '../services/tournamentService';
 import { useAuth } from '../context/AuthContext';
-import { money } from '../utils/format';
+import { money, when } from '../utils/format';
 
 export default function Profile() {
   const { updateUser } = useAuth();
   const [profile, setProfile] = useState(null);
+  const [username, setUsername] = useState('');
   const [upiId, setUpiId] = useState('');
   const [message, setMessage] = useState('');
   const [isError, setIsError] = useState(false);
@@ -17,6 +18,7 @@ export default function Profile() {
     getProfile()
       .then((data) => {
         setProfile(data);
+        setUsername(data.username || '');
         setUpiId(data.upiId || '');
       })
       .catch((err) => {
@@ -25,23 +27,49 @@ export default function Profile() {
       });
   }, []);
 
+  const canEditUsername = profile ? profile.canEditUsername !== false : false;
+
   const save = async (event) => {
     event.preventDefault();
+    const cleanUpi = upiId.trim();
+    const cleanUsername = username.trim();
+    if (canEditUsername && (cleanUsername.length < 3 || cleanUsername.length > 40)) {
+      setIsError(true);
+      setMessage('Username must be between 3 and 40 characters.');
+      return;
+    }
+
+    const previousUsername = profile?.username || '';
+    const previousUpi = profile?.upiId || '';
     setSaving(true);
     setIsError(false);
     setMessage('');
     try {
-      const data = await updateProfile({ upiId: upiId.trim() });
+      const payload = canEditUsername
+        ? { upiId: cleanUpi, username: cleanUsername }
+        : { upiId: cleanUpi };
+      const data = await updateProfile(payload);
       setProfile(data);
+      setUsername(data.username || '');
       setUpiId(data.upiId || '');
       if (updateUser) {
-        updateUser({ upiId: data.upiId });
+        updateUser({ upiId: data.upiId, username: data.username });
       }
       setIsError(false);
-      setMessage('UPI ID successfully updated and saved.');
+      const nameChanged = data.username !== previousUsername;
+      const upiChanged = data.upiId !== previousUpi;
+      if (nameChanged && upiChanged) {
+        setMessage('Username and UPI ID updated successfully.');
+      } else if (nameChanged) {
+        setMessage('Username updated successfully. You can change it again in 14 days.');
+      } else if (upiChanged) {
+        setMessage('UPI ID successfully updated and saved.');
+      } else {
+        setMessage('Profile is already up to date.');
+      }
     } catch (err) {
       setIsError(true);
-      setMessage(err.message || 'Failed to update UPI ID');
+      setMessage(err.message || 'Failed to update profile');
     } finally {
       setSaving(false);
     }
@@ -70,8 +98,24 @@ export default function Profile() {
         </div>
         <form className="panel space-y-3" onSubmit={save}>
           <h1 className="text-xl font-black">Player Profile</h1>
+          <label className="block text-sm text-slate-300">
+            Editable Username
+            <input
+              className={`input mt-1 ${!canEditUsername ? 'cursor-not-allowed opacity-60' : ''}`}
+              value={username}
+              onChange={(e) => setUsername(e.target.value)}
+              minLength={3}
+              maxLength={40}
+              disabled={!canEditUsername || saving}
+              required
+            />
+            <span className="mt-1 block text-xs text-secondary">
+              {canEditUsername
+                ? 'You can change your username once every 14 days.'
+                : `Username locked — next change allowed on ${when(profile.nextUsernameEditAt)}.`}
+            </span>
+          </label>
           {[
-            ['Name', profile.username],
             ['App UID', profile.uid],
             ['Gaming UID', profile.gameUid],
             ['Email', profile.email],
@@ -84,10 +128,10 @@ export default function Profile() {
           ))}
           <label className="block text-sm text-slate-300">
             Editable UPI ID
-            <input className="input mt-1" value={upiId} onChange={(e) => setUpiId(e.target.value)} required />
+            <input className="input mt-1" value={upiId} onChange={(e) => setUpiId(e.target.value)} disabled={saving} required />
           </label>
           <button className="btn-primary w-full sm:w-auto" disabled={saving}>
-            {saving ? 'Saving...' : 'Save UPI ID'}
+            {saving ? 'Saving...' : 'Save Profile'}
           </button>
           <Alert type={isError ? 'error' : 'success'}>{message}</Alert>
         </form>

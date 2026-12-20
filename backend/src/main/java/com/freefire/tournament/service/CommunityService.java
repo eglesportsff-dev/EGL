@@ -111,6 +111,10 @@ public class CommunityService {
         return rows;
     }
 
+    public void evictMessageCache() {
+        cachedMessages = null;
+    }
+
     private GlobalMessageRow toMessageRow(GlobalMessage msg) {
         User u = msg.getUser();
         Instant oneWeekAgo = Instant.now().minusSeconds(7 * 24 * 60 * 60);
