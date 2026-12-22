@@ -139,7 +139,7 @@ export default function MasterPanel() {
         </Link>
         <Link className="panel block hover:border-primary" to="/master/collabs">
           <p className="text-sm font-bold text-gold">Collab & Influencer Module</p>
-          <h2 className="mt-2 text-2xl font-black">Manage BOLBAM referrals & logins</h2>
+          <h2 className="mt-2 text-2xl font-black">Manage promo referrals & logins</h2>
         </Link>
       </section>
       <form className="panel grid gap-3 md:grid-cols-3" onSubmit={createController}>

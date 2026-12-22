@@ -22,7 +22,7 @@ export default function MasterCollabs() {
     username: '',
     email: '',
     password: '',
-    referralCode: 'BOLBAM',
+    referralCode: '',
   });
   const [influencers, setInfluencers] = useState([]);
   const [report, setReport] = useState(null);
@@ -142,7 +142,7 @@ export default function MasterCollabs() {
         <p className="text-sm font-bold text-gold">Master - Collab &amp; Referral Module</p>
         <h1 className="mt-2 text-3xl font-black">Influencer Logins &amp; Referral Database</h1>
         <p className="mt-2 text-sm text-secondary">
-          Create separate influencer credentials (Email + Password, no OTP required), share referral codes like <b className="text-white">BOLBAM</b>, and track referred players separately.
+          Create separate influencer credentials (Email + Password, no OTP required), assign referral promo codes, and track referred players separately.
         </p>
       </section>
 
@@ -201,7 +201,7 @@ export default function MasterCollabs() {
         />
         <input
           className="input uppercase"
-          placeholder="Referral Code (e.g. BOLBAM)"
+          placeholder="Promo / Referral Code"
           value={form.referralCode}
           onChange={(e) => setForm({ ...form, referralCode: e.target.value.toUpperCase() })}
           minLength={2}
@@ -223,7 +223,7 @@ export default function MasterCollabs() {
         </div>
 
         {influencers.length === 0 ? (
-          <p className="text-sm text-secondary">No collab accounts created yet. Create one above with referral code BOLBAM.</p>
+          <p className="text-sm text-secondary">No collab accounts created yet. Create one above with your referral code.</p>
         ) : (
           <div className="space-y-3">
             {influencers.map((item) => (

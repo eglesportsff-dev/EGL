@@ -98,7 +98,7 @@ export default function Register() {
               <input className="input" placeholder="Gaming UID - cannot be changed later" value={form.gameUid} onChange={(e) => setForm({ ...form, gameUid: e.target.value })} required disabled={loading} />
               <input
                 className="input"
-                placeholder="Referred by / Promo code (Optional, e.g. BOLBAM)"
+                placeholder="Promo code / Referred by (Optional)"
                 value={form.referralCode}
                 onChange={(e) => setForm({ ...form, referralCode: e.target.value.toUpperCase() })}
                 maxLength={40}
