@@ -16,7 +16,8 @@ public class AdminService {
     private final UserPrincipalService userPrincipals;
     private final org.springframework.jdbc.core.JdbcTemplate jdbc;
 
-    public AdminService(UserRepository users, UserPrincipalService userPrincipals, org.springframework.jdbc.core.JdbcTemplate jdbc) {
+    public AdminService(UserRepository users, UserPrincipalService userPrincipals,
+            org.springframework.jdbc.core.JdbcTemplate jdbc) {
         this.users = users;
         this.userPrincipals = userPrincipals;
         this.jdbc = jdbc;
@@ -50,6 +51,7 @@ public class AdminService {
         jdbc.update("DELETE FROM help_tickets WHERE user_id = ? OR reviewed_by_id = ?", id, id);
         jdbc.update("DELETE FROM push_subscriptions WHERE user_id = ?", id);
         jdbc.update("DELETE FROM user_screenshots WHERE user_id = ?", id);
+        jdbc.update("DELETE FROM collab_influencers WHERE user_id = ?", id);
         jdbc.update("DELETE FROM users WHERE id = ?", id);
     }
 

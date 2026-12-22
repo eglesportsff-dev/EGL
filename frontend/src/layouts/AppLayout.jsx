@@ -49,6 +49,8 @@ const iconMap = {
   'Master Controllers': Trophy,
   Admin: Shield,
   Master: Shield,
+  'Collab & Referrals': Users,
+  'Collab Analytics': Trophy,
   Control: Swords,
   'Pending Deposits': Wallet,
   'Pending Withdraws': Wallet,
@@ -93,13 +95,15 @@ export default function AppLayout() {
   const navigate = useNavigate();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [promptDismissed, setPromptDismissed] = useState(false);
-  const visibleNav = user?.role === 'ADMIN'
-    ? [['Players', '/admin/players'], ['Controllers', '/admin/controllers'], ['Master Controllers', '/admin/masters'], ['Community Chat', '/community-chat'], ['Admin', '/admin']]
-    : user?.role === 'MASTER_CONTROLLER'
-      ? [['Controllers', '/master/controllers'], ['Matches', '/master/matches'], ['Pending Deposits', '/master/deposits'], ['Pending Withdraws', '/master/withdraws'], ['Community Chat', '/community-chat'], ['Help Centre', '/master/help'], ['Master', '/master']]
-      : user?.role === 'CONTROLLER'
-        ? [['Matches', '/matches'], ['Control', '/controller'], ['Pending Review', '/controller/reviews/pending'], ["Today's Reviewed", '/controller/reviews/today'], ['Total Reviews', '/controller/reviews/total'], ['Community Chat', '/community-chat']]
-        : nav;
+  const visibleNav = user?.role === 'INFLUENCER'
+    ? [['Collab Analytics', '/collab']]
+    : user?.role === 'ADMIN'
+      ? [['Players', '/admin/players'], ['Controllers', '/admin/controllers'], ['Master Controllers', '/admin/masters'], ['Community Chat', '/community-chat'], ['Admin', '/admin']]
+      : user?.role === 'MASTER_CONTROLLER'
+        ? [['Controllers', '/master/controllers'], ['Collab & Referrals', '/master/collabs'], ['Matches', '/master/matches'], ['Pending Deposits', '/master/deposits'], ['Pending Withdraws', '/master/withdraws'], ['Community Chat', '/community-chat'], ['Help Centre', '/master/help'], ['Master', '/master']]
+        : user?.role === 'CONTROLLER'
+          ? [['Matches', '/matches'], ['Control', '/controller'], ['Pending Review', '/controller/reviews/pending'], ["Today's Reviewed", '/controller/reviews/today'], ['Total Reviews', '/controller/reviews/total'], ['Community Chat', '/community-chat']]
+          : nav;
 
   useEffect(() => {
     if (user?.role !== 'USER') return;

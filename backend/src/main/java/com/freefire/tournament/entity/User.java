@@ -8,7 +8,9 @@ import java.time.Instant;
 @Table(name = "users", indexes = {
         @Index(name = "idx_users_email", columnList = "email", unique = true),
         @Index(name = "idx_users_uid", columnList = "uid", unique = true),
-        @Index(name = "idx_users_role", columnList = "role")
+        @Index(name = "idx_users_role", columnList = "role"),
+        @Index(name = "idx_users_referred_promo_code", columnList = "referred_promo_code"),
+        @Index(name = "idx_users_created_at", columnList = "created_at")
 })
 public class User {
     @Id
@@ -40,6 +42,12 @@ public class User {
     private Instant createdAt = Instant.now();
     private Instant lastActivityAt;
     private Instant lastUsernameUpdatedAt;
+    @Column(name = "referred_promo_code", length = 40)
+    private String referredPromoCode;
+    @Column(name = "logged_in_once", nullable = false, columnDefinition = "boolean not null default false")
+    private boolean loggedInOnce = false;
+    @Column(name = "last_login_at")
+    private Instant lastLoginAt;
 
     public Long getId() {
         return id;
@@ -159,5 +167,29 @@ public class User {
 
     public void setLastUsernameUpdatedAt(Instant lastUsernameUpdatedAt) {
         this.lastUsernameUpdatedAt = lastUsernameUpdatedAt;
+    }
+
+    public String getReferredPromoCode() {
+        return referredPromoCode;
+    }
+
+    public void setReferredPromoCode(String referredPromoCode) {
+        this.referredPromoCode = referredPromoCode;
+    }
+
+    public boolean isLoggedInOnce() {
+        return loggedInOnce;
+    }
+
+    public void setLoggedInOnce(boolean loggedInOnce) {
+        this.loggedInOnce = loggedInOnce;
+    }
+
+    public Instant getLastLoginAt() {
+        return lastLoginAt;
+    }
+
+    public void setLastLoginAt(Instant lastLoginAt) {
+        this.lastLoginAt = lastLoginAt;
     }
 }

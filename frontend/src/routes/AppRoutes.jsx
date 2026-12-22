@@ -29,6 +29,8 @@ const MasterDeposits = lazy(() => import('../pages/MasterDeposits.jsx'));
 const MasterWithdraws = lazy(() => import('../pages/MasterWithdraws.jsx'));
 const MasterMatches = lazy(() => import('../pages/MasterMatches.jsx'));
 const MasterControllers = lazy(() => import('../pages/MasterControllers.jsx'));
+const MasterCollabs = lazy(() => import('../pages/MasterCollabs.jsx'));
+const CollabPortal = lazy(() => import('../pages/CollabPortal.jsx'));
 const ActivePlayers = lazy(() => import('../pages/ActivePlayers.jsx'));
 const CommunityChat = lazy(() => import('../pages/CommunityChat.jsx'));
 
@@ -65,10 +67,17 @@ export default function AppRoutes() {
         <Route element={<AppLayout />}>
           <Route path="/master" element={<MasterPanel />} />
           <Route path="/master/controllers" element={<MasterControllers />} />
+          <Route path="/master/collabs" element={<MasterCollabs />} />
           <Route path="/master/deposits" element={<MasterDeposits />} />
           <Route path="/master/withdraws" element={<MasterWithdraws />} />
           <Route path="/master/matches" element={<MasterMatches />} />
           <Route path="/master/help" element={<MasterHelpCenter />} />
+        </Route>
+      </Route>
+      <Route element={<ProtectedRoute roles={['INFLUENCER']} loginRole="INFLUENCER" />}>
+        <Route element={<AppLayout />}>
+          <Route path="/collab" element={<CollabPortal />} />
+          <Route path="/influencer" element={<CollabPortal />} />
         </Route>
       </Route>
       <Route element={<ProtectedRoute roles={['ADMIN']} loginRole="ADMIN" />}>

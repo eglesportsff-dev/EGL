@@ -128,7 +128,7 @@ export default function MasterPanel() {
         <StatCard label="Pending Withdraws" value={stats.pendingWithdraws} />
         <StatCard label="Reward Distribution" value={money(stats.rewardDistribution)} />
       </section>
-      <section className="grid gap-4 md:grid-cols-2">
+      <section className="grid gap-4 md:grid-cols-3">
         <Link className="panel block hover:border-primary" to="/master/deposits">
           <p className="text-sm font-bold text-gold">Pending Deposits Request</p>
           <h2 className="mt-2 text-2xl font-black">Verify player UTR requests</h2>
@@ -136,6 +136,10 @@ export default function MasterPanel() {
         <Link className="panel block hover:border-primary" to="/master/withdraws">
           <p className="text-sm font-bold text-gold">Pending Withdraw Request</p>
           <h2 className="mt-2 text-2xl font-black">Confirm forwarded payouts</h2>
+        </Link>
+        <Link className="panel block hover:border-primary" to="/master/collabs">
+          <p className="text-sm font-bold text-gold">Collab & Influencer Module</p>
+          <h2 className="mt-2 text-2xl font-black">Manage BOLBAM referrals & logins</h2>
         </Link>
       </section>
       <form className="panel grid gap-3 md:grid-cols-3" onSubmit={createController}>

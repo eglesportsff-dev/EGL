@@ -7,6 +7,7 @@ import com.freefire.tournament.entity.User;
 import com.freefire.tournament.exception.ApiException;
 import com.freefire.tournament.entity.PendingRegistration;
 import com.freefire.tournament.entity.UserScreenshot;
+import com.freefire.tournament.repository.CollabInfluencerRepository;
 import com.freefire.tournament.repository.PendingRegistrationRepository;
 import com.freefire.tournament.repository.UserRepository;
 import com.freefire.tournament.repository.UserScreenshotRepository;
@@ -21,12 +22,14 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
+import java.util.Locale;
 
 @Service
 public class AuthService {
     private final UserRepository users;
     private final UserScreenshotRepository userScreenshots;
     private final PendingRegistrationRepository pendingRegistrations;
+    private final CollabInfluencerRepository collabInfluencers;
     private final PasswordEncoder encoder;
     private final EmailService emailService;
     private final JwtService jwtService;
@@ -36,6 +39,7 @@ public class AuthService {
 
     public AuthService(UserRepository users, UserScreenshotRepository userScreenshots,
             PendingRegistrationRepository pendingRegistrations,
+            CollabInfluencerRepository collabInfluencers,
             PasswordEncoder encoder, EmailService emailService,
             JwtService jwtService, NotificationService notifications,
             UserPrincipalService userPrincipals,
@@ -43,6 +47,7 @@ public class AuthService {
         this.users = users;
         this.userScreenshots = userScreenshots;
         this.pendingRegistrations = pendingRegistrations;
+        this.collabInfluencers = collabInfluencers;
         this.encoder = encoder;
         this.emailService = emailService;
         this.jwtService = jwtService;
@@ -65,6 +70,13 @@ public class AuthService {
             throw new ApiException(HttpStatus.CONFLICT, "Gaming UID already registered");
         }
 
+        String promoCode = request.referralCode() == null ? "" : request.referralCode().trim().toUpperCase(Locale.ROOT);
+        if (!promoCode.isBlank()) {
+            collabInfluencers.findByReferralCodeIgnoreCaseAndActiveTrue(promoCode)
+                    .orElseThrow(() -> new ApiException(HttpStatus.BAD_REQUEST,
+                            "Invalid or inactive referral code. Leave blank if you do not have one."));
+        }
+
         // 3. Generate new OTP
         String otp = CodeGenerator.otp();
 
@@ -80,6 +92,7 @@ public class AuthService {
         pending.setProfileScreenshotUrl(
                 ImageCompressionUtil.compressDataUrlIfOversized(request.profileScreenshotUrl()));
         pending.setUpiId(request.upiId());
+        pending.setPromoCode(promoCode.isBlank() ? null : promoCode);
         pending.setPasswordHash(encoder.encode(request.password()));
         pending.setOtpHash(otp); // Plain text storage for temporary OTP
         pending.setOtpExpiresAt(Instant.now().plusSeconds(otpTtlMinutes * 60));
@@ -115,6 +128,7 @@ public class AuthService {
         user.setUsername(pending.getUsername());
         user.setGameUid(pending.getGameUid());
         user.setUpiId(pending.getUpiId());
+        user.setReferredPromoCode(pending.getPromoCode());
         user.setEmail(pending.getEmail());
         user.setPasswordHash(pending.getPasswordHash());
         user.setEmailVerified(true);
@@ -136,6 +150,7 @@ public class AuthService {
         return new MessageResponse("Email verified. Login with email and password.");
     }
 
+    @Transactional
     public AuthResponse login(LoginRequest request) {
         User user = users.findByEmail(request.email().toLowerCase())
                 .orElseThrow(() -> new ApiException(HttpStatus.UNAUTHORIZED, "No account found with this email"));
@@ -144,6 +159,20 @@ public class AuthService {
         }
         if (!encoder.matches(request.password(), user.getPasswordHash())) {
             throw new ApiException(HttpStatus.UNAUTHORIZED, "Password is incorrect");
+        }
+        if (user.getRole() == Role.INFLUENCER) {
+            var collab = collabInfluencers.findByUserId(user.getId()).orElse(null);
+            if (collab != null && !collab.isActive()) {
+                throw new ApiException(HttpStatus.FORBIDDEN,
+                        "Your collab account has been paused by the Master Controller.");
+            }
+        }
+        Instant now = Instant.now();
+        if (!user.isLoggedInOnce() || user.getLastLoginAt() == null
+                || user.getLastLoginAt().isBefore(now.minusSeconds(3600))) {
+            user.setLoggedInOnce(true);
+            user.setLastLoginAt(now);
+            users.save(user);
         }
         return response(user);
     }
@@ -203,8 +232,8 @@ public class AuthService {
         User user = new User();
         user.setUid(CodeGenerator.uid());
         user.setUsername(username);
-        user.setGameUid("STAFF-" + CodeGenerator.uid());
-        user.setUpiId("staff@upi");
+        user.setGameUid((role == Role.INFLUENCER ? "COLLAB-" : "STAFF-") + CodeGenerator.uid());
+        user.setUpiId(role == Role.INFLUENCER ? "collab@partner" : "staff@upi");
         user.setEmail(email.toLowerCase());
         user.setPasswordHash(encoder.encode(password));
         user.setRole(role);

@@ -37,6 +37,26 @@ public interface UserRepository extends JpaRepository<User, Long> {
         BigDecimal getWinningPoints();
     }
 
+    interface CollabCodeStatsView {
+        String getReferralCode();
+        long getTotalUsers();
+        long getLoggedInUsers();
+        long getLast1DayUsers();
+        long getLast7DaysUsers();
+        long getLast30DaysUsers();
+    }
+
+    interface CollabReferredUserView {
+        Long getId();
+        String getUid();
+        String getUsername();
+        String getGameUid();
+        String getReferredPromoCode();
+        boolean isLoggedInOnce();
+        Instant getCreatedAt();
+        Instant getLastLoginAt();
+    }
+
     Optional<User> findByEmail(String email);
 
     @Query("SELECT u.email AS email, u.passwordHash AS passwordHash, u.emailVerified AS emailVerified, u.role AS role FROM User u WHERE u.email = :email")
@@ -81,4 +101,35 @@ public interface UserRepository extends JpaRepository<User, Long> {
     @Modifying
     @Query("UPDATE User u SET u.lastActivityAt = :now WHERE u.id = :userId")
     int updateLastActivityAt(@Param("userId") Long userId, @Param("now") Instant now);
+
+    @Query("SELECT UPPER(u.referredPromoCode) AS referralCode, " +
+           "COUNT(u) AS totalUsers, " +
+           "COALESCE(SUM(CASE WHEN u.loggedInOnce = true THEN 1 ELSE 0 END), 0) AS loggedInUsers, " +
+           "COALESCE(SUM(CASE WHEN u.createdAt >= :since1d THEN 1 ELSE 0 END), 0) AS last1DayUsers, " +
+           "COALESCE(SUM(CASE WHEN u.createdAt >= :since7d THEN 1 ELSE 0 END), 0) AS last7DaysUsers, " +
+           "COALESCE(SUM(CASE WHEN u.createdAt >= :since30d THEN 1 ELSE 0 END), 0) AS last30DaysUsers " +
+           "FROM User u " +
+           "WHERE u.role = :role AND u.referredPromoCode IS NOT NULL " +
+           "GROUP BY UPPER(u.referredPromoCode)")
+    List<CollabCodeStatsView> summarizeCollabStats(@Param("role") Role role,
+                                                   @Param("since1d") Instant since1d,
+                                                   @Param("since7d") Instant since7d,
+                                                   @Param("since30d") Instant since30d);
+
+    @Query("SELECT u.id AS id, u.uid AS uid, u.username AS username, u.gameUid AS gameUid, " +
+           "u.referredPromoCode AS referredPromoCode, u.loggedInOnce AS loggedInOnce, " +
+           "u.createdAt AS createdAt, u.lastLoginAt AS lastLoginAt " +
+           "FROM User u " +
+           "WHERE u.role = :role " +
+           "AND ((:code = '' AND u.referredPromoCode IS NOT NULL) OR UPPER(u.referredPromoCode) = :code) " +
+           "AND u.createdAt >= :since " +
+           "AND (:search = '' OR LOWER(u.username) LIKE LOWER(CONCAT('%', :search, '%')) " +
+           "     OR LOWER(u.uid) LIKE LOWER(CONCAT('%', :search, '%')) " +
+           "     OR LOWER(u.gameUid) LIKE LOWER(CONCAT('%', :search, '%'))) " +
+           "ORDER BY u.createdAt DESC")
+    Page<CollabReferredUserView> findReferredUsers(@Param("role") Role role,
+                                                   @Param("code") String code,
+                                                   @Param("since") Instant since,
+                                                   @Param("search") String search,
+                                                   Pageable pageable);
 }

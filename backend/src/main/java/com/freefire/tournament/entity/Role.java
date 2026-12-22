@@ -4,5 +4,6 @@ public enum Role {
     USER,
     CONTROLLER,
     MASTER_CONTROLLER,
-    ADMIN
+    ADMIN,
+    INFLUENCER
 }

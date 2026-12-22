@@ -102,6 +102,16 @@ public class DataInitializer implements CommandLineRunner {
         jdbc.execute("alter table if exists users drop column if exists referred_by_id");
         jdbc.execute("alter table if exists users drop column if exists referral_paid");
         jdbc.execute("alter table if exists users add column if not exists last_username_updated_at timestamptz");
+        jdbc.execute("alter table if exists users add column if not exists referred_promo_code varchar(40)");
+        jdbc.execute("alter table if exists users add column if not exists logged_in_once boolean not null default false");
+        jdbc.execute("alter table if exists users add column if not exists last_login_at timestamptz");
+        jdbc.execute("alter table if exists users drop constraint if exists users_role_check");
+        jdbc.execute("""
+                alter table if exists users
+                add constraint users_role_check
+                check (role in ('USER', 'CONTROLLER', 'MASTER_CONTROLLER', 'ADMIN', 'INFLUENCER'))
+                """);
+        jdbc.execute("alter table if exists pending_registrations add column if not exists promo_code varchar(40)");
         jdbc.execute("alter table if exists pending_registrations drop column if exists referral_code");
         jdbc.execute("""
                 create table if not exists user_screenshots (

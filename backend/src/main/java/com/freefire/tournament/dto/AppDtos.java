@@ -257,4 +257,26 @@ public class AppDtos {
 
     public record CreatePollRequest(@NotBlank String question, @NotEmpty List<String> options) {
     }
+
+    public record CreateCollabRequest(@NotBlank @Size(min = 2, max = 40) String username,
+            @Email @NotBlank String email,
+            @NotBlank @Size(min = 6, max = 80) String password,
+            @NotBlank @Size(min = 2, max = 40) String referralCode) {
+    }
+
+    public record CollabInfluencerSummary(Long id, Long userId, String username, String email,
+            String referralCode, boolean active, Instant createdAt,
+            long totalUsers, long loggedInUsers, long last1DayUsers,
+            long last7DaysUsers, long last30DaysUsers) {
+    }
+
+    public record CollabReferredPlayerRow(Long id, String uid, String username, String gameUid,
+            String referralCode, boolean loggedInOnce, Instant registeredAt, Instant lastLoginAt) {
+    }
+
+    public record CollabDashboardResponse(String influencerName, String referralCode, boolean active,
+            long totalUsers, long loggedInUsers, long last1DayUsers,
+            long last7DaysUsers, long last30DaysUsers, long filteredCount,
+            String range, PagedResponse<CollabReferredPlayerRow> users) {
+    }
 }

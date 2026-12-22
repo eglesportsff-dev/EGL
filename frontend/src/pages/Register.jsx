@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import Alert from '../components/Alert';
 import { register, verifyOtp } from '../services/authService';
 import { compressImageToDataUrl, estimateDataUrlSizeKb } from '../utils/imageCompression';
@@ -7,6 +7,8 @@ import { compressImageToDataUrl, estimateDataUrlSizeKb } from '../utils/imageCom
 
 export default function Register() {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const initialRef = (searchParams.get('ref') || '').trim().toUpperCase();
   const [step, setStep] = useState('register');
   const [loading, setLoading] = useState(false);
   const [compressingImage, setCompressingImage] = useState(false);
@@ -14,6 +16,7 @@ export default function Register() {
   const [form, setForm] = useState({
     username: '',
     gameUid: '',
+    referralCode: initialRef,
     profileScreenshotUrl: '',
     upiId: '',
     email: '',
@@ -53,6 +56,7 @@ export default function Register() {
       const data = await register({
         username: form.username,
         gameUid: form.gameUid,
+        referralCode: form.referralCode.trim(),
         profileScreenshotUrl: form.profileScreenshotUrl,
         upiId: form.upiId,
         email: form.email,
@@ -92,6 +96,14 @@ export default function Register() {
             <>
               <input className="input" placeholder="Username" value={form.username} onChange={(e) => setForm({ ...form, username: e.target.value })} required disabled={loading} />
               <input className="input" placeholder="Gaming UID - cannot be changed later" value={form.gameUid} onChange={(e) => setForm({ ...form, gameUid: e.target.value })} required disabled={loading} />
+              <input
+                className="input"
+                placeholder="Referred by / Promo code (Optional, e.g. BOLBAM)"
+                value={form.referralCode}
+                onChange={(e) => setForm({ ...form, referralCode: e.target.value.toUpperCase() })}
+                maxLength={40}
+                disabled={loading}
+              />
               <label className="block rounded-xl border border-white/10 bg-bg/80 px-3 py-3 text-sm text-slate-300">
                 Upload game profile screenshot <span className="text-xs text-slate-400">(any image size supported)</span>
                 <input

@@ -36,7 +36,8 @@ public class SecurityConfig {
                 .exceptionHandling(ex -> ex.authenticationEntryPoint((request, response, authException) -> {
                     response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
                     response.setContentType("application/json");
-                    response.getWriter().write("{\"status\":401,\"error\":\"Session expired or unauthorized. Please logout and login again.\"}");
+                    response.getWriter().write(
+                            "{\"status\":401,\"error\":\"Session expired or unauthorized. Please logout and login again.\"}");
                 }))
                 .authenticationProvider(authProvider)
                 .authorizeHttpRequests(auth -> auth
@@ -59,6 +60,7 @@ public class SecurityConfig {
                         .requestMatchers("/api/admin/**").hasRole("ADMIN")
                         .requestMatchers("/api/master/**").hasRole("MASTER_CONTROLLER")
                         .requestMatchers("/api/controller/**").hasRole("CONTROLLER")
+                        .requestMatchers("/api/collab/**").hasRole("INFLUENCER")
                         .anyRequest().authenticated())
                 .addFilterBefore(jwtFilter, UsernamePasswordAuthenticationFilter.class);
         return http.build();

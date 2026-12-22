@@ -1,5 +1,8 @@
 package com.freefire.tournament.controller;
 
+import com.freefire.tournament.dto.AppDtos.CollabDashboardResponse;
+import com.freefire.tournament.dto.AppDtos.CollabInfluencerSummary;
+import com.freefire.tournament.dto.AppDtos.CreateCollabRequest;
 import com.freefire.tournament.dto.AppDtos.CreateStaffRequest;
 import com.freefire.tournament.dto.AppDtos.ControllerOverviewRow;
 import com.freefire.tournament.dto.AppDtos.MasterMatchRow;
@@ -12,6 +15,7 @@ import com.freefire.tournament.dto.AppDtos.PagedResponse;
 import com.freefire.tournament.dto.AppDtos.RequestAction;
 import com.freefire.tournament.dto.AppDtos.SeasonResetSummary;
 import com.freefire.tournament.dto.AuthDtos.MessageResponse;
+import com.freefire.tournament.service.CollabService;
 import com.freefire.tournament.service.CurrentUserService;
 import com.freefire.tournament.service.MasterService;
 import com.freefire.tournament.service.MatchService;
@@ -30,14 +34,16 @@ public class MasterController {
     private final StaffService staffService;
     private final MasterService masterService;
     private final MatchService matchService;
+    private final CollabService collabService;
     private final CurrentUserService currentUser;
 
     public MasterController(WalletService walletService, StaffService staffService, MasterService masterService,
-            MatchService matchService, CurrentUserService currentUser) {
+            MatchService matchService, CollabService collabService, CurrentUserService currentUser) {
         this.walletService = walletService;
         this.staffService = staffService;
         this.masterService = masterService;
         this.matchService = matchService;
+        this.collabService = collabService;
         this.currentUser = currentUser;
     }
 
@@ -105,5 +111,34 @@ public class MasterController {
     @PostMapping("/manual-points")
     public MessageResponse manualPoints(@Valid @RequestBody ManualPointsRequest request) {
         return masterService.updateManualPoints(request);
+    }
+
+    @PostMapping("/collabs")
+    public CollabInfluencerSummary createCollab(@Valid @RequestBody CreateCollabRequest request) {
+        return collabService.createInfluencer(request);
+    }
+
+    @GetMapping("/collabs")
+    public List<CollabInfluencerSummary> listCollabs() {
+        return collabService.listInfluencers();
+    }
+
+    @GetMapping("/collabs/referrals")
+    public CollabDashboardResponse referralReport(@RequestParam(required = false) String code,
+            @RequestParam(defaultValue = "all") String range,
+            @RequestParam(required = false) String q,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size) {
+        return collabService.getMasterReferralReport(code, range, q, page, size);
+    }
+
+    @PostMapping("/collabs/{id}/toggle")
+    public MessageResponse toggleCollab(@PathVariable Long id) {
+        return collabService.toggleInfluencer(id);
+    }
+
+    @DeleteMapping("/collabs/{id}")
+    public MessageResponse deleteCollab(@PathVariable Long id) {
+        return collabService.deleteInfluencer(id);
     }
 }

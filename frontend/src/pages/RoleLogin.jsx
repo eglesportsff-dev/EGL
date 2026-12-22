@@ -32,6 +32,12 @@ const roleCopy = {
     body: 'Create master controllers, monitor revenue, users, withdrawals, and platform activity.',
     home: '/admin',
   },
+  INFLUENCER: {
+    title: 'Collab Partner Login',
+    eyebrow: 'Creator & referral analytics',
+    body: 'View registrations and logins tracked via your referral code with 1-day, 7-day, and 30-day filters.',
+    home: '/collab',
+  },
 };
 
 export default function RoleLogin({ role = 'USER' }) {
@@ -67,6 +73,9 @@ export default function RoleLogin({ role = 'USER' }) {
   if (user?.role === role) {
     return <Navigate to={copy.home} replace />;
   }
+  if (user?.role === 'INFLUENCER' && role === 'USER') {
+    return <Navigate to="/collab" replace />;
+  }
 
   const submitLogin = async (event) => {
     event.preventDefault();
@@ -77,6 +86,10 @@ export default function RoleLogin({ role = 'USER' }) {
       const data = await signIn(form);
       const allowed = data.role === role;
       if (!allowed) {
+        if (data.role === 'INFLUENCER' && role === 'USER') {
+          navigate('/collab');
+          return;
+        }
         setError(`This account is ${data.role}. Use the correct login page.`);
         return;
       }
@@ -205,20 +218,22 @@ export default function RoleLogin({ role = 'USER' }) {
                   onChange={(e) => setForm({ ...form, password: e.target.value })}
                   required
                 />
-                <div className="flex justify-end">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setView('FORGOT');
-                      setError('');
-                      setMessage('');
-                      setForgotEmail(form.email || '');
-                    }}
-                    className="text-xs font-semibold text-secondary hover:text-gold transition"
-                  >
-                    Forgot password?
-                  </button>
-                </div>
+                {role !== 'INFLUENCER' && (
+                  <div className="flex justify-end">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setView('FORGOT');
+                        setError('');
+                        setMessage('');
+                        setForgotEmail(form.email || '');
+                      }}
+                      className="text-xs font-semibold text-secondary hover:text-gold transition"
+                    >
+                      Forgot password?
+                    </button>
+                  </div>
+                )}
                 <Alert type="error">{error}</Alert>
                 {slowLoading && (
                   <div className="flex items-center gap-2 rounded-lg border border-amber-500/30 bg-amber-500/10 p-2.5 text-xs text-amber-300">

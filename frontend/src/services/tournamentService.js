@@ -90,3 +90,19 @@ export const createPoll = (payload) => api.post('/community/polls/create', paylo
 export const voteInPoll = (pollId, optionId) => api.post(`/community/polls/${pollId}/vote?optionId=${optionId}`).then((r) => r.data);
 export const closePoll = (pollId) => api.post(`/community/polls/${pollId}/close`).then((r) => r.data);
 
+export const createCollabInfluencer = (payload) => api.post('/master/collabs', payload).then((r) => r.data);
+export const getCollabInfluencers = () => api.get('/master/collabs').then((r) => r.data);
+export const getMasterCollabReferrals = ({ code = '', range = 'all', q = '', page = 0, size = 20 } = {}) => {
+  const params = new URLSearchParams({ range, page: String(page), size: String(size) });
+  if (code) params.set('code', code);
+  if (q.trim()) params.set('q', q.trim());
+  return api.get(`/master/collabs/referrals?${params.toString()}`).then((r) => r.data);
+};
+export const toggleCollabInfluencer = (id) => api.post(`/master/collabs/${id}/toggle`).then((r) => r.data);
+export const deleteCollabInfluencer = (id) => api.delete(`/master/collabs/${id}`).then((r) => r.data);
+export const getCollabDashboard = ({ range = 'all', q = '', page = 0, size = 20 } = {}) => {
+  const params = new URLSearchParams({ range, page: String(page), size: String(size) });
+  if (q.trim()) params.set('q', q.trim());
+  return api.get(`/collab/dashboard?${params.toString()}`).then((r) => r.data);
+};
+
