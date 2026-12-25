@@ -21,6 +21,7 @@ import {
   FileText,
   Download,
   Gift,
+  LogOut,
 } from 'lucide-react';
 
 const nav = [
@@ -206,10 +207,26 @@ export default function AppLayout() {
     </>
   );
 
+  const logoutButton = (
+    <button
+      type="button"
+      onClick={signOut}
+      className="flex w-full items-center justify-center gap-2.5 rounded-xl border border-red-500/30 bg-red-500/10 px-3.5 py-2.5 text-sm font-bold text-red-400 transition hover:border-red-500/50 hover:bg-red-500/20 hover:text-red-300 active:scale-[0.98]"
+    >
+      <LogOut className="h-4 w-4 shrink-0" />
+      <span>Logout</span>
+    </button>
+  );
+
   return (
     <div className="app-shell-root bg-[#080B14] lg:min-h-screen lg:grid lg:grid-cols-[16rem_1fr]">
-      <aside className="sticky top-0 hidden h-screen overflow-y-auto border-r border-white/10 bg-[#080B14]/95 px-4 py-5 backdrop-blur-md lg:block">
-        {navContent}
+      <aside className="sticky top-0 hidden h-screen overflow-hidden border-r border-white/10 bg-[#080B14]/95 px-4 py-5 backdrop-blur-md lg:block">
+        <div className="flex h-full flex-col">
+          <div className="flex-1 min-h-0 overflow-y-auto pr-1">{navContent}</div>
+          <div className="mt-3 shrink-0 border-t border-white/10 pt-3">
+            {logoutButton}
+          </div>
+        </div>
       </aside>
 
       <div className={`mobile-sidebar-shell lg:hidden ${sidebarOpen ? 'is-open' : ''}`} aria-hidden={!sidebarOpen}>
@@ -219,14 +236,17 @@ export default function AppLayout() {
           aria-label="Close navigation menu"
           onClick={() => setSidebarOpen(false)}
         />
-        <aside className="mobile-sidebar-drawer relative h-full overflow-y-auto border-r border-white/10 bg-[#080B14] px-4 py-5 shadow-2xl">
-          <div className="flex items-center justify-between gap-3">
+        <aside className="mobile-sidebar-drawer relative flex h-full flex-col border-r border-white/10 bg-[#080B14] px-4 py-5 shadow-2xl">
+          <div className="shrink-0 flex items-center justify-between gap-3">
             <span className="text-xs font-bold uppercase tracking-[0.18em] text-secondary">Free Fire Menu</span>
             <button className="btn-ghost h-10 w-10 p-0" type="button" aria-label="Close navigation menu" onClick={() => setSidebarOpen(false)}>
               <CloseIcon />
             </button>
           </div>
-          <div className="mt-4">{navContent}</div>
+          <div className="mt-4 flex-1 min-h-0 overflow-y-auto pr-1">{navContent}</div>
+          <div className="mt-3 shrink-0 border-t border-white/10 pt-3 pb-[env(safe-area-inset-bottom)]">
+            {logoutButton}
+          </div>
         </aside>
       </div>
 
@@ -289,13 +309,6 @@ export default function AppLayout() {
                   )}
                 </NavLink>
               )}
-
-              <button
-                className="btn-ghost px-2.5 py-1.5 text-xs font-semibold text-slate-300 hover:text-red-400 hover:border-red-500/40 hover:bg-red-500/10 transition"
-                onClick={signOut}
-              >
-                Logout
-              </button>
             </div>
           </div>
         </header>
