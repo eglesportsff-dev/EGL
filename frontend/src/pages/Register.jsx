@@ -1,18 +1,26 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import Alert from '../components/Alert';
-import { register, verifyOtp } from '../services/authService';
+import { checkReferralCode, register, verifyOtp } from '../services/authService';
 import { compressImageToDataUrl, estimateDataUrlSizeKb } from '../utils/imageCompression';
 
 
 export default function Register() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const initialRef = (searchParams.get('ref') || '').trim().toUpperCase();
+  const queryRef = (searchParams.get('ref') || '').trim().toUpperCase();
+  const initialRef = (() => {
+    if (queryRef) {
+      try { window.sessionStorage.setItem('nexus_ref_code', queryRef); } catch {}
+      return queryRef;
+    }
+    try { return (window.sessionStorage.getItem('nexus_ref_code') || '').trim().toUpperCase(); } catch { return ''; }
+  })();
   const [step, setStep] = useState('register');
   const [loading, setLoading] = useState(false);
   const [compressingImage, setCompressingImage] = useState(false);
   const [screenshotKb, setScreenshotKb] = useState(0);
+  const [refCheck, setRefCheck] = useState({ status: 'idle', data: null });
   const [form, setForm] = useState({
     username: '',
     gameUid: '',
@@ -71,12 +79,39 @@ export default function Register() {
     }
   };
 
+  useEffect(() => {
+    const trimmed = form.referralCode.trim().toUpperCase();
+    if (!trimmed || trimmed.length < 3) {
+      setRefCheck({ status: 'idle', data: null });
+      return undefined;
+    }
+    let cancelled = false;
+    setRefCheck({ status: 'checking', data: null });
+    const timer = window.setTimeout(async () => {
+      try {
+        const data = await checkReferralCode(trimmed);
+        if (!cancelled) {
+          setRefCheck({ status: data?.valid ? 'valid' : 'invalid', data });
+        }
+      } catch {
+        if (!cancelled) {
+          setRefCheck({ status: 'idle', data: null });
+        }
+      }
+    }, 450);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [form.referralCode]);
+
   const verify = async (event) => {
     event.preventDefault();
     setError('');
     setLoading(true);
     try {
       const data = await verifyOtp({ email: form.email, otp: form.otp });
+      try { window.sessionStorage.removeItem('nexus_ref_code'); } catch {}
       setMessage(data.message);
       window.setTimeout(() => navigate('/login', { replace: true }), 700);
     } catch (err) {
@@ -96,14 +131,37 @@ export default function Register() {
             <>
               <input className="input" placeholder="Username" value={form.username} onChange={(e) => setForm({ ...form, username: e.target.value })} required disabled={loading} />
               <input className="input" placeholder="Gaming UID - cannot be changed later" value={form.gameUid} onChange={(e) => setForm({ ...form, gameUid: e.target.value })} required disabled={loading} />
-              <input
-                className="input"
-                placeholder="Promo code / Referred by (Optional)"
-                value={form.referralCode}
-                onChange={(e) => setForm({ ...form, referralCode: e.target.value.toUpperCase() })}
-                maxLength={40}
-                disabled={loading}
-              />
+              <div>
+                <input
+                  className="input"
+                  placeholder="Promo code / Referred by (Optional)"
+                  value={form.referralCode}
+                  onChange={(e) => {
+                    const nextVal = e.target.value.toUpperCase();
+                    setForm({ ...form, referralCode: nextVal });
+                    try {
+                      if (nextVal.trim()) window.sessionStorage.setItem('nexus_ref_code', nextVal.trim());
+                      else window.sessionStorage.removeItem('nexus_ref_code');
+                    } catch {}
+                  }}
+                  maxLength={40}
+                  disabled={loading}
+                />
+                {form.referralCode.trim().length >= 3 && refCheck.status === 'checking' && (
+                  <p className="mt-1.5 px-1 text-xs text-slate-400">Checking code...</p>
+                )}
+                {form.referralCode.trim().length >= 3 && refCheck.status === 'valid' && (
+                  <p className="mt-1.5 px-1 text-xs font-medium text-emerald-400">
+                    {refCheck.data?.label || 'Valid referral code'}
+                    {refCheck.data?.type === 'PLAYER' ? ' — ₹5 welcome claim unlocks after login' : ''}
+                  </p>
+                )}
+                {form.referralCode.trim().length >= 3 && refCheck.status === 'invalid' && (
+                  <p className="mt-1.5 px-1 text-xs text-amber-300">
+                    {refCheck.data?.label || 'Code not found — check App UID, Gaming UID, or Promo Code'}
+                  </p>
+                )}
+              </div>
               <label className="block rounded-xl border border-white/10 bg-bg/80 px-3 py-3 text-sm text-slate-300">
                 Upload game profile screenshot <span className="text-xs text-slate-400">(any image size supported)</span>
                 <input

@@ -6,3 +6,4 @@ export const login = (payload) => api.post('/auth/login', payload).then((r) => r
 export const refreshSession = () => api.post('/auth/refresh').then((r) => r.data);
 export const forgotPassword = (payload) => api.post('/auth/forgot-password', payload).then((r) => r.data);
 export const resetPassword = (payload) => api.post('/auth/reset-password', payload).then((r) => r.data);
+export const checkReferralCode = (code) => api.get('/auth/referral-check', { params: { code } }).then((r) => r.data);

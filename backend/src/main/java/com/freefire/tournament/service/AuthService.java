@@ -25,6 +25,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
 import java.util.Locale;
+import java.util.Map;
+import java.util.Optional;
 
 @Service
 public class AuthService {
@@ -77,13 +79,14 @@ public class AuthService {
 
         String promoCode = request.referralCode() == null ? "" : request.referralCode().trim().toUpperCase(Locale.ROOT);
         if (!promoCode.isBlank()) {
-            boolean isCollabCode = collabInfluencers.findByReferralCodeIgnoreCaseAndActiveTrue(promoCode).isPresent();
-            boolean isPlayerCode = !isCollabCode && users.findByUidIgnoreCase(promoCode)
-                    .filter(ref -> ref.getRole() == Role.USER && ref.isEmailVerified())
-                    .isPresent();
-            if (!isCollabCode && !isPlayerCode) {
-                throw new ApiException(HttpStatus.BAD_REQUEST,
-                        "Invalid or inactive referral code. Leave blank if you do not have one.");
+            var collabOpt = collabInfluencers.findByReferralCodeIgnoreCaseAndActiveTrue(promoCode);
+            if (collabOpt.isPresent()) {
+                promoCode = collabOpt.get().getReferralCode().toUpperCase(Locale.ROOT);
+            } else {
+                User referrer = resolvePlayerReferrer(promoCode)
+                        .orElseThrow(() -> new ApiException(HttpStatus.BAD_REQUEST,
+                                "Invalid or inactive referral code. Leave blank if you do not have one."));
+                promoCode = referrer.getUid().toUpperCase(Locale.ROOT);
             }
         }
 
@@ -156,8 +159,7 @@ public class AuthService {
         boolean createdPlayerReferral = false;
         User referrerAccount = null;
         if (!matchedCollab && pendingPromo != null && !pendingPromo.isBlank()) {
-            referrerAccount = users.findByUidIgnoreCase(pendingPromo)
-                    .filter(ref -> ref.getRole() == Role.USER && ref.isEmailVerified())
+            referrerAccount = resolvePlayerReferrer(pendingPromo)
                     .filter(ref -> !ref.getId().equals(savedUser.getId()))
                     .orElse(null);
             if (referrerAccount != null && !playerReferrals.existsByReferredId(savedUser.getId())) {
@@ -309,5 +311,35 @@ public class AuthService {
 
     public java.util.Map<String, Object> getEmailStatus() {
         return emailService.getStatus();
+    }
+
+    @Transactional(readOnly = true)
+    public Map<String, Object> checkReferralCode(String code) {
+        String clean = code == null ? "" : code.trim().toUpperCase(Locale.ROOT);
+        if (clean.isBlank()) {
+            return Map.of("valid", false, "type", "", "label", "");
+        }
+        var collabOpt = collabInfluencers.findByReferralCodeIgnoreCaseAndActiveTrue(clean);
+        if (collabOpt.isPresent()) {
+            return Map.of("valid", true, "type", "COLLAB", "label", "Promo code verified");
+        }
+        var playerOpt = resolvePlayerReferrer(clean);
+        if (playerOpt.isPresent()) {
+            return Map.of(
+                    "valid", true,
+                    "type", "PLAYER",
+                    "label", "Referred by " + playerOpt.get().getUsername() + " — ₹5 welcome bonus ready!");
+        }
+        return Map.of("valid", false, "type", "", "label", "Code not found — check spelling or leave blank");
+    }
+
+    private Optional<User> resolvePlayerReferrer(String code) {
+        if (code == null || code.isBlank()) {
+            return Optional.empty();
+        }
+        String trimmed = code.trim();
+        return users.findByUidIgnoreCase(trimmed)
+                .or(() -> users.findByGameUidIgnoreCase(trimmed))
+                .filter(ref -> ref.getRole() == Role.USER && ref.isEmailVerified());
     }
 }

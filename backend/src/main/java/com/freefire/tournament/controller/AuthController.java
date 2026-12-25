@@ -51,4 +51,9 @@ public class AuthController {
     public java.util.Map<String, Object> emailStatus() {
         return authService.getEmailStatus();
     }
+
+    @GetMapping("/referral-check")
+    public java.util.Map<String, Object> referralCheck(@RequestParam(required = false) String code) {
+        return authService.checkReferralCode(code);
+    }
 }

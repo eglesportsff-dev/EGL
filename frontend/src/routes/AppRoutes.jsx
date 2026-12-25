@@ -3,38 +3,55 @@ import { Navigate, Route, Routes } from 'react-router-dom';
 import AppLayout from '../layouts/AppLayout.jsx';
 import ProtectedRoute from './ProtectedRoute.jsx';
 
-const Login = lazy(() => import('../pages/Login.jsx'));
-const Register = lazy(() => import('../pages/Register.jsx'));
-const Landing = lazy(() => import('../pages/Landing.jsx'));
-const Dashboard = lazy(() => import('../pages/Dashboard.jsx'));
-const Matches = lazy(() => import('../pages/Matches.jsx'));
-const UpcomingMatches = lazy(() => import('../pages/UpcomingMatches.jsx'));
-const Wallet = lazy(() => import('../pages/Wallet.jsx'));
-const Notifications = lazy(() => import('../pages/Notifications.jsx'));
-const Leaderboard = lazy(() => import('../pages/Leaderboard.jsx'));
-const PointTable = lazy(() => import('../pages/PointTable.jsx'));
-const Profile = lazy(() => import('../pages/Profile.jsx'));
-const HelpCenter = lazy(() => import('../pages/HelpCenter.jsx'));
-const ControllerPanel = lazy(() => import('../pages/ControllerPanel.jsx'));
-const ControllerPendingReview = lazy(() => import('../pages/ControllerPendingReview.jsx'));
-const ControllerTodayReviewed = lazy(() => import('../pages/ControllerTodayReviewed.jsx'));
-const ControllerTotalReviews = lazy(() => import('../pages/ControllerTotalReviews.jsx'));
-const MasterPanel = lazy(() => import('../pages/MasterPanel.jsx'));
-const MasterHelpCenter = lazy(() => import('../pages/MasterHelpCenter.jsx'));
-const AdminPanel = lazy(() => import('../pages/AdminPanel.jsx'));
-const AdminPlayers = lazy(() => import('../pages/AdminPlayers.jsx'));
-const AdminControllers = lazy(() => import('../pages/AdminControllers.jsx'));
-const AdminMasters = lazy(() => import('../pages/AdminMasters.jsx'));
-const MasterDeposits = lazy(() => import('../pages/MasterDeposits.jsx'));
-const MasterWithdraws = lazy(() => import('../pages/MasterWithdraws.jsx'));
-const MasterMatches = lazy(() => import('../pages/MasterMatches.jsx'));
-const MasterControllers = lazy(() => import('../pages/MasterControllers.jsx'));
-const MasterCollabs = lazy(() => import('../pages/MasterCollabs.jsx'));
-const MasterReferrals = lazy(() => import('../pages/MasterReferrals.jsx'));
-const CollabPortal = lazy(() => import('../pages/CollabPortal.jsx'));
-const ReferAndEarn = lazy(() => import('../pages/ReferAndEarn.jsx'));
-const ActivePlayers = lazy(() => import('../pages/ActivePlayers.jsx'));
-const CommunityChat = lazy(() => import('../pages/CommunityChat.jsx'));
+const lazyRetry = (importer) =>
+  lazy(() =>
+    importer().catch((err) => {
+      const reloadedKey = 'nexus_chunk_reload';
+      try {
+        if (!window.sessionStorage.getItem(reloadedKey)) {
+          window.sessionStorage.setItem(reloadedKey, '1');
+          window.location.reload();
+          return new Promise(() => {});
+        }
+      } catch {
+        // Ignore storage errors
+      }
+      throw err;
+    })
+  );
+
+const Login = lazyRetry(() => import('../pages/Login.jsx'));
+const Register = lazyRetry(() => import('../pages/Register.jsx'));
+const Landing = lazyRetry(() => import('../pages/Landing.jsx'));
+const Dashboard = lazyRetry(() => import('../pages/Dashboard.jsx'));
+const Matches = lazyRetry(() => import('../pages/Matches.jsx'));
+const UpcomingMatches = lazyRetry(() => import('../pages/UpcomingMatches.jsx'));
+const Wallet = lazyRetry(() => import('../pages/Wallet.jsx'));
+const Notifications = lazyRetry(() => import('../pages/Notifications.jsx'));
+const Leaderboard = lazyRetry(() => import('../pages/Leaderboard.jsx'));
+const PointTable = lazyRetry(() => import('../pages/PointTable.jsx'));
+const Profile = lazyRetry(() => import('../pages/Profile.jsx'));
+const HelpCenter = lazyRetry(() => import('../pages/HelpCenter.jsx'));
+const ControllerPanel = lazyRetry(() => import('../pages/ControllerPanel.jsx'));
+const ControllerPendingReview = lazyRetry(() => import('../pages/ControllerPendingReview.jsx'));
+const ControllerTodayReviewed = lazyRetry(() => import('../pages/ControllerTodayReviewed.jsx'));
+const ControllerTotalReviews = lazyRetry(() => import('../pages/ControllerTotalReviews.jsx'));
+const MasterPanel = lazyRetry(() => import('../pages/MasterPanel.jsx'));
+const MasterHelpCenter = lazyRetry(() => import('../pages/MasterHelpCenter.jsx'));
+const AdminPanel = lazyRetry(() => import('../pages/AdminPanel.jsx'));
+const AdminPlayers = lazyRetry(() => import('../pages/AdminPlayers.jsx'));
+const AdminControllers = lazyRetry(() => import('../pages/AdminControllers.jsx'));
+const AdminMasters = lazyRetry(() => import('../pages/AdminMasters.jsx'));
+const MasterDeposits = lazyRetry(() => import('../pages/MasterDeposits.jsx'));
+const MasterWithdraws = lazyRetry(() => import('../pages/MasterWithdraws.jsx'));
+const MasterMatches = lazyRetry(() => import('../pages/MasterMatches.jsx'));
+const MasterControllers = lazyRetry(() => import('../pages/MasterControllers.jsx'));
+const MasterCollabs = lazyRetry(() => import('../pages/MasterCollabs.jsx'));
+const MasterReferrals = lazyRetry(() => import('../pages/MasterReferrals.jsx'));
+const CollabPortal = lazyRetry(() => import('../pages/CollabPortal.jsx'));
+const ReferAndEarn = lazyRetry(() => import('../pages/ReferAndEarn.jsx'));
+const ActivePlayers = lazyRetry(() => import('../pages/ActivePlayers.jsx'));
+const CommunityChat = lazyRetry(() => import('../pages/CommunityChat.jsx'));
 
 export default function AppRoutes() {
   return (

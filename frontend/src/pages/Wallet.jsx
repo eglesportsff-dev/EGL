@@ -4,6 +4,7 @@ import Alert from '../components/Alert';
 import { useAuth } from '../context/AuthContext';
 import {
   claimWelcomeReferralBonus,
+  collectAllReferralRewards,
   deposit,
   getDepositQr,
   getMyReferrals,
@@ -21,6 +22,7 @@ export default function Wallet() {
   const [qr, setQr] = useState('');
   const [referralInfo, setReferralInfo] = useState(null);
   const [claimingWelcome, setClaimingWelcome] = useState(false);
+  const [collectingReferrals, setCollectingReferrals] = useState(false);
   const [message, setMessage] = useState('');
 
   useEffect(() => {
@@ -44,6 +46,19 @@ export default function Wallet() {
       setMessage(err.message);
     } finally {
       setClaimingWelcome(false);
+    }
+  };
+
+  const collectRewardsNow = async () => {
+    setCollectingReferrals(true);
+    try {
+      const res = await collectAllReferralRewards();
+      setMessage(res.message);
+      setReferralInfo((curr) => (curr ? { ...curr, collectableAmount: 0 } : curr));
+    } catch (err) {
+      setMessage(err.message);
+    } finally {
+      setCollectingReferrals(false);
     }
   };
 
@@ -98,9 +113,19 @@ export default function Wallet() {
               You have {money(referralInfo.collectableAmount)} in referral rewards ready to collect.
             </p>
           </div>
-          <Link className="btn-primary px-4 py-2 text-xs" to="/refer">
-            Collect in Refer &amp; Earn
-          </Link>
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              className="rounded-xl bg-gold px-4 py-2 text-xs font-black text-bg shadow-lg transition hover:bg-amber-300 disabled:opacity-60"
+              disabled={collectingReferrals}
+              onClick={collectRewardsNow}
+            >
+              {collectingReferrals ? 'Collecting...' : `Collect ${money(referralInfo.collectableAmount)}`}
+            </button>
+            <Link className="btn-ghost px-4 py-2 text-xs" to="/refer">
+              Open Refer &amp; Earn
+            </Link>
+          </div>
         </div>
       )}
 
