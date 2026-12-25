@@ -84,7 +84,7 @@ export default function Dashboard() {
 
   useEffect(() => {
     if (user?.role === 'USER') {
-      getMyReferrals().then((res) => setReferralInfo(res)).catch(() => {});
+      getMyReferrals().then((res) => setReferralInfo(res)).catch(() => { });
     }
   }, [user?.role]);
 
@@ -244,32 +244,29 @@ export default function Dashboard() {
         </section>
       )}
 
-      {/* 1. MOBILE APP STYLE ESPORTS HERO CARD */}
-      <section className="relative overflow-hidden rounded-3xl border border-fire-500/35 bg-gradient-to-b from-[#170F0A] via-[#0E1322] to-[#080B14] p-4 sm:p-6 shadow-glow-fire">
-        <div className="pointer-events-none absolute -right-12 -top-12 h-56 w-56 rounded-full bg-fire-500/15 blur-3xl" />
-        <div className="pointer-events-none absolute -left-12 -bottom-12 h-56 w-56 rounded-full bg-amber-500/10 blur-3xl" />
-
-        <div className="relative flex flex-col justify-between gap-5 lg:flex-row lg:items-center">
-          <div className="flex-1 space-y-3.5">
+      {/* 1. MOBILE APP STYLE ESPORTS HERO CARD (CALM MATTE DESIGN) */}
+      <section className="relative overflow-hidden rounded-3xl border border-white/10 bg-gradient-to-b from-[#131926] via-[#0E1420] to-[#0A0E17] p-4 sm:p-6 shadow-md">
+        <div className="relative flex flex-col justify-between gap-4 lg:flex-row lg:items-center">
+          <div className="flex-1 space-y-3">
             {/* Top Status Row */}
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="inline-flex items-center gap-1.5 rounded-full border border-fire-500/35 bg-fire-500/15 px-3 py-1 text-[10px] sm:text-xs font-black uppercase tracking-wider text-amber-300">
-                <Flame className="h-3.5 w-3.5 text-fire-400" />
-                <span>Free Fire MAX · Official eSports Hub</span>
+              <div className="inline-flex items-center gap-1.5 rounded-full border border-amber-500/25 bg-amber-500/10 px-3 py-1 text-[10px] sm:text-xs font-bold uppercase tracking-wider text-amber-200">
+                <Flame className="h-3.5 w-3.5 text-[#D9651A]" />
+                <span>Free Fire MAX · Official Hub</span>
               </div>
-              <div className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/35 bg-emerald-500/15 px-3 py-1 text-[10px] sm:text-xs font-extrabold uppercase tracking-wider text-emerald-400">
+              <div className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/25 bg-emerald-500/10 px-3 py-1 text-[10px] sm:text-xs font-bold uppercase tracking-wider text-emerald-300">
                 <span className="h-2 w-2 rounded-full bg-emerald-400" />
                 <span>Arena Ready</span>
               </div>
             </div>
 
-            <h1 className="text-2xl sm:text-4xl font-black text-white tracking-tight">
-              Ready for the next <span className="bg-gradient-to-r from-amber-400 via-fire-500 to-red-500 bg-clip-text text-transparent">BOOYAH!</span> ?
+            <h1 className="text-2xl sm:text-3xl font-black text-white tracking-tight">
+              Ready for the next <span className="text-[#EA7121]">BOOYAH!</span> ?
             </h1>
 
             {/* Compact Player Card Pill */}
-            <div className="inline-flex max-w-full items-center gap-3 rounded-2xl border border-fire-500/25 bg-[#130E0E]/90 px-3.5 py-2.5 backdrop-blur-sm">
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-fire-500 to-amber-400 text-sm font-black text-black ring-2 ring-fire-500/40">
+            <div className="inline-flex max-w-full items-center gap-3 rounded-2xl border border-white/10 bg-[#0B0F19] px-3.5 py-2.5">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#D9651A] text-sm font-black text-white">
                 {user?.username?.charAt(0)?.toUpperCase() || 'P'}
               </div>
               <div className="min-w-0">
@@ -279,11 +276,11 @@ export default function Dashboard() {
                     type="button"
                     onClick={copyUidToClipboard}
                     title="Click to copy your Free Fire Game UID"
-                    className="mt-0.5 flex items-center gap-1.5 font-mono text-xs font-bold text-amber-300 transition hover:text-amber-200 active:scale-95"
+                    className="mt-0.5 flex items-center gap-1.5 font-mono text-xs font-semibold text-amber-200 transition hover:text-white active:scale-95"
                   >
                     <span className="font-sans font-normal text-slate-400">FF UID:</span>
                     <span className="truncate">{playerUid}</span>
-                    {copiedUid ? <Check className="h-3.5 w-3.5 text-emerald-400 shrink-0" /> : <Copy className="h-3.5 w-3.5 text-fire-400 shrink-0" />}
+                    {copiedUid ? <Check className="h-3.5 w-3.5 text-emerald-400 shrink-0" /> : <Copy className="h-3.5 w-3.5 text-slate-300 shrink-0" />}
                   </button>
                 )}
               </div>
@@ -293,27 +290,27 @@ export default function Dashboard() {
             <div className="grid grid-cols-2 gap-2.5 sm:gap-3 pt-1 max-w-xl">
               <Link
                 to="/matches"
-                className="flex items-center gap-2.5 rounded-2xl bg-gradient-to-r from-[#FF5514] to-[#FF7B1C] px-3.5 py-3 text-white shadow-glow-fire transition hover:brightness-110 active:scale-95"
+                className="flex items-center gap-2.5 rounded-2xl bg-[#D9651A] hover:bg-[#E56E22] px-3.5 py-3 text-white shadow-sm transition active:scale-95"
               >
-                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-white/15">
+                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-black/20">
                   <Play className="h-4 w-4 fill-current" />
                 </div>
                 <div className="min-w-0">
                   <p className="truncate text-xs sm:text-sm font-black uppercase tracking-wide">JOIN MATCHES</p>
-                  <p className="truncate text-[10px] sm:text-xs font-medium text-white/85">Active tournaments</p>
+                  <p className="truncate text-[10px] sm:text-xs font-medium text-white/85">Open rooms</p>
                 </div>
               </Link>
 
               <Link
                 to="/upcoming-matches"
-                className="flex items-center gap-2.5 rounded-2xl border border-white/10 bg-[#121829] px-3.5 py-3 text-slate-200 transition hover:border-fire-500/40 hover:bg-[#171F35] active:scale-95"
+                className="flex items-center gap-2.5 rounded-2xl border border-white/10 bg-[#121826] px-3.5 py-3 text-slate-200 transition hover:border-white/25 hover:bg-[#161F31] active:scale-95"
               >
                 <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-white/5 border border-white/10">
                   <Calendar className="h-4 w-4 text-slate-300" />
                 </div>
                 <div className="min-w-0">
                   <p className="truncate text-xs sm:text-sm font-bold text-white">Upcoming Matches</p>
-                  <p className="truncate text-[10px] sm:text-xs font-semibold text-fire-400">Room ID &amp; schedule</p>
+                  <p className="truncate text-[10px] sm:text-xs font-medium text-amber-200/80">Room ID &amp; schedule</p>
                 </div>
               </Link>
             </div>
@@ -321,14 +318,14 @@ export default function Dashboard() {
 
           {/* Desktop Emblem Thumbnail */}
           <div className="hidden lg:flex shrink-0 items-center justify-center">
-            <div className="relative h-36 w-36 overflow-hidden rounded-2xl border-2 border-fire-500/50 shadow-glow-fire">
+            <div className="relative h-36 w-36 overflow-hidden rounded-2xl border border-white/15 shadow-md">
               <img
                 src={ffChampions}
                 alt="Free Fire Champions"
                 className="h-full w-full object-cover object-top"
               />
               <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent" />
-              <span className="absolute bottom-2 inset-x-0 text-center text-[10px] font-black uppercase tracking-wider text-amber-300">
+              <span className="absolute bottom-2 inset-x-0 text-center text-[10px] font-bold uppercase tracking-wider text-amber-200">
                 TOP SURVIVOR
               </span>
             </div>
@@ -340,26 +337,26 @@ export default function Dashboard() {
       <section className="grid grid-cols-2 gap-2.5 sm:gap-3.5">
         <Link
           to="/matches"
-          className="flex items-center gap-3 rounded-2xl border border-white/10 bg-[#0D1322]/90 p-3.5 sm:p-4 transition hover:border-fire-500/40 hover:bg-[#11192D] active:scale-[0.98]"
+          className="flex items-center gap-3 rounded-2xl border border-white/10 bg-[#101624] p-3.5 sm:p-4 transition hover:border-white/25 active:scale-[0.98]"
         >
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-fire-500/35 bg-fire-500/15">
-            <Swords className="h-5 w-5 text-fire-400" />
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-[#D9651A]/15">
+            <Swords className="h-5 w-5 text-[#EA7121]" />
           </div>
           <div className="min-w-0">
-            <p className="truncate text-sm font-extrabold text-white">Matches</p>
+            <p className="truncate text-sm font-bold text-white">Matches</p>
             <p className="truncate text-[11px] text-slate-400">Join &amp; Play</p>
           </div>
         </Link>
 
         <Link
           to="/leaderboard"
-          className="flex items-center gap-3 rounded-2xl border border-white/10 bg-[#0D1322]/90 p-3.5 sm:p-4 transition hover:border-yellow-400/40 hover:bg-[#11192D] active:scale-[0.98]"
+          className="flex items-center gap-3 rounded-2xl border border-white/10 bg-[#101624] p-3.5 sm:p-4 transition hover:border-white/25 active:scale-[0.98]"
         >
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-yellow-400/35 bg-yellow-400/15">
-            <Trophy className="h-5 w-5 text-yellow-400" />
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-amber-400/20 bg-amber-400/10">
+            <Trophy className="h-5 w-5 text-amber-300" />
           </div>
           <div className="min-w-0">
-            <p className="truncate text-sm font-extrabold text-white">Leaderboard</p>
+            <p className="truncate text-sm font-bold text-white">Leaderboard</p>
             <p className="truncate text-[11px] text-slate-400">
               {data.teamRank ? `Rank #${data.teamRank}` : 'Top Standings'}
             </p>
@@ -368,43 +365,43 @@ export default function Dashboard() {
 
         <Link
           to="/community-chat"
-          className="flex items-center gap-3 rounded-2xl border border-white/10 bg-[#0D1322]/90 p-3.5 sm:p-4 transition hover:border-emerald-400/40 hover:bg-[#11192D] active:scale-[0.98]"
+          className="flex items-center gap-3 rounded-2xl border border-white/10 bg-[#101624] p-3.5 sm:p-4 transition hover:border-white/25 active:scale-[0.98]"
         >
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-emerald-400/35 bg-emerald-400/15">
-            <MessageSquare className="h-5 w-5 text-emerald-400" />
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-emerald-400/20 bg-emerald-400/10">
+            <MessageSquare className="h-5 w-5 text-emerald-300" />
           </div>
           <div className="min-w-0">
-            <p className="truncate text-sm font-extrabold text-white">Community Chat</p>
+            <p className="truncate text-sm font-bold text-white">Community Chat</p>
             <p className="truncate text-[11px] text-slate-400">Squad &amp; Live Polls</p>
           </div>
         </Link>
 
         <Link
           to="/refer"
-          className="flex items-center gap-3 rounded-2xl border border-white/10 bg-[#0D1322]/90 p-3.5 sm:p-4 transition hover:border-amber-400/40 hover:bg-[#11192D] active:scale-[0.98]"
+          className="flex items-center gap-3 rounded-2xl border border-white/10 bg-[#101624] p-3.5 sm:p-4 transition hover:border-white/25 active:scale-[0.98]"
         >
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-amber-400/35 bg-amber-400/15">
-            <Gift className="h-5 w-5 text-amber-400" />
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-amber-400/20 bg-amber-400/10">
+            <Gift className="h-5 w-5 text-amber-300" />
           </div>
           <div className="min-w-0">
-            <p className="truncate text-sm font-extrabold text-white">Refer &amp; Earn</p>
+            <p className="truncate text-sm font-bold text-white">Refer &amp; Earn</p>
             <p className="truncate text-[11px] text-slate-400">Win ₹5 – ₹500</p>
           </div>
         </Link>
       </section>
 
       {/* 3. MY WALLET & WINNINGS UNIFIED PANEL */}
-      <section className="rounded-3xl border border-white/10 bg-[#0D1322]/90 p-4 sm:p-5 space-y-3.5">
+      <section className="rounded-3xl border border-white/10 bg-[#101624] p-4 sm:p-5 space-y-3">
         <p className="text-xs font-extrabold uppercase tracking-wider text-slate-400">
           My Wallet &amp; Winnings
         </p>
 
         <div className="grid grid-cols-2 gap-2.5 sm:gap-4">
           {/* Wallet Balance Sub-card */}
-          <div className="flex flex-col justify-between gap-3 rounded-2xl border border-white/10 bg-[#12192B] p-3 sm:p-4">
+          <div className="flex flex-col justify-between gap-3 rounded-2xl border border-white/10 bg-[#0B0F19] p-3 sm:p-4">
             <div>
               <p className="text-[11px] sm:text-xs font-bold text-slate-300">Wallet Balance</p>
-              <p className="mt-1.5 font-mono text-2xl sm:text-3xl font-black tracking-tight text-[#FF7B1C]">
+              <p className="mt-1.5 font-mono text-2xl sm:text-3xl font-black tracking-tight text-amber-300">
                 {money(data.wallet.walletBalance)}
               </p>
               <p className="mt-1 text-[10px] sm:text-xs text-slate-400 leading-snug">
@@ -413,21 +410,21 @@ export default function Dashboard() {
             </div>
             <Link
               to="/wallet"
-              className="inline-flex w-full items-center justify-center gap-1 rounded-xl bg-gradient-to-r from-[#FF5514] to-[#FF7B1C] px-2.5 py-2 text-[11px] sm:text-xs font-black text-white shadow-glow-fire transition hover:brightness-110 active:scale-95"
+              className="inline-flex w-full items-center justify-center gap-1 rounded-xl bg-[#D9651A] hover:bg-[#E56E22] px-2.5 py-2 text-[11px] sm:text-xs font-bold text-white shadow-sm transition active:scale-95"
             >
               <span>+ Add Cash</span>
             </Link>
           </div>
 
           {/* Winning Points Sub-card */}
-          <div className="relative flex flex-col justify-between gap-3 rounded-2xl border border-amber-400/35 bg-gradient-to-br from-[#1C1712] to-[#111524] p-3 sm:p-4">
-            <span className="hidden sm:flex absolute right-3 top-3 h-8 w-8 items-center justify-center rounded-full border border-amber-400/40 bg-amber-400/20 text-[10px] font-black text-amber-300">
+          <div className="relative flex flex-col justify-between gap-3 rounded-2xl border border-amber-400/25 bg-[#121723] p-3 sm:p-4">
+            <span className="hidden sm:flex absolute right-3 top-3 h-8 w-8 items-center justify-center rounded-full border border-amber-400/25 bg-amber-400/10 text-[10px] font-black text-amber-200">
               PTS
             </span>
             <div>
               <p className="text-[11px] sm:text-xs font-bold text-slate-300">Winning Points</p>
-              <p className="mt-1.5 flex items-center gap-1.5 font-mono text-xl sm:text-3xl font-black tracking-tight text-amber-300">
-                <Trophy className="h-4 w-4 sm:h-5 sm:w-5 shrink-0 text-amber-400" />
+              <p className="mt-1.5 flex items-center gap-1.5 font-mono text-xl sm:text-3xl font-black tracking-tight text-amber-200">
+                <Trophy className="h-4 w-4 sm:h-5 sm:w-5 shrink-0 text-amber-300" />
                 <span>{Math.round(Number(data.wallet.winningPoints || 0))} PTS</span>
               </p>
               <p className="mt-1 text-[10px] sm:text-xs text-slate-400 leading-snug">
@@ -436,7 +433,7 @@ export default function Dashboard() {
             </div>
             <Link
               to="/wallet"
-              className="inline-flex w-full items-center justify-center gap-1 rounded-xl border border-amber-400/40 bg-amber-400/15 px-2.5 py-2 text-[11px] sm:text-xs font-bold text-amber-200 transition hover:bg-amber-400/25 active:scale-95"
+              className="inline-flex w-full items-center justify-center gap-1 rounded-xl border border-amber-400/30 bg-amber-400/10 px-2.5 py-2 text-[11px] sm:text-xs font-bold text-amber-200 transition hover:bg-amber-400/20 active:scale-95"
             >
               <span>Redeem / Withdraw</span>
               <ArrowUpRight className="h-3 w-3 shrink-0" />
@@ -445,7 +442,7 @@ export default function Dashboard() {
         </div>
 
         {/* Bottom Championship Status Strip */}
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-500/20 bg-[#081217] px-3.5 py-2.5 text-xs">
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-500/20 bg-[#0A1118] px-3.5 py-2.5 text-xs">
           <div className="flex items-center gap-2">
             <span className="text-slate-300 font-semibold">Championship Status:</span>
             <span className={`font-black ${data.qualificationStatus === 'Q' ? 'text-amber-300' : 'text-emerald-400'}`}>

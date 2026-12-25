@@ -190,21 +190,25 @@ export default function CommunityChat() {
   };
 
   return (
-    <div className="space-y-5">
-      {/* Banner */}
-      <section className="panel bg-gradient-to-r from-primary/20 via-card to-bg">
-        <p className="text-sm font-bold text-gold">Community Hub</p>
-        <h1 className="mt-2 text-3xl font-black">Lobby & Discussions</h1>
-        <p className="mt-2 text-sm text-secondary">
-          Chat with online players, take polls, or view profiles by clicking on player names.
-        </p>
+    <div className="flex-1 flex flex-col gap-3 min-h-0">
+      {/* Compact Header */}
+      <section className="shrink-0 rounded-2xl border border-white/10 bg-[#101624] px-4 py-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <p className="text-[11px] font-bold uppercase tracking-wider text-amber-200">Community Hub</p>
+            <h1 className="text-lg sm:text-2xl font-black text-white">Lobby &amp; Discussions</h1>
+          </div>
+          <p className="hidden sm:block text-xs text-secondary">
+            Tap any player name to inspect their profile.
+          </p>
+        </div>
       </section>
 
       {alert && <Alert type="error">{alert}</Alert>}
 
-      <div className="flex flex-col gap-5">
-        {/* POLLS SECTION (ON TOP) */}
-        <div className="panel border border-white/10 bg-card space-y-4 h-[280px] flex flex-col">
+      <div className="flex-1 flex flex-col gap-3 min-h-0">
+        {/* POLLS SECTION (COMPACT WHEN POLLS EXIST) */}
+        <div className="shrink-0 panel border border-white/10 bg-[#101624] space-y-2.5 max-h-48 sm:max-h-60 flex flex-col">
           <div className="flex justify-between items-center pb-3 border-b border-white/10">
             <h2 className="font-black text-white flex items-center gap-2">
               <span className="text-gold">🗳️</span> Community Polls
@@ -290,8 +294,8 @@ export default function CommunityChat() {
           </div>
         </div>
 
-        {/* CHAT BOX CONTAINER (ON BOTTOM) */}
-        <div className="panel border border-white/10 bg-card flex flex-col h-[480px] relative">
+        {/* CHAT BOX CONTAINER (FLEX-FIT ABOVE BOTTOM BAR) */}
+        <div className="flex-1 min-h-[300px] sm:min-h-[440px] panel border border-white/10 bg-[#101624] flex flex-col relative">
           
           {/* Header containing title */}
           <div className="flex justify-between items-center pb-3 border-b border-white/10">

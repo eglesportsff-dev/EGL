@@ -8,30 +8,14 @@ import { getMatches, getControllerMatches, joinMatch, validateTeamJoin, joinTeam
 import { when } from '../utils/format';
 
 
-const groups = {
-  ALL: ['BR_SQUAD', 'BR_DUO', 'BR_SOLO', 'CS_SQUAD', 'LONE_WOLF_1V1', 'LONE_WOLF_2V2'],
-  CLASH_SQUAD: ['CS_SQUAD'],
-  LONE_WOLF: ['LONE_WOLF_1V1', 'LONE_WOLF_2V2'],
-  BATTLE_ROYALE: ['BR_SQUAD', 'BR_DUO', 'BR_SOLO'],
-};
-
-const variantLabels = {
-  BR_SOLO: 'BR Solo',
-  BR_DUO: 'BR Duo',
-  BR_SQUAD: 'BR Squad',
-  CS_SQUAD: 'CS 4v4',
-  LONE_WOLF_1V1: 'LW 1v1',
-  LONE_WOLF_2V2: 'LW 2v2',
-};
+const modeTabs = [
+  ['ALL', 'All Matches'],
+  ['CLASH_SQUAD', 'Clash Squad'],
+  ['LONE_WOLF', 'Lone Wolf'],
+  ['BATTLE_ROYALE', 'BR Full Map'],
+];
 
 const isMatchOpen = (match) => Boolean(match?.registrationOpen) && Number(match?.seatsLeft || 0) > 0;
-
-const labels = {
-  ALL: 'All Matches',
-  CLASH_SQUAD: 'Clash Squad',
-  LONE_WOLF: 'Lone Wolf',
-  BATTLE_ROYALE: 'BR Full Map',
-};
 
 const resultPositions = [
   { key: 'firstUid', label: '1st' },
@@ -125,7 +109,6 @@ export default function Matches() {
   const auth = useAuth();
   const user = auth?.user;
   const [type, setType] = useState('ALL');
-  const [variant, setVariant] = useState('');
   const [openPage, setOpenPage] = useState(0);
   const [showAllMode, setShowAllMode] = useState(false);
   const [notice, setNotice] = useState('');
@@ -163,29 +146,25 @@ export default function Matches() {
   const { data = [], loading, error, refresh } = useAsync(() => (isController ? getControllerMatches() : getMatches()), [isController]);
   const scheduledMatches = Array.isArray(data) ? data : [];
 
-  const sortedByModeAndVariant = useMemo(() => {
-    const filtered = scheduledMatches.filter((m) => {
-      const matchesMode = type === 'ALL' ? true : m.gameType === type;
-      const matchesVariant = !variant || m.variant === variant;
-      return matchesMode && matchesVariant;
-    });
+  const sortedByMode = useMemo(() => {
+    const filtered = scheduledMatches.filter((m) => (type === 'ALL' ? true : m.gameType === type));
     return [...filtered].sort((a, b) => Number(isMatchOpen(b)) - Number(isMatchOpen(a)));
-  }, [scheduledMatches, type, variant]);
+  }, [scheduledMatches, type]);
 
-  const isDefaultFourOpenView = !isController && type === 'ALL' && !variant && !showAllMode;
-  const openMatchesAllVariants = useMemo(
-    () => sortedByModeAndVariant.filter(isMatchOpen),
-    [sortedByModeAndVariant]
+  const isDefaultFourOpenView = !isController && type === 'ALL' && !showAllMode;
+  const openMatchesAllModes = useMemo(
+    () => sortedByMode.filter(isMatchOpen),
+    [sortedByMode]
   );
-  const openTotalPages = Math.max(1, Math.ceil(openMatchesAllVariants.length / 4));
+  const openTotalPages = Math.max(1, Math.ceil(openMatchesAllModes.length / 4));
   const safeOpenPage = Math.min(openPage, openTotalPages - 1);
 
   const matches = useMemo(() => {
     if (isDefaultFourOpenView) {
-      return openMatchesAllVariants.slice(safeOpenPage * 4, safeOpenPage * 4 + 4);
+      return openMatchesAllModes.slice(safeOpenPage * 4, safeOpenPage * 4 + 4);
     }
-    return sortedByModeAndVariant;
-  }, [isDefaultFourOpenView, openMatchesAllVariants, safeOpenPage, sortedByModeAndVariant]);
+    return sortedByMode;
+  }, [isDefaultFourOpenView, openMatchesAllModes, safeOpenPage, sortedByMode]);
   const participantByUid = useMemo(() => new Map(participants.map((participant) => [participant.uid, participant])), [participants]);
 
   const resetJoinModal = () => {
@@ -574,81 +553,51 @@ export default function Matches() {
   const registeredRows = selectedParticipantsMatch ? participants.slice(participantsPage * 8, participantsPage * 8 + 8) : [];
   const registeredTotalPages = selectedParticipantsMatch ? Math.ceil(participants.length / 8) : 0;
 
+  const activeModeLabel = modeTabs.find(([k]) => k === type)?.[1] || 'All Matches';
+  const fillScreenFourGrid = !isController && matches.length > 0 && matches.length <= 4;
+
   return (
-    <main className={user ? 'space-y-4 text-white' : 'hero-grid min-h-screen bg-bg px-3.5 py-5 text-white'}>
-      <div className="mx-auto max-w-4xl space-y-3">
-        <section className="space-y-2">
+    <main className={user ? 'flex-1 flex flex-col text-white min-h-0' : 'hero-grid min-h-screen bg-bg px-3 py-4 text-white flex flex-col'}>
+      <div className="mx-auto w-full max-w-5xl flex-1 flex flex-col gap-2.5 sm:gap-3.5 min-h-0">
+        <section className="shrink-0 space-y-2">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
-              <p className="text-[11px] font-extrabold uppercase tracking-[0.2em] text-slate-400">
-                {isController ? `Controller · All Matches (${matches.length})` : isDefaultFourOpenView ? `Open Matches (${openMatchesAllVariants.length})` : `${labels[type]} (${matches.length})`}
+              <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-slate-400">
+                {isController ? `Controller · All Matches (${matches.length})` : isDefaultFourOpenView ? `Open Matches (${openMatchesAllModes.length})` : `${activeModeLabel} (${matches.length})`}
               </p>
-              {!isController && type === 'ALL' && !variant && (
+              {!isController && type === 'ALL' && (
                 <button
                   type="button"
                   onClick={() => {
                     setShowAllMode((prev) => !prev);
                     setOpenPage(0);
                   }}
-                  className="rounded-full border border-white/15 bg-white/5 px-2.5 py-0.5 text-[10px] font-bold text-amber-300 hover:border-fire-500/40"
+                  className="rounded-full border border-white/15 bg-white/5 px-2.5 py-0.5 text-[10px] font-semibold text-amber-200 hover:border-white/30"
                 >
-                  {showAllMode ? 'Show 4 Open Only' : `Show All (${sortedByModeAndVariant.length})`}
+                  {showAllMode ? 'Show 4 Open Only' : `Show All (${sortedByMode.length})`}
                 </button>
               )}
             </div>
             {!user && <Link className="btn-primary px-3.5 py-1.5 text-xs" to="/login">Player Login</Link>}
           </div>
 
-          <div className="flex w-full flex-wrap items-center gap-1.5 sm:gap-2">
-            {Object.keys(groups).map((g) => (
+          {/* ONLY 4 CLEAN DECENT MODE TABS - NO VARIANTS CLUTTER */}
+          <div className="flex w-full items-center gap-1.5 sm:gap-2 overflow-x-auto pb-0.5">
+            {modeTabs.map(([g, label]) => (
               <button
                 key={g}
                 type="button"
                 onClick={() => {
                   setType(g);
-                  setVariant('');
                   setOpenPage(0);
                   setShowAllMode(false);
                 }}
-                className={`rounded-full px-3 py-1.5 text-[11px] sm:text-xs font-extrabold transition-all sm:px-4 ${type === g
-                  ? 'bg-gradient-to-r from-[#FF5514] to-[#FF7B1C] text-white shadow-glow-fire'
-                  : 'border border-white/15 bg-white/5 text-slate-300 hover:border-fire-500/40 hover:text-white'
+                className={`shrink-0 rounded-full px-3.5 py-1.5 text-xs font-bold transition-all ${type === g
+                  ? 'bg-[#D9651A] text-white border border-[#D9651A]'
+                  : 'border border-white/15 bg-[#101624] text-slate-300 hover:border-white/30 hover:text-white'
                   }`}
               >
-                {labels[g]}
-              </button>
-            ))}
-          </div>
-
-          {/* ALL VARIANTS FILTER STRIP (switches to show all matches when picked) */}
-          <div className="flex w-full items-center gap-1.5 overflow-x-auto pb-0.5">
-            <button
-              type="button"
-              onClick={() => {
-                setVariant('');
-                setOpenPage(0);
-              }}
-              className={`shrink-0 rounded-full px-2.5 py-1 text-[10px] sm:text-[11px] font-bold transition ${!variant
-                ? 'bg-white/15 text-amber-300 border border-amber-400/40'
-                : 'border border-white/10 bg-white/5 text-slate-400 hover:text-white'
-                }`}
-            >
-              All Variants
-            </button>
-            {groups[type].map((v) => (
-              <button
-                key={v}
-                type="button"
-                onClick={() => {
-                  setVariant(v);
-                  setOpenPage(0);
-                }}
-                className={`shrink-0 rounded-full px-2.5 py-1 text-[10px] sm:text-[11px] font-bold transition ${variant === v
-                  ? 'bg-white/15 text-amber-300 border border-amber-400/40'
-                  : 'border border-white/10 bg-white/5 text-slate-400 hover:text-white'
-                  }`}
-              >
-                {variantLabels[v] || v.replaceAll('_', ' ')}
+                {label}
               </button>
             ))}
           </div>
@@ -660,8 +609,12 @@ export default function Matches() {
         {loading ? (
           <section className="panel text-center text-secondary">Loading scheduled matches...</section>
         ) : matches.length > 0 ? (
-          <div className="space-y-3">
-            <section className="grid grid-cols-2 gap-2 sm:gap-3.5">
+          <div className="flex-1 flex flex-col gap-2.5 min-h-0">
+            <section
+              className={`grid grid-cols-2 gap-2.5 sm:gap-4 ${
+                fillScreenFourGrid ? 'flex-1 auto-rows-fr min-h-[540px] sm:min-h-[560px]' : ''
+              }`}
+            >
               {matches.map((match) => (
                 <MatchCard
                   key={match.id}
@@ -670,7 +623,7 @@ export default function Matches() {
                   onProgressClick={isController ? openParticipantsViewer : undefined}
                   detailsContent={isController ? <ControllerRoomDetails match={match} /> : undefined}
                   footerContent={isController ? (
-                    <div className="mt-3 grid gap-2">
+                    <div className="mt-2 grid gap-2">
                       <button className="btn-primary w-full py-2 text-xs" type="button" onClick={() => openRoomEditor(match)}>
                         Room ID & Password
                       </button>
@@ -693,8 +646,8 @@ export default function Matches() {
               ))}
             </section>
 
-            {isDefaultFourOpenView && openMatchesAllVariants.length > 4 && (
-              <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-white/10 bg-bg/70 px-3 py-2 text-xs text-slate-300">
+            {isDefaultFourOpenView && openMatchesAllModes.length > 4 && (
+              <div className="shrink-0 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-white/10 bg-[#101624] px-3 py-2 text-xs text-slate-300">
                 <button
                   type="button"
                   className="btn-ghost px-3 py-1 text-xs"
@@ -704,7 +657,7 @@ export default function Matches() {
                   Prev 4
                 </button>
                 <span className="font-semibold">
-                  Screen {safeOpenPage + 1} / {openTotalPages} · {openMatchesAllVariants.length} Open
+                  Screen {safeOpenPage + 1} / {openTotalPages} · {openMatchesAllModes.length} Open
                 </span>
                 <button
                   type="button"
@@ -723,14 +676,14 @@ export default function Matches() {
               {isDefaultFourOpenView ? 'No open matches right now' : 'Matches will be live soon'}
             </p>
             <p className="mx-auto max-w-xl text-xs sm:text-sm leading-6 text-secondary">
-              {isDefaultFourOpenView && sortedByModeAndVariant.length > 0
+              {isDefaultFourOpenView && sortedByMode.length > 0
                 ? 'All currently scheduled rooms are closed or full. Switch mode tabs or view all matches below.'
-                : 'Once a Controller schedules a match, it will appear here as a card under All Matches, Clash Squad, Lone Wolf, or BR Full Map.'}
+                : 'Once a Controller schedules a match, it will appear here under All Matches, Clash Squad, Lone Wolf, or BR Full Map.'}
             </p>
             <div className="flex flex-wrap justify-center gap-2 pt-1">
-              {isDefaultFourOpenView && sortedByModeAndVariant.length > 0 && (
-                <button className="btn-primary px-4 py-2 text-xs font-black" type="button" onClick={() => setShowAllMode(true)}>
-                  Show All Matches ({sortedByModeAndVariant.length})
+              {isDefaultFourOpenView && sortedByMode.length > 0 && (
+                <button className="btn-primary px-4 py-2 text-xs font-bold" type="button" onClick={() => setShowAllMode(true)}>
+                  Show All Matches ({sortedByMode.length})
                 </button>
               )}
               {user && ['CONTROLLER', 'MASTER_CONTROLLER', 'ADMIN'].includes(user.role) && (

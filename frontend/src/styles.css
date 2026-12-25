@@ -46,15 +46,15 @@ body {
 
 @layer components {
   .panel {
-    @apply rounded-xl2 border border-white/10 bg-card/90 p-4 shadow-glow;
+    @apply rounded-xl2 border border-white/10 bg-[#101624] p-4 shadow-md;
   }
 
   .panel-esports {
-    @apply rounded-xl2 border border-white/10 bg-gradient-to-b from-[#0F172A]/90 to-[#0A0E1A]/95 p-5 shadow-glow-card backdrop-blur-md transition-all duration-300;
+    @apply rounded-xl2 border border-white/10 bg-[#101624] p-5 shadow-md transition-all duration-300;
   }
 
   .panel-fire {
-    @apply rounded-xl2 border border-fire-500/30 bg-gradient-to-br from-[#1A0F0A]/90 via-[#0F1424]/90 to-[#0A0E1A]/95 p-5 shadow-glow-fire backdrop-blur-md;
+    @apply rounded-xl2 border border-white/12 bg-[#121826] p-5 shadow-md;
   }
 
   .btn {
@@ -62,23 +62,23 @@ body {
   }
 
   .btn-primary {
-    @apply btn bg-primary text-white shadow-glow hover:bg-violet-500;
+    @apply btn bg-primary text-white shadow-sm hover:bg-violet-500;
   }
 
   .btn-fire {
-    @apply btn bg-gradient-to-r from-amber-500 via-fire-500 to-red-600 text-white font-black tracking-wide shadow-glow-fire hover:brightness-110 active:scale-[0.98];
+    @apply btn bg-[#D9651A] text-white font-bold tracking-wide shadow-sm hover:bg-[#E56E22] active:bg-[#C25713] active:scale-[0.98];
   }
 
   .btn-booyah {
-    @apply btn bg-gradient-to-r from-yellow-400 via-booyah-500 to-amber-500 text-slate-950 font-black tracking-wide shadow-glow-booyah hover:brightness-110 active:scale-[0.98];
+    @apply btn bg-[#C98A1B] text-slate-950 font-black tracking-wide shadow-sm hover:bg-[#DDA02C] active:scale-[0.98];
   }
 
   .btn-cyber {
-    @apply btn bg-gradient-to-r from-cyan-500 to-blue-600 text-white font-bold tracking-wide shadow-glow-cyber hover:brightness-110 active:scale-[0.98];
+    @apply btn bg-[#0E7490] text-white font-bold tracking-wide shadow-sm hover:bg-[#0891B2] active:scale-[0.98];
   }
 
   .btn-app {
-    @apply btn bg-gradient-to-r from-emerald-400 via-green-400 to-cyan-400 text-slate-950 font-black tracking-wide ring-2 ring-emerald-200/70 shadow-[0_0_24px_rgba(52,211,153,0.65)] hover:brightness-110 hover:scale-[1.03] active:scale-95;
+    @apply btn bg-emerald-500 text-slate-950 font-bold tracking-wide hover:bg-emerald-400 active:scale-95;
   }
 
   .btn-ghost {
@@ -126,11 +126,15 @@ body {
     min-width: 0;
   }
 
-  .min-h-screen.bg-arena.lg\:grid {
-    display: block;
+  .app-shell-root {
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+    height: 100dvh;
+    overflow: hidden;
   }
 
-  .min-h-screen.bg-arena.lg\:grid > aside.lg\:block {
+  .app-shell-root > aside.lg\:block {
     display: none !important;
   }
 
@@ -218,8 +222,8 @@ body {
   }
 
   header > div {
-    min-height: 64px;
-    padding: 0.75rem;
+    min-height: 56px;
+    padding: 0.5rem 0.75rem;
   }
 
   header img {
@@ -231,23 +235,26 @@ body {
   }
 
   main.hero-grid {
-    padding: 1rem 0.875rem;
-    min-height: calc(100vh - 64px);
+    padding: 0.75rem;
+    min-height: 0;
   }
 
   .panel {
     width: 100%;
-    padding: 1rem;
+    padding: 0.875rem;
   }
 
   .btn,
   .btn-primary,
   .btn-ghost,
-  button,
   a.btn,
   a.btn-primary,
   a.btn-ghost {
-    min-height: 44px;
+    min-height: 40px;
+    touch-action: manipulation;
+  }
+
+  button {
     touch-action: manipulation;
   }
 

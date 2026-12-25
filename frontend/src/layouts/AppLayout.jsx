@@ -99,6 +99,28 @@ export default function AppLayout() {
   const navigate = useNavigate();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [promptDismissed, setPromptDismissed] = useState(false);
+  const [keyboardOpen, setKeyboardOpen] = useState(false);
+
+  useEffect(() => {
+    const isInputTarget = (el) =>
+      el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT');
+    const onFocusIn = (e) => {
+      if (isInputTarget(e.target)) setKeyboardOpen(true);
+    };
+    const onFocusOut = () => {
+      window.setTimeout(() => {
+        if (!isInputTarget(document.activeElement)) {
+          setKeyboardOpen(false);
+        }
+      }, 120);
+    };
+    document.addEventListener('focusin', onFocusIn);
+    document.addEventListener('focusout', onFocusOut);
+    return () => {
+      document.removeEventListener('focusin', onFocusIn);
+      document.removeEventListener('focusout', onFocusOut);
+    };
+  }, []);
   const visibleNav = user?.role === 'INFLUENCER'
     ? [['Collab Analytics', '/collab']]
     : user?.role === 'ADMIN'
@@ -184,7 +206,7 @@ export default function AppLayout() {
   );
 
   return (
-    <div className="min-h-screen bg-arena lg:grid lg:grid-cols-[16rem_1fr]">
+    <div className="app-shell-root bg-[#080B14] lg:min-h-screen lg:grid lg:grid-cols-[16rem_1fr]">
       <aside className="sticky top-0 hidden h-screen overflow-y-auto border-r border-white/10 bg-[#080B14]/95 px-4 py-5 backdrop-blur-md lg:block">
         {navContent}
       </aside>
@@ -207,22 +229,22 @@ export default function AppLayout() {
         </aside>
       </div>
 
-      <div className="min-w-0">
-        <header className="sticky top-0 z-20 border-b border-white/10 bg-[#080B14]/90 backdrop-blur-md">
-          <div className="flex items-center justify-between gap-3 px-4 py-3 sm:px-6">
-            <button className="btn-ghost h-10 w-10 p-0 lg:hidden" type="button" aria-label="Open navigation menu" onClick={() => setSidebarOpen(true)}>
+      <div className="min-w-0 flex-1 min-h-0 flex flex-col overflow-hidden lg:block lg:overflow-visible">
+        <header className="shrink-0 sticky top-0 z-20 border-b border-white/10 bg-[#0B0F19]/95 backdrop-blur-md">
+          <div className="flex items-center justify-between gap-2 px-3 py-2.5 sm:px-6 sm:py-3">
+            <button className="btn-ghost h-9 w-9 p-0 lg:hidden" type="button" aria-label="Open navigation menu" onClick={() => setSidebarOpen(true)}>
               <MenuIcon />
             </button>
             <div className="flex min-w-0 flex-1 items-center gap-2 font-black text-white lg:hidden">
-              <img className="h-8 w-8 rounded-lg object-cover ring-1 ring-fire-500/40" src={logo} alt="Nexus eSports" />
-              <span className="truncate">Nexus <span className="text-fire-500">eSports</span></span>
+              <img className="h-7 w-7 rounded-lg object-cover ring-1 ring-white/20" src={logo} alt="Nexus eSports" />
+              <span className="truncate text-sm">Nexus <span className="text-[#EA7121]">eSports</span></span>
             </div>
 
             {/* Desktop Center Live Badge */}
-            <div className="hidden lg:flex items-center gap-2 rounded-full border border-fire-500/25 bg-fire-500/10 px-3.5 py-1 text-xs font-bold text-slate-300">
-              <span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse" />
+            <div className="hidden lg:flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-3.5 py-1 text-xs font-bold text-slate-300">
+              <span className="h-2 w-2 rounded-full bg-emerald-400" />
               <span className="tracking-wide">FREE FIRE eSPORTS CIRCUIT</span>
-              <span className="text-fire-400 font-black">• LIVE</span>
+              <span className="text-[#EA7121] font-black">• LIVE</span>
             </div>
 
             <div className="flex flex-1 items-center justify-end gap-2 sm:gap-3 text-xs text-slate-300">
@@ -231,7 +253,7 @@ export default function AppLayout() {
                   href={APK_DOWNLOAD_URL}
                   download="Nexus-eSports.apk"
                   title="Download Nexus eSports Android App"
-                  className="btn-app gap-1.5 px-3 py-1.5 text-xs"
+                  className="btn-app gap-1.5 px-2.5 py-1.5 text-xs"
                 >
                   <Download className="h-3.5 w-3.5 stroke-[2.5]" />
                   <span className="hidden md:inline">Download App</span>
@@ -239,11 +261,11 @@ export default function AppLayout() {
                 </a>
               )}
               <div className="hidden sm:flex items-center gap-2 rounded-xl border border-white/10 bg-white/5 px-3 py-1.5">
-                <span className="flex h-5 w-5 items-center justify-center rounded-full bg-gradient-to-tr from-fire-500 to-amber-400 text-[10px] font-black text-black">
+                <span className="flex h-5 w-5 items-center justify-center rounded-full bg-[#D9651A] text-[10px] font-black text-white">
                   {user?.username?.charAt(0)?.toUpperCase() || 'P'}
                 </span>
                 <span className="font-bold text-white">{user?.username}</span>
-                <span className="rounded bg-fire-500/20 px-1.5 py-0.5 text-[10px] font-bold text-fire-400 border border-fire-500/30">
+                <span className="rounded bg-white/10 px-1.5 py-0.5 text-[10px] font-bold text-slate-200 border border-white/10">
                   {user?.role || 'PLAYER'}
                 </span>
               </div>
@@ -253,14 +275,14 @@ export default function AppLayout() {
                   to="/notifications"
                   aria-label="Notification centre"
                   title="Notification centre"
-                  className={({ isActive }) => `relative inline-flex h-9 w-9 items-center justify-center rounded-full border transition ${isActive
-                    ? 'border-fire-500 bg-fire-500/20 text-fire-400 shadow-glow-fire'
-                    : 'border-white/10 bg-white/5 text-slate-200 hover:border-fire-500/50 hover:bg-fire-500/10'
+                  className={({ isActive }) => `relative inline-flex h-9 w-9 items-center justify-center rounded-xl border transition ${isActive
+                    ? 'border-white/30 bg-white/15 text-white'
+                    : 'border-white/10 bg-white/5 text-slate-200 hover:border-white/25'
                     }`}
                 >
                   <BellIcon />
                   {unreadCount > 0 && (
-                    <span className="absolute -right-1 -top-1 min-w-5 animate-pulse rounded-full bg-fire-500 px-1.5 py-0.5 text-center text-[10px] font-black leading-4 text-white shadow-glow-fire">
+                    <span className="absolute -right-1 -top-1 min-w-4 rounded-full bg-[#D9651A] px-1 text-center text-[9px] font-black leading-4 text-white">
                       {unreadCount > 25 ? '25+' : unreadCount}
                     </span>
                   )}
@@ -276,55 +298,58 @@ export default function AppLayout() {
             </div>
           </div>
         </header>
-        <main className={`hero-grid mx-auto min-h-[calc(100vh-64px)] w-full max-w-[96rem] px-3.5 py-4 sm:px-6 sm:py-5 ${user?.role === 'USER' ? 'pb-24 lg:pb-6' : ''}`}>
-          {isOutdatedNativeApk() && (
-            <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-amber-500/50 bg-amber-500/15 px-4 py-3 text-xs">
-              <div className="text-amber-100">
-                <strong className="text-white">App Update Available (v1.3):</strong> Update to the latest APK so Android status-bar notifications work properly for matches, Room IDs &amp; updates.
-              </div>
-              <a
-                href={APK_DOWNLOAD_URL}
-                download="Nexus-eSports-v1.3.apk"
-                className="btn-app px-3 py-1.5 text-xs"
-              >
-                Download v1.3 APK
-              </a>
-            </div>
-          )}
-          {user?.role === 'USER' && !isOutdatedNativeApk() && (phonePermission === 'default' || phonePermission === 'prompt') && !promptDismissed && (
-            <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-fire-500/40 bg-gradient-to-r from-fire-500/15 via-[#12182B] to-[#0B1020] px-4 py-2.5 text-xs">
-              <div className="flex items-center gap-2 text-slate-200">
-                <span className="text-fire-400">🔔</span>
-                <span>
-                  <strong className="text-white">Turn on phone alerts</strong> to get match schedules, Room IDs &amp; updates with preview on your phone.
-                </span>
-              </div>
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={enablePhoneNotifications}
-                  className="btn-fire px-3 py-1 text-xs"
-                >
-                  Turn On
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setPromptDismissed(true)}
-                  className="rounded-lg px-2 py-1 text-slate-400 hover:bg-white/10 hover:text-white"
-                  aria-label="Dismiss alert prompt"
-                >
-                  Later
-                </button>
-              </div>
-            </div>
-          )}
-          <Outlet />
-        </main>
 
-        {user?.role === 'USER' && (
+        <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain flex flex-col lg:block lg:overflow-visible">
+          <main className="hero-grid mx-auto flex-1 flex flex-col w-full max-w-[96rem] px-2.5 py-3 sm:px-6 sm:py-5 lg:min-h-[calc(100vh-64px)]">
+            {isOutdatedNativeApk() && (
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-amber-500/40 bg-amber-500/10 px-4 py-2.5 text-xs">
+                <div className="text-amber-100">
+                  <strong className="text-white">App Update Available (v1.3):</strong> Update to the latest APK so Android status-bar notifications work properly.
+                </div>
+                <a
+                  href={APK_DOWNLOAD_URL}
+                  download="Nexus-eSports-v1.3.apk"
+                  className="btn-app px-3 py-1.5 text-xs"
+                >
+                  Download v1.3 APK
+                </a>
+              </div>
+            )}
+            {user?.role === 'USER' && !isOutdatedNativeApk() && (phonePermission === 'default' || phonePermission === 'prompt') && !promptDismissed && (
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-white/10 bg-[#111827] px-3.5 py-2.5 text-xs">
+                <div className="flex items-center gap-2 text-slate-200">
+                  <span>🔔</span>
+                  <span>
+                    <strong className="text-white">Turn on phone alerts</strong> for match schedules, Room IDs &amp; updates.
+                  </span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={enablePhoneNotifications}
+                    className="btn-fire px-3 py-1 text-xs"
+                  >
+                    Turn On
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPromptDismissed(true)}
+                    className="rounded-lg px-2 py-1 text-slate-400 hover:bg-white/10 hover:text-white"
+                    aria-label="Dismiss alert prompt"
+                  >
+                    Later
+                  </button>
+                </div>
+              </div>
+            )}
+            <Outlet />
+          </main>
+        </div>
+
+        {user?.role === 'USER' && !keyboardOpen && (
           <nav
             aria-label="Mobile quick navigation"
-            className="fixed bottom-0 inset-x-0 z-30 border-t border-white/10 bg-[#080B14]/95 backdrop-blur-md lg:hidden"
+            className="shrink-0 z-30 border-t border-white/10 bg-[#0B0F19] pb-[max(0.25rem,env(safe-area-inset-bottom))] lg:hidden"
           >
             <div className="grid grid-cols-5">
               {[
@@ -338,9 +363,9 @@ export default function AppLayout() {
                   key={to}
                   to={to}
                   className={({ isActive }) =>
-                    `flex flex-col items-center justify-center gap-1 py-2.5 text-[10px] font-bold transition ${
+                    `flex flex-col items-center justify-center gap-0.5 py-2 text-[10px] font-bold transition ${
                       isActive
-                        ? 'border-t-2 border-fire-500 bg-fire-500/10 text-fire-400'
+                        ? 'border-t-2 border-[#EA7121] bg-white/5 text-[#EA7121]'
                         : 'border-t-2 border-transparent text-slate-400 hover:text-slate-200'
                     }`
                   }
