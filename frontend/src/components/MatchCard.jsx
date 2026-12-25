@@ -2,7 +2,7 @@ import { money, when } from '../utils/format';
 import ffBrMode from '../assets/ff-br-mode.jpg';
 import ffCsMode from '../assets/ff-cs-mode.jpg';
 import ff1vs1 from '../assets/ff-1vs1.jpg';
-import { Trophy, Users, Clock, Flame } from 'lucide-react';
+import { Trophy, Users, Clock } from 'lucide-react';
 
 export default function MatchCard({
   match,
@@ -30,44 +30,26 @@ export default function MatchCard({
       : ff1vs1;
 
   const variantLabel = match.variant ? match.variant.replaceAll('_', ' ') : '';
-  const gameTypeLabel = match.gameType === 'BATTLE_ROYALE'
-    ? 'BR FULL MAP'
-    : match.gameType
-      ? match.gameType.replaceAll('_', ' ')
-      : 'MATCH';
 
   return (
     <article className="h-full overflow-hidden rounded-2xl border border-white/10 bg-[#101624] p-0 group hover:border-white/25 transition-all duration-200 flex flex-col justify-between shadow-md">
-      {/* FULL-FIT HD MODE BANNER - GROWS ON TALL PHONES, NO DOUBLE ICONS */}
+      {/* CLEAN FULL-FIT HD MODE BANNER - SINGLE BOTTOM MODE LABEL ONLY */}
       <div className="relative flex-1 min-h-[112px] sm:min-h-[168px] w-full overflow-hidden bg-black/60">
         <img
           src={matchImage}
-          alt={`${gameTypeLabel} - ${match.title}`}
+          alt={`${variantLabel || 'Match'} - ${match.title}`}
           className="h-full w-full object-cover object-center transition duration-500 group-hover:scale-105"
         />
-        <div className="absolute inset-0 bg-gradient-to-t from-[#101624] via-black/30 to-transparent" />
+        <div className="absolute inset-0 bg-gradient-to-t from-[#101624] via-black/25 to-transparent" />
 
-        {/* Single Mode Badge & Live/Slots Indicator */}
-        <div className="absolute top-2 inset-x-2 sm:top-2.5 sm:inset-x-2.5 flex items-center justify-between gap-1">
-          <span className="inline-flex items-center gap-1 rounded-full bg-black/75 backdrop-blur-sm px-2 py-0.5 sm:px-2.5 sm:py-1 text-[9px] sm:text-[10px] font-bold uppercase tracking-wider text-amber-200 border border-white/15 max-w-[60%]">
-            <Flame className="h-2.5 w-2.5 sm:h-3 sm:w-3 text-[#EA7121] shrink-0" />
-            <span className="truncate">{gameTypeLabel}</span>
+        {isLive && (
+          <span className="absolute top-2 right-2 sm:top-2.5 sm:right-2.5 flex items-center gap-1 rounded-full bg-rose-600/90 px-2 py-0.5 text-[8px] sm:text-[10px] font-bold uppercase text-white">
+            <span className="h-1 w-1 rounded-full bg-white" />
+            LIVE
           </span>
+        )}
 
-          <div className="flex items-center gap-1 shrink-0">
-            {isLive && (
-              <span className="flex items-center gap-1 rounded-full bg-rose-600/90 px-1.5 py-0.5 sm:px-2 text-[8px] sm:text-[10px] font-bold uppercase text-white">
-                <span className="h-1 w-1 rounded-full bg-white" />
-                LIVE
-              </span>
-            )}
-            <span className="rounded-full bg-black/75 backdrop-blur-sm px-1.5 py-0.5 sm:px-2 text-[8px] sm:text-[10px] font-semibold text-slate-200 border border-white/15">
-              {match.roomSize} SLOTS
-            </span>
-          </div>
-        </div>
-
-        {/* Bottom Overlay on Image: Clean Variant Tag */}
+        {/* Single Clean Mode/Variant Label */}
         <div className="absolute bottom-2 inset-x-2 sm:bottom-2.5 sm:inset-x-2.5 flex items-center justify-between gap-1 text-[8px] sm:text-[10px] font-bold">
           <span className="rounded-md bg-[#D9651A]/90 text-white px-2 py-0.5 font-bold tracking-wide truncate">
             {variantLabel}
