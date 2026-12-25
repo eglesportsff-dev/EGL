@@ -148,6 +148,23 @@ public class DataInitializer implements CommandLineRunner {
                     end if;
                 end $$;
                 """);
+        jdbc.execute("""
+                alter table if exists player_referrals add column if not exists master_approved boolean not null default false
+                """);
+        jdbc.execute("alter table if exists player_referrals add column if not exists master_approved_at timestamptz");
+        jdbc.execute("alter table if exists player_referrals add column if not exists master_rejected boolean not null default false");
+        jdbc.execute("alter table if exists player_referrals add column if not exists master_rejected_at timestamptz");
+        jdbc.execute("""
+                update player_referrals
+                set master_approved = true,
+                    master_approved_at = coalesce(master_approved_at, referrer_collected_at, current_timestamp)
+                where referrer_collected = true and master_approved = false
+                """);
+        jdbc.execute("""
+                update player_referrals
+                set referrer_collect_available = false
+                where referrer_collected = false and master_approved = false and referrer_collect_available = true
+                """);
         compressOversizedScreenshots();
     }
 

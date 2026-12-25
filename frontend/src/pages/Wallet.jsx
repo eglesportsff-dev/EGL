@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { Lock } from 'lucide-react';
 import Alert from '../components/Alert';
 import { useAuth } from '../context/AuthContext';
 import {
@@ -126,6 +127,26 @@ export default function Wallet() {
               Open Refer &amp; Earn
             </Link>
           </div>
+        </div>
+      )}
+
+      {Number(referralInfo?.lockedAmount || 0) > 0 && (
+        <div className="panel flex flex-wrap items-center justify-between gap-3 border border-amber-400/35 bg-amber-500/10">
+          <div className="flex items-start gap-3">
+            <Lock className="mt-0.5 h-5 w-5 shrink-0 text-amber-300" />
+            <div>
+              <p className="text-xs font-black uppercase tracking-wider text-amber-300">
+                Referral Collect Locked ({money(referralInfo.lockedAmount)})
+              </p>
+              <p className="mt-1 text-sm text-slate-200">
+                Waiting for confirmation from Master Controller side. Collect unlocks automatically once approved.
+              </p>
+            </div>
+          </div>
+          <Link className="btn-ghost inline-flex items-center gap-1.5 px-4 py-2 text-xs" to="/refer">
+            <Lock className="h-3.5 w-3.5 text-amber-300" />
+            <span>View Status</span>
+          </Link>
         </div>
       )}
 

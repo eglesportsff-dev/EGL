@@ -288,7 +288,8 @@ public class AppDtos {
     public record PlayerReferralSummary(String myReferralCode, String sharePath,
             boolean hasWelcomeClaimAvailable, BigDecimal welcomeBonusAmount,
             String referredByUsername, long totalReferred, long pendingLoginCount,
-            long readyToCollectCount, long collectedCount, BigDecimal collectableAmount,
+            long pendingApprovalCount, long readyToCollectCount, long collectedCount,
+            BigDecimal collectableAmount, BigDecimal lockedAmount,
             BigDecimal totalEarned, List<PlayerReferralItem> referrals) {
     }
 
@@ -300,12 +301,30 @@ public class AppDtos {
             Long referredId, String referredUid, String referredUsername, String referredGameUid,
             BigDecimal refereeRewardAmount, boolean refereeClaimed,
             BigDecimal referrerRewardAmount, boolean referrerCollectAvailable, boolean referrerCollected,
-            Instant registeredAt, Instant referredLoggedInAt) {
+            boolean masterApproved, boolean masterRejected, boolean hasScreenshot,
+            Instant registeredAt, Instant referredLoggedInAt, Instant masterApprovedAt) {
     }
 
-    public record MasterReferralOverview(long totalReferrals, long loggedInUnlocked,
-            long referrerCollectedCount, long refereeClaimedCount,
-            PagedResponse<MasterReferralSheetRow> rows) {
+    public record MasterReferralOverview(long totalReferrals, long pendingApprovalCount,
+            long loggedInUnlocked, long referrerCollectedCount, long refereeClaimedCount,
+            long rejectedCount, PagedResponse<MasterReferralSheetRow> rows) {
+    }
+
+    public record MasterReferrerGroupRow(Long referrerId, String referrerUid, String referrerUsername,
+            String referrerGameUid, long totalReferred, long waitingLoginCount,
+            long pendingApprovalCount, long approvedPendingCollectCount, long collectedCount,
+            long rejectedCount, Instant latestReferralAt) {
+    }
+
+    public record MasterReferrerGroupOverview(long totalReferrers, long totalReferrals,
+            long pendingApprovalCount, long approvedUnlockedCount, long collectedCount,
+            long refereeClaimedCount, PagedResponse<MasterReferrerGroupRow> groups) {
+    }
+
+    public record MasterReferrerDetailResponse(Long referrerId, String referrerUid, String referrerUsername,
+            String referrerGameUid, long totalReferred, long waitingLoginCount,
+            long pendingApprovalCount, long approvedPendingCollectCount, long collectedCount,
+            long rejectedCount, List<MasterReferralSheetRow> referrals) {
     }
 
     public record MasterReferralPlayerProfile(Long id, String uid, String username, String gameUid,

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Lock } from 'lucide-react';
 import Alert from '../components/Alert';
 import StatCard from '../components/StatCard';
 import {
@@ -114,19 +115,31 @@ export default function ReferAndEarn() {
               Win <span className="text-gold">₹5 up to ₹500</span> Referral Bonus!
             </h1>
             <p className="mt-2 text-sm text-slate-300">
-              Share your referral code with friends who have not registered yet. Your friend gets a <b className="text-emerald-300">₹5 welcome bonus</b> to claim into their wallet, and as soon as they log in using your code, your referral reward unlocks to collect right into your wallet!
+              Share your referral code with friends who have not registered yet. Your friend gets a <b className="text-emerald-300">₹5 welcome bonus</b> right after logging in, and your <b className="text-gold">₹8 referral reward</b> unlocks as soon as the Master Controller confirms their referral!
             </p>
           </div>
-          {Number(data?.collectableAmount || 0) > 0 && (
-            <button
-              type="button"
-              className="btn-primary px-5 py-3 font-black"
-              disabled={busyId === 'all'}
-              onClick={handleCollectAll}
-            >
-              {busyId === 'all' ? 'Collecting...' : `Collect All (${money(data.collectableAmount)})`}
-            </button>
-          )}
+          <div className="flex flex-wrap items-center gap-2">
+            {Number(data?.collectableAmount || 0) > 0 && (
+              <button
+                type="button"
+                className="btn-primary px-5 py-3 font-black"
+                disabled={busyId === 'all'}
+                onClick={handleCollectAll}
+              >
+                {busyId === 'all' ? 'Collecting...' : `Collect All (${money(data.collectableAmount)})`}
+              </button>
+            )}
+            {Number(data?.collectableAmount || 0) === 0 && Number(data?.lockedAmount || 0) > 0 && (
+              <button
+                type="button"
+                disabled
+                className="inline-flex cursor-not-allowed items-center gap-2 rounded-xl border border-amber-400/40 bg-amber-500/15 px-4 py-3 text-xs font-black text-amber-200 opacity-90"
+              >
+                <Lock className="h-4 w-4 text-amber-300" />
+                <span>Locked ({money(data.lockedAmount)}) · Awaiting Master Approval</span>
+              </button>
+            )}
+          </div>
         </div>
       </section>
 
@@ -155,6 +168,31 @@ export default function ReferAndEarn() {
 
       <Alert>{message}</Alert>
       <Alert type="error">{error}</Alert>
+
+      {/* MASTER CONFIRMATION LOCK NOTICE FOR REFERRER */}
+      {(Number(data?.pendingApprovalCount || 0) > 0 || Number(data?.pendingLoginCount || 0) > 0) && (
+        <section className="panel flex flex-wrap items-center justify-between gap-3 border border-amber-400/40 bg-gradient-to-r from-amber-500/15 via-card to-bg">
+          <div className="flex items-start gap-3">
+            <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-amber-400/40 bg-amber-500/20">
+              <Lock className="h-4 w-4 text-amber-300" />
+            </div>
+            <div>
+              <p className="text-xs font-black uppercase tracking-wider text-amber-300">
+                Referral Collect Locked ({money(data?.lockedAmount || 0)})
+              </p>
+              <p className="mt-1 text-sm text-slate-200">
+                {Number(data?.pendingApprovalCount || 0) > 0
+                  ? `${data.pendingApprovalCount} referral reward${data.pendingApprovalCount === 1 ? ' is' : 's are'} waiting for confirmation from the Master Controller side before you can collect.`
+                  : `${data.pendingLoginCount} invited friend${data.pendingLoginCount === 1 ? ' has' : 's have'} not logged in yet. Collect unlocks after friend login and Master Controller confirmation.`}
+              </p>
+            </div>
+          </div>
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-400/40 bg-amber-500/15 px-3 py-1.5 text-xs font-black text-amber-200">
+            <Lock className="h-3.5 w-3.5" />
+            Waiting Master Confirmation
+          </span>
+        </section>
+      )}
 
       {/* SHARE CODE + LINK */}
       <section className="panel grid gap-4 md:grid-cols-[1fr_auto] md:items-center">
@@ -196,9 +234,9 @@ export default function ReferAndEarn() {
       {/* STATS */}
       <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <StatCard label="Total Referred" value={data?.totalReferred || 0} accent />
-        <StatCard label="Collectable Bonus" value={money(data?.collectableAmount || 0)} />
+        <StatCard label="Unlocked to Collect" value={money(data?.collectableAmount || 0)} />
+        <StatCard label="Locked (Master Review)" value={money(data?.lockedAmount || 0)} />
         <StatCard label="Total Earned" value={money(data?.totalEarned || 0)} />
-        <StatCard label="Waiting Friend Login" value={data?.pendingLoginCount || 0} />
       </section>
 
       {/* REFERRED FRIENDS LIST */}
@@ -207,7 +245,7 @@ export default function ReferAndEarn() {
           <div>
             <h2 className="text-xl font-black">Your Referred Friends ({referrals.length})</h2>
             <p className="text-xs text-secondary">
-              Once a referred friend logs in using your code, click Collect to add ₹8 directly to your wallet.
+              Once a referred friend logs in and Master Controller confirms the referral, ₹8 unlocks to collect directly to your wallet.
             </p>
           </div>
         </div>
@@ -248,9 +286,30 @@ export default function ReferAndEarn() {
                       {busyId === String(item.id) ? 'Collecting...' : `Collect ${money(item.rewardAmount)}`}
                     </button>
                   )}
+                  {item.status === 'LOCKED_APPROVAL' && (
+                    <button
+                      type="button"
+                      disabled
+                      title="Waiting for confirmation from Master Controller side"
+                      className="inline-flex cursor-not-allowed items-center gap-1.5 rounded-xl border border-amber-400/40 bg-amber-500/15 px-3.5 py-2 text-xs font-black text-amber-200 opacity-90"
+                    >
+                      <Lock className="h-3.5 w-3.5 text-amber-300" />
+                      <span>Locked · Waiting Master Confirmation</span>
+                    </button>
+                  )}
                   {item.status === 'PENDING_LOGIN' && (
-                    <span className="inline-flex items-center rounded-full border border-white/15 bg-white/5 px-3 py-1.5 text-xs font-bold text-slate-300">
-                      Waiting for Login
+                    <button
+                      type="button"
+                      disabled
+                      className="inline-flex cursor-not-allowed items-center gap-1.5 rounded-xl border border-white/15 bg-white/5 px-3.5 py-2 text-xs font-bold text-slate-300 opacity-85"
+                    >
+                      <Lock className="h-3.5 w-3.5 text-slate-400" />
+                      <span>Locked · Waiting Friend Login</span>
+                    </button>
+                  )}
+                  {item.status === 'REJECTED' && (
+                    <span className="inline-flex items-center rounded-full border border-rose-500/35 bg-rose-500/15 px-3 py-1.5 text-xs font-bold text-rose-300">
+                      Not Approved by Master
                     </span>
                   )}
                 </div>
@@ -262,3 +321,4 @@ export default function ReferAndEarn() {
     </div>
   );
 }
+

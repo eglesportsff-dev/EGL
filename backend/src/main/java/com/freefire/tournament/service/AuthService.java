@@ -220,14 +220,13 @@ public class AuthService {
         }
         if (user.getRole() == Role.USER) {
             playerReferrals.findWithUsersByReferredId(user.getId()).ifPresent(referral -> {
-                if (!referral.isReferrerCollectAvailable()) {
-                    referral.setReferrerCollectAvailable(true);
+                if (referral.getReferredLoggedInAt() == null) {
                     referral.setReferredLoggedInAt(now);
                     playerReferrals.save(referral);
                     notifications.notifyUser(referral.getReferrer(), NotificationType.PAYMENT,
-                            "₹8 Referral Reward Ready!",
+                            "Referral Pending Master Confirmation",
                             user.getUsername()
-                                    + " logged in using your referral code! Open Refer & Earn to collect ₹8.",
+                                    + " logged in using your referral code. Your ₹8 reward is locked until confirmed by the Master Controller.",
                             referral.getId());
                 }
             });

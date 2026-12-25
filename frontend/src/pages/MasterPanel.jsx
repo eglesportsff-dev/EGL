@@ -4,7 +4,15 @@ import Alert from '../components/Alert';
 import StatCard from '../components/StatCard';
 import api from '../services/api';
 import { useAuth } from '../context/AuthContext';
-import { getPendingDeposits, getPendingWithdraws, getStats, resetSeasonData, updateManualPoints, updatePaymentQr } from '../services/tournamentService';
+import {
+  getMasterReferrerGroups,
+  getPendingDeposits,
+  getPendingWithdraws,
+  getStats,
+  resetSeasonData,
+  updateManualPoints,
+  updatePaymentQr,
+} from '../services/tournamentService';
 import { money } from '../utils/format';
 
 
@@ -17,8 +25,10 @@ export default function MasterPanel() {
     totalWithdrawals: 0,
     pendingDeposits: 0,
     pendingWithdraws: 0,
+    pendingReferrals: 0,
     rewardDistribution: 0,
   });
+  const [pendingReferrers, setPendingReferrers] = useState([]);
   const [resetConfirm, setResetConfirm] = useState('');
   const [resetting, setResetting] = useState(false);
   const [manualPoints, setManualPoints] = useState({ playerUid: '', points: '' });
@@ -26,10 +36,11 @@ export default function MasterPanel() {
   const [message, setMessage] = useState('');
 
   const loadStats = async () => {
-    const [dashboard, pendingDeposits, pendingWithdraws] = await Promise.all([
+    const [dashboard, pendingDeposits, pendingWithdraws, referralGroups] = await Promise.all([
       getStats(),
       getPendingDeposits(0),
       getPendingWithdraws(0),
+      getMasterReferrerGroups({ filter: 'PENDING_APPROVAL', page: 0, size: 5 }).catch(() => null),
     ]);
     setStats({
       totalControllers: dashboard.totalControllers || 0,
@@ -37,8 +48,10 @@ export default function MasterPanel() {
       totalWithdrawals: dashboard.totalWithdrawals || 0,
       pendingDeposits: pendingDeposits.totalElements || 0,
       pendingWithdraws: pendingWithdraws.totalElements || 0,
+      pendingReferrals: referralGroups?.pendingApprovalCount || 0,
       rewardDistribution: dashboard.rewardDistribution || 0,
     });
+    setPendingReferrers(referralGroups?.groups?.items || []);
   };
 
   useEffect(() => {
@@ -120,12 +133,13 @@ export default function MasterPanel() {
         <p className="text-sm font-bold text-gold">Master Controller Console</p>
         <h1 className="mt-2 text-3xl font-black">Controllers, deposits, withdraws, and QR setup</h1>
       </section>
-      <section className="grid gap-3 sm:grid-cols-3 lg:grid-cols-6">
+      <section className="grid gap-3 sm:grid-cols-3 lg:grid-cols-7">
         <StatCard label="Active Controllers" value={stats.totalControllers} accent />
         <StatCard label="Total Deposits" value={money(stats.totalDeposits)} />
         <StatCard label="Total Withdrawals" value={money(stats.totalWithdrawals)} />
         <StatCard label="Pending Deposits" value={stats.pendingDeposits} />
         <StatCard label="Pending Withdraws" value={stats.pendingWithdraws} />
+        <StatCard label="Pending Referrals" value={stats.pendingReferrals} accent={stats.pendingReferrals > 0} />
         <StatCard label="Reward Distribution" value={money(stats.rewardDistribution)} />
       </section>
       <section className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
@@ -141,11 +155,55 @@ export default function MasterPanel() {
           <p className="text-sm font-bold text-gold">Collab & Influencer Module</p>
           <h2 className="mt-2 text-2xl font-black">Manage promo referrals & logins</h2>
         </Link>
-        <Link className="panel block hover:border-primary" to="/master/referrals">
-          <p className="text-sm font-bold text-gold">Player Referral Sheet</p>
-          <h2 className="mt-2 text-2xl font-black">Track ₹5 / ₹8 player referrals</h2>
+        <Link className="panel block border-gold/30 hover:border-gold" to="/master/referrals">
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-sm font-bold text-gold">Player Referral Sheet</p>
+            {stats.pendingReferrals > 0 && (
+              <span className="rounded-full bg-amber-500/20 px-2.5 py-0.5 text-xs font-black text-amber-300">
+                {stats.pendingReferrals} Pending
+              </span>
+            )}
+          </div>
+          <h2 className="mt-2 text-2xl font-black">Verify &amp; approve ₹8 referrals</h2>
         </Link>
       </section>
+
+      {pendingReferrers.length > 0 && (
+        <section className="panel space-y-3 border border-amber-400/35 bg-gradient-to-r from-amber-500/10 via-card to-bg">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <p className="text-xs font-black uppercase tracking-wider text-amber-300">
+                Referral Confirmations Needed ({stats.pendingReferrals})
+              </p>
+              <h2 className="mt-1 text-lg font-black text-white">
+                Referrer Players Waiting for Approval
+              </h2>
+            </div>
+            <Link className="btn-primary px-4 py-2 text-xs font-black" to="/master/referrals">
+              Open Full Referral Review
+            </Link>
+          </div>
+          <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+            {pendingReferrers.map((ref) => (
+              <Link
+                key={ref.referrerId}
+                to={`/master/referrals?referrerId=${ref.referrerId}`}
+                className="flex items-center justify-between gap-3 rounded-xl border border-white/10 bg-bg/75 px-3.5 py-2.5 transition hover:border-gold/50"
+              >
+                <div className="min-w-0">
+                  <p className="truncate font-bold text-white">{ref.referrerUsername}</p>
+                  <p className="truncate font-mono text-xs text-slate-300">
+                    {ref.referrerUid} · FF: {ref.referrerGameUid || '-'}
+                  </p>
+                </div>
+                <span className="shrink-0 rounded-full bg-gold/20 px-2.5 py-1 text-xs font-black text-gold">
+                  {ref.pendingApprovalCount} View
+                </span>
+              </Link>
+            ))}
+          </div>
+        </section>
+      )}
       <form className="panel grid gap-3 md:grid-cols-3" onSubmit={createController}>
         <h2 className="md:col-span-3 text-xl font-black">Create Controller</h2>
         <input className="input" placeholder="Username" value={staff.username} onChange={(e) => setStaff({ ...staff, username: e.target.value })} required />

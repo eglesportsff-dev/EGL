@@ -8,6 +8,8 @@ import com.freefire.tournament.dto.AppDtos.ControllerOverviewRow;
 import com.freefire.tournament.dto.AppDtos.MasterMatchRow;
 import com.freefire.tournament.dto.AppDtos.MasterReferralOverview;
 import com.freefire.tournament.dto.AppDtos.MasterReferralPlayerProfile;
+import com.freefire.tournament.dto.AppDtos.MasterReferrerDetailResponse;
+import com.freefire.tournament.dto.AppDtos.MasterReferrerGroupOverview;
 import com.freefire.tournament.dto.AppDtos.ManualPointsRequest;
 import com.freefire.tournament.dto.AppDtos.PendingDepositRow;
 import com.freefire.tournament.dto.AppDtos.PendingWithdrawRow;
@@ -161,6 +163,34 @@ public class MasterController {
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size) {
         return playerReferralService.masterSheet(status, q, page, size);
+    }
+
+    @GetMapping("/referrals/groups")
+    public MasterReferrerGroupOverview referralGroups(@RequestParam(defaultValue = "ALL") String filter,
+            @RequestParam(required = false) String q,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size) {
+        return playerReferralService.masterReferrerGroups(filter, q, page, size);
+    }
+
+    @GetMapping("/referrals/referrer/{referrerId}")
+    public MasterReferrerDetailResponse referralGroupDetail(@PathVariable Long referrerId) {
+        return playerReferralService.masterReferrerDetail(referrerId);
+    }
+
+    @PostMapping("/referrals/{referralId}/approve")
+    public MessageResponse approveReferral(@PathVariable Long referralId) {
+        return playerReferralService.approveReferral(referralId);
+    }
+
+    @PostMapping("/referrals/{referralId}/reject")
+    public MessageResponse rejectReferral(@PathVariable Long referralId) {
+        return playerReferralService.rejectReferral(referralId);
+    }
+
+    @PostMapping("/referrals/referrer/{referrerId}/approve-all")
+    public MessageResponse approveAllReferralsForReferrer(@PathVariable Long referrerId) {
+        return playerReferralService.approveAllForReferrer(referrerId);
     }
 
     @GetMapping("/referrals/player/{userId}")

@@ -117,6 +117,24 @@ export const getMasterPlayerReferrals = ({ status = 'ALL', q = '', page = 0, siz
   return api.get(`/master/referrals?${params.toString()}`).then((r) => r.data);
 };
 
+export const getMasterReferrerGroups = ({ filter = 'ALL', q = '', page = 0, size = 20 } = {}) => {
+  const params = new URLSearchParams({ filter, page: String(page), size: String(size) });
+  if (q.trim()) params.set('q', q.trim());
+  return api.get(`/master/referrals/groups?${params.toString()}`).then((r) => r.data);
+};
+
+export const getMasterReferrerDetail = (referrerId) =>
+  api.get(`/master/referrals/referrer/${referrerId}`).then((r) => r.data);
+
+export const approveMasterReferral = (referralId) =>
+  api.post(`/master/referrals/${referralId}/approve`).then((r) => r.data);
+
+export const rejectMasterReferral = (referralId) =>
+  api.post(`/master/referrals/${referralId}/reject`).then((r) => r.data);
+
+export const approveAllMasterReferralsForReferrer = (referrerId) =>
+  api.post(`/master/referrals/referrer/${referrerId}/approve-all`).then((r) => r.data);
+
 export const getMasterReferralPlayerProfile = (userId) =>
   api.get(`/master/referrals/player/${userId}`).then((r) => r.data);
 

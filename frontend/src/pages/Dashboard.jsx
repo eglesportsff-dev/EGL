@@ -1,8 +1,13 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import Alert from '../components/Alert';
 import useAsync from '../hooks/useAsync';
-import { getDashboard } from '../services/tournamentService';
+import {
+  claimWelcomeReferralBonus,
+  collectAllReferralRewards,
+  getDashboard,
+  getMyReferrals,
+} from '../services/tournamentService';
 import { money, when } from '../utils/format';
 import { useAuth } from '../context/AuthContext';
 import ffBannerBadge from '../assets/ff-banner-badge.svg';
@@ -39,6 +44,7 @@ import {
   QrCode,
   Headphones,
   Gift,
+  Lock,
 } from 'lucide-react';
 
 const WHATSAPP_CHANNEL_URL = 'https://whatsapp.com/channel/0029VbBYbezGU3BKFDbuSk2j';
@@ -68,9 +74,47 @@ const miniGameModes = [
 
 export default function Dashboard() {
   const { user } = useAuth();
-  const { data, loading, error } = useAsync(getDashboard, []);
+  const { data, loading, error, refresh } = useAsync(getDashboard, []);
   const [copiedUid, setCopiedUid] = useState(false);
   const [showTelegramQr, setShowTelegramQr] = useState(false);
+  const [referralInfo, setReferralInfo] = useState(null);
+  const [claimingWelcome, setClaimingWelcome] = useState(false);
+  const [collectingReferrals, setCollectingReferrals] = useState(false);
+  const [referralNotice, setReferralNotice] = useState('');
+
+  useEffect(() => {
+    if (user?.role === 'USER') {
+      getMyReferrals().then((res) => setReferralInfo(res)).catch(() => {});
+    }
+  }, [user?.role]);
+
+  const handleClaimWelcomeOnDash = async () => {
+    setClaimingWelcome(true);
+    try {
+      const res = await claimWelcomeReferralBonus();
+      setReferralNotice(res.message);
+      setReferralInfo((curr) => (curr ? { ...curr, hasWelcomeClaimAvailable: false } : curr));
+      refresh();
+    } catch (err) {
+      setReferralNotice(err.message || 'Unable to claim welcome bonus');
+    } finally {
+      setClaimingWelcome(false);
+    }
+  };
+
+  const handleCollectReferralsOnDash = async () => {
+    setCollectingReferrals(true);
+    try {
+      const res = await collectAllReferralRewards();
+      setReferralNotice(res.message);
+      setReferralInfo((curr) => (curr ? { ...curr, collectableAmount: 0 } : curr));
+      refresh();
+    } catch (err) {
+      setReferralNotice(err.message || 'Unable to collect referral rewards');
+    } finally {
+      setCollectingReferrals(false);
+    }
+  };
 
   if (loading) {
     return (
@@ -137,6 +181,69 @@ export default function Dashboard() {
 
   return (
     <div className="space-y-6 pb-8">
+      {referralNotice && <Alert>{referralNotice}</Alert>}
+
+      {referralInfo?.hasWelcomeClaimAvailable && (
+        <section className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-400/60 bg-gradient-to-r from-emerald-500/20 via-teal-500/15 to-[#0D1222] p-4 shadow-lg">
+          <div className="flex items-start gap-3">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-emerald-400/40 bg-emerald-500/20">
+              <Gift className="h-5 w-5 text-emerald-300" />
+            </div>
+            <div>
+              <p className="text-xs font-black uppercase tracking-wider text-emerald-300">
+                Welcome Referral Bonus Unlocked
+              </p>
+              <p className="mt-0.5 text-sm font-bold text-white">
+                {referralInfo.referredByUsername
+                  ? `You joined using ${referralInfo.referredByUsername}'s referral code! Claim ₹5 directly into your wallet.`
+                  : 'Claim your ₹5 welcome referral bonus directly into your wallet!'}
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            className="rounded-xl bg-emerald-500 px-5 py-2.5 text-xs font-black text-bg shadow-lg transition hover:bg-emerald-400 active:scale-95 disabled:opacity-60"
+            disabled={claimingWelcome}
+            onClick={handleClaimWelcomeOnDash}
+          >
+            {claimingWelcome ? 'Claiming...' : 'Claim ₹5 Now'}
+          </button>
+        </section>
+      )}
+
+      {Number(referralInfo?.collectableAmount || 0) > 0 && (
+        <section className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-gold/50 bg-gradient-to-r from-amber-500/15 via-[#121A2D] to-[#0D1222] p-4">
+          <div>
+            <p className="text-xs font-black uppercase tracking-wider text-gold">Referral Reward Approved</p>
+            <p className="mt-0.5 text-sm font-bold text-white">
+              Master Controller confirmed your referral — {money(referralInfo.collectableAmount)} is ready to collect!
+            </p>
+          </div>
+          <button
+            type="button"
+            className="rounded-xl bg-gold px-4 py-2 text-xs font-black text-bg shadow-lg transition hover:bg-amber-300 active:scale-95 disabled:opacity-60"
+            disabled={collectingReferrals}
+            onClick={handleCollectReferralsOnDash}
+          >
+            {collectingReferrals ? 'Collecting...' : `Collect ${money(referralInfo.collectableAmount)}`}
+          </button>
+        </section>
+      )}
+
+      {Number(referralInfo?.collectableAmount || 0) === 0 && Number(referralInfo?.pendingApprovalCount || 0) > 0 && (
+        <section className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-400/35 bg-amber-500/10 px-4 py-3">
+          <div className="flex items-center gap-2.5 text-xs sm:text-sm text-amber-200">
+            <Lock className="h-4 w-4 shrink-0 text-amber-300" />
+            <span>
+              <b>{money(referralInfo.lockedAmount)}</b> referral reward is locked · Waiting for confirmation from Master Controller side.
+            </span>
+          </div>
+          <Link className="btn-ghost px-3 py-1.5 text-xs" to="/refer">
+            Check Status
+          </Link>
+        </section>
+      )}
+
       {/* 1. FREE FIRE ESPORTS HERO SECTION */}
       <section className="relative overflow-hidden rounded-2xl border border-fire-500/30 bg-gradient-to-r from-[#170E08] via-[#0D1222] to-[#080B14] p-5 sm:p-7 shadow-glow-fire">
         {/* Background Decorative Grid and Glow */}

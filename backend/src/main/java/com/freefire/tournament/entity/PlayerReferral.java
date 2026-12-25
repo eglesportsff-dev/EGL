@@ -44,6 +44,16 @@ public class PlayerReferral {
     private boolean referrerCollectAvailable = false;
 
     @Column(nullable = false)
+    private boolean masterApproved = false;
+
+    private Instant masterApprovedAt;
+
+    @Column(nullable = false)
+    private boolean masterRejected = false;
+
+    private Instant masterRejectedAt;
+
+    @Column(nullable = false)
     private boolean referrerCollected = false;
 
     private Instant referrerCollectedAt;
@@ -129,6 +139,38 @@ public class PlayerReferral {
         this.referrerCollectAvailable = referrerCollectAvailable;
     }
 
+    public boolean isMasterApproved() {
+        return masterApproved;
+    }
+
+    public void setMasterApproved(boolean masterApproved) {
+        this.masterApproved = masterApproved;
+    }
+
+    public Instant getMasterApprovedAt() {
+        return masterApprovedAt;
+    }
+
+    public void setMasterApprovedAt(Instant masterApprovedAt) {
+        this.masterApprovedAt = masterApprovedAt;
+    }
+
+    public boolean isMasterRejected() {
+        return masterRejected;
+    }
+
+    public void setMasterRejected(boolean masterRejected) {
+        this.masterRejected = masterRejected;
+    }
+
+    public Instant getMasterRejectedAt() {
+        return masterRejectedAt;
+    }
+
+    public void setMasterRejectedAt(Instant masterRejectedAt) {
+        this.masterRejectedAt = masterRejectedAt;
+    }
+
     public boolean isReferrerCollected() {
         return referrerCollected;
     }
@@ -157,3 +199,4 @@ public class PlayerReferral {
         this.referredLoggedInAt = referredLoggedInAt;
     }
 }
+
