@@ -45,10 +45,12 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, "/api/auth/refresh").authenticated()
                         .requestMatchers("/api/auth/**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/matches", "/api/leaderboard",
+                                "/api/leaderboard/state", "/api/leaderboard/player/**",
                                 "/api/tournaments/updates", "/api/tournament/*/point-table",
                                 "/api/players/active", "/api/players/*/screenshot",
                                 "/api/push/vapid-public-key")
                         .permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/leaderboard/claim").hasRole("USER")
                         .requestMatchers(HttpMethod.POST, "/api/matches/create").hasRole("CONTROLLER")
                         .requestMatchers(HttpMethod.POST, "/api/matches/join").hasRole("USER")
                         .requestMatchers(HttpMethod.POST, "/api/matches/join-team").hasRole("USER")

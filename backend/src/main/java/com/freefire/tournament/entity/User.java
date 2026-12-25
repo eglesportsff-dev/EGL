@@ -36,6 +36,10 @@ public class User {
     private BigDecimal walletBalance = BigDecimal.ZERO;
     @Column(nullable = false, precision = 12, scale = 2)
     private BigDecimal winningPoints = BigDecimal.ZERO;
+    @Column(name = "cycle_winning_points", nullable = false, precision = 12, scale = 2, columnDefinition = "numeric(12,2) not null default 0")
+    private BigDecimal cycleWinningPoints = BigDecimal.ZERO;
+    @Column(name = "points_cycle_key", length = 20)
+    private String pointsCycleKey;
     private String otpHash;
     private Instant otpExpiresAt;
     @Column(nullable = false)
@@ -131,6 +135,22 @@ public class User {
 
     public void setWinningPoints(BigDecimal winningPoints) {
         this.winningPoints = winningPoints;
+    }
+
+    public BigDecimal getCycleWinningPoints() {
+        return cycleWinningPoints;
+    }
+
+    public void setCycleWinningPoints(BigDecimal cycleWinningPoints) {
+        this.cycleWinningPoints = cycleWinningPoints;
+    }
+
+    public String getPointsCycleKey() {
+        return pointsCycleKey;
+    }
+
+    public void setPointsCycleKey(String pointsCycleKey) {
+        this.pointsCycleKey = pointsCycleKey;
     }
 
     public String getOtpHash() {

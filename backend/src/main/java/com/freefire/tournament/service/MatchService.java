@@ -656,10 +656,14 @@ public class MatchService {
     private String formatRankedPrizeSummary(GameMatch match) {
         java.util.List<String> parts = new java.util.ArrayList<>();
         parts.add("1st: Rs " + safeAmount(match.getFirstReward()));
-        if (safeAmount(match.getSecondReward()).signum() > 0) parts.add("2nd: Rs " + safeAmount(match.getSecondReward()));
-        if (safeAmount(match.getThirdReward()).signum() > 0) parts.add("3rd: Rs " + safeAmount(match.getThirdReward()));
-        if (safeAmount(match.getFourthReward()).signum() > 0) parts.add("4th: Rs " + safeAmount(match.getFourthReward()));
-        if (safeAmount(match.getFifthReward()).signum() > 0) parts.add("5th: Rs " + safeAmount(match.getFifthReward()));
+        if (safeAmount(match.getSecondReward()).signum() > 0)
+            parts.add("2nd: Rs " + safeAmount(match.getSecondReward()));
+        if (safeAmount(match.getThirdReward()).signum() > 0)
+            parts.add("3rd: Rs " + safeAmount(match.getThirdReward()));
+        if (safeAmount(match.getFourthReward()).signum() > 0)
+            parts.add("4th: Rs " + safeAmount(match.getFourthReward()));
+        if (safeAmount(match.getFifthReward()).signum() > 0)
+            parts.add("5th: Rs " + safeAmount(match.getFifthReward()));
         return String.join(", ", parts);
     }
 
@@ -715,7 +719,8 @@ public class MatchService {
         if (usesWinnerOnlyResult(match)) {
             int maxWinners = Math.max(1, getWinnerCount(match));
             java.util.List<String> candidateUids = java.util.stream.Stream.of(
-                    request.firstUid(), request.secondUid(), request.thirdUid(), request.fourthUid(), request.fifthUid())
+                    request.firstUid(), request.secondUid(), request.thirdUid(), request.fourthUid(),
+                    request.fifthUid())
                     .filter(uid -> uid != null && !uid.isBlank())
                     .map(String::trim)
                     .toList();
@@ -724,7 +729,8 @@ public class MatchService {
                 throw new ApiException(HttpStatus.BAD_REQUEST, "Select at least one winner before submitting");
             }
             if (candidateUids.size() > maxWinners) {
-                throw new ApiException(HttpStatus.BAD_REQUEST, "Selected winners exceed maximum allowed winners (" + maxWinners + ")");
+                throw new ApiException(HttpStatus.BAD_REQUEST,
+                        "Selected winners exceed maximum allowed winners (" + maxWinners + ")");
             }
             if (new java.util.HashSet<>(candidateUids).size() < candidateUids.size()) {
                 throw new ApiException(HttpStatus.BAD_REQUEST, "Selected winners must be distinct");
@@ -775,7 +781,8 @@ public class MatchService {
             return;
         }
 
-        record RankedSlot(int rank, String label, String uid, BigDecimal reward, String title, String msgPrefix) {}
+        record RankedSlot(int rank, String label, String uid, BigDecimal reward, String title, String msgPrefix) {
+        }
         java.util.List<RankedSlot> allSlots = List.of(
                 new RankedSlot(1, "1st", request.firstUid(), safeAmount(match.getFirstReward()),
                         "Congratulations! You won.", "Congratulations! You won and "),
@@ -786,12 +793,12 @@ public class MatchService {
                 new RankedSlot(4, "4th", request.fourthUid(), safeAmount(match.getFourthReward()),
                         "Great performance! You finished 4th.", "You finished 4th and "),
                 new RankedSlot(5, "5th", request.fifthUid(), safeAmount(match.getFifthReward()),
-                        "Nice effort! You finished 5th.", "You finished 5th and ")
-        );
+                        "Nice effort! You finished 5th.", "You finished 5th and "));
 
         java.util.List<RankedSlot> selectedSlots = allSlots.stream()
                 .filter(slot -> slot.uid() != null && !slot.uid().isBlank())
-                .map(slot -> new RankedSlot(slot.rank(), slot.label(), slot.uid().trim(), slot.reward(), slot.title(), slot.msgPrefix()))
+                .map(slot -> new RankedSlot(slot.rank(), slot.label(), slot.uid().trim(), slot.reward(), slot.title(),
+                        slot.msgPrefix()))
                 .toList();
 
         if (selectedSlots.isEmpty()) {
@@ -881,8 +888,11 @@ public class MatchService {
         }
 
         if (points.signum() > 0) {
-            recipients.forEach(participant -> participant.getUser()
-                    .setWinningPoints(participant.getUser().getWinningPoints().add(points)));
+            recipients.forEach(participant -> {
+                User recipient = participant.getUser();
+                com.freefire.tournament.util.LeaderboardCycleUtil.awardPoints(recipient, points);
+                users.save(recipient);
+            });
             BigDecimal teamPoints = points.multiply(BigDecimal.valueOf(recipients.size()));
             if (selected.getTeam() != null) {
                 selected.getTeam().setTotalWinningPoints(selected.getTeam().getTotalWinningPoints().add(teamPoints));
@@ -960,7 +970,8 @@ public class MatchService {
             transactions.save(tx);
         }
         if (winningPoints.signum() > 0) {
-            user.setWinningPoints(user.getWinningPoints().add(winningPoints));
+            com.freefire.tournament.util.LeaderboardCycleUtil.awardPoints(user, winningPoints);
+            users.save(user);
             teamMembers.findFirstByUserId(user.getId()).ifPresent(member -> member.getTeam()
                     .setTotalWinningPoints(member.getTeam().getTotalWinningPoints().add(winningPoints)));
             leaderboardService.evict();
@@ -982,8 +993,10 @@ public class MatchService {
         long pendingInvites = invites.countByMatchIdAndAcceptedFalseAndRejectedFalse(match.getId());
         int seatsLeft = Math.max(0, match.getRoomSize() - (int) currentParticipants);
         return new MatchSummary(match.getId(), match.getTitle(), match.getGameType(), match.getVariant(),
-                safeAmount(match.getEntryFee()), safeAmount(match.getFirstReward()), safeAmount(match.getSecondReward()),
-                safeAmount(match.getThirdReward()), safeAmount(match.getFourthReward()), safeAmount(match.getFifthReward()),
+                safeAmount(match.getEntryFee()), safeAmount(match.getFirstReward()),
+                safeAmount(match.getSecondReward()),
+                safeAmount(match.getThirdReward()), safeAmount(match.getFourthReward()),
+                safeAmount(match.getFifthReward()),
                 match.getRoomSize(), match.getMatchTime(), match.getRegisterBefore(),
                 match.isActive() && Instant.now().isBefore(match.getRegisterBefore()), match.isActive(),
                 match.isTeamOnly(),

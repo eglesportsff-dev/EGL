@@ -83,10 +83,24 @@ export default function Profile() {
     <div className="space-y-4">
       <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <StatCard label="Wallet" value={money(profile.walletBalance)} accent />
-        <StatCard label="Winning Points" value={money(profile.winningPoints)} />
-        <StatCard label="Role" value={profile.role} />
+        <StatCard
+          label={`Cycle Points (${profile.cycleDaysLeft ?? 10}d left)`}
+          value={`${Number(profile.cycleWinningPoints || 0).toFixed(0)} pts`}
+        />
+        <StatCard
+          label="Total Winning Points"
+          value={`${Number(profile.winningPoints || 0).toFixed(0)} pts`}
+        />
         <StatCard label="Email Verified" value={profile.emailVerified ? 'Yes' : 'No'} />
       </section>
+      {profile.cycleEndsAtLabel && (
+        <div className="rounded-xl border border-white/10 bg-[#101624] px-4 py-2.5 text-xs text-slate-300 flex flex-wrap items-center justify-between gap-2">
+          <span>
+            Current 10-Day Cycle (<b className="text-white">{profile.cyclePeriodLabel}</b>) ends on <b className="text-amber-200">{profile.cycleEndsAtLabel}</b>
+          </span>
+          <span className="text-slate-400">Your total points stay permanently on your profile.</span>
+        </div>
+      )}
       <section className="grid gap-4 lg:grid-cols-[.8fr_1.2fr]">
         <div className="panel">
           <h1 className="text-xl font-black">Game Profile Screenshot</h1>

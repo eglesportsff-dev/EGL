@@ -5,6 +5,7 @@ import StatCard from '../components/StatCard';
 import api from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import {
+  getMasterLeaderboardClaims,
   getMasterPlayers,
   getMasterReferrerGroups,
   getPendingDeposits,
@@ -27,6 +28,7 @@ export default function MasterPanel() {
     pendingDeposits: 0,
     pendingWithdraws: 0,
     pendingReferrals: 0,
+    pendingLeaderboardClaims: 0,
     inactivePlayers7d: 0,
     rewardDistribution: 0,
   });
@@ -38,12 +40,13 @@ export default function MasterPanel() {
   const [message, setMessage] = useState('');
 
   const loadStats = async () => {
-    const [dashboard, pendingDeposits, pendingWithdraws, referralGroups, masterPlayers] = await Promise.all([
+    const [dashboard, pendingDeposits, pendingWithdraws, referralGroups, masterPlayers, lbClaims] = await Promise.all([
       getStats(),
       getPendingDeposits(0),
       getPendingWithdraws(0),
       getMasterReferrerGroups({ filter: 'PENDING_APPROVAL', page: 0, size: 5 }).catch(() => null),
       getMasterPlayers({ filter: 'INACTIVE_7D', page: 0, size: 1 }).catch(() => null),
+      getMasterLeaderboardClaims({ status: 'PENDING', page: 0, size: 1 }).catch(() => null),
     ]);
     setStats({
       totalControllers: dashboard.totalControllers || 0,
@@ -52,6 +55,7 @@ export default function MasterPanel() {
       pendingDeposits: pendingDeposits.totalElements || 0,
       pendingWithdraws: pendingWithdraws.totalElements || 0,
       pendingReferrals: referralGroups?.pendingApprovalCount || 0,
+      pendingLeaderboardClaims: lbClaims?.pendingCount || 0,
       inactivePlayers7d: masterPlayers?.inactive7dCount || 0,
       rewardDistribution: dashboard.rewardDistribution || 0,
     });
@@ -137,13 +141,14 @@ export default function MasterPanel() {
         <p className="text-sm font-bold text-gold">Master Controller Console</p>
         <h1 className="mt-2 text-3xl font-black">Controllers, deposits, withdraws, and QR setup</h1>
       </section>
-      <section className="grid gap-3 sm:grid-cols-3 lg:grid-cols-7">
+      <section className="grid gap-3 sm:grid-cols-3 lg:grid-cols-8">
         <StatCard label="Active Controllers" value={stats.totalControllers} accent />
         <StatCard label="Total Deposits" value={money(stats.totalDeposits)} />
         <StatCard label="Total Withdrawals" value={money(stats.totalWithdrawals)} />
         <StatCard label="Pending Deposits" value={stats.pendingDeposits} />
         <StatCard label="Pending Withdraws" value={stats.pendingWithdraws} />
         <StatCard label="Pending Referrals" value={stats.pendingReferrals} accent={stats.pendingReferrals > 0} />
+        <StatCard label="LB Claims" value={stats.pendingLeaderboardClaims} accent={stats.pendingLeaderboardClaims > 0} />
         <StatCard label="Reward Distribution" value={money(stats.rewardDistribution)} />
       </section>
       <section className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
@@ -169,6 +174,17 @@ export default function MasterPanel() {
             )}
           </div>
           <h2 className="mt-2 text-2xl font-black">Verify &amp; approve ₹8 referrals</h2>
+        </Link>
+        <Link className="panel block hover:border-amber-400/60" to="/master/leaderboard-claims">
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-sm font-bold text-gold">Leaderboard Claims</p>
+            {stats.pendingLeaderboardClaims > 0 && (
+              <span className="rounded-full bg-amber-500/20 px-2.5 py-0.5 text-xs font-black text-amber-300">
+                {stats.pendingLeaderboardClaims} Pending
+              </span>
+            )}
+          </div>
+          <h2 className="mt-2 text-2xl font-black">Approve ₹500 / ₹350 cycle prizes</h2>
         </Link>
         <Link className="panel block hover:border-rose-400/60" to="/master/players">
           <div className="flex items-center justify-between gap-2">

@@ -74,7 +74,9 @@ public class AppDtos {
     public record UserProfile(Long id, String uid, String username, String gameUid, String profileScreenshotUrl,
             String upiId, String email, Role role, BigDecimal walletBalance,
             BigDecimal winningPoints, boolean emailVerified, String passwordStatus,
-            Instant lastUsernameUpdatedAt, Instant nextUsernameEditAt, boolean canEditUsername) {
+            Instant lastUsernameUpdatedAt, Instant nextUsernameEditAt, boolean canEditUsername,
+            BigDecimal cycleWinningPoints, String cyclePeriodLabel, String cycleEndsAtLabel,
+            long cycleDaysLeft) {
     }
 
     public record UpdateProfileRequest(
@@ -153,9 +155,35 @@ public class AppDtos {
             @DecimalMin("0.00") BigDecimal points) {
     }
 
-    public record LeaderboardRow(Integer rank, Long teamId, String teamName, BigDecimal totalWinningPoints,
-            boolean qualified, Long playerId, String playerName, String playerUid,
-            String gameUid) {
+    public record LeaderboardRow(Integer rank, Long teamId, String teamName, BigDecimal cyclePoints,
+            BigDecimal totalWinningPoints, boolean qualified, Long playerId, String playerName,
+            String playerUid, String gameUid, BigDecimal claimRewardAmount) {
+    }
+
+    public record LeaderboardCycleState(String cycleKey, String cyclePeriodLabel, String cycleEndsLabel,
+            String nextCycleEndsLabel, long daysRemaining, BigDecimal targetPoints,
+            BigDecimal firstPlaceReward, BigDecimal secondPlaceReward, List<LeaderboardRow> players,
+            Integer myRank, BigDecimal myCyclePoints, BigDecimal myTotalWinningPoints,
+            boolean canClaim, Integer claimableRank, BigDecimal claimableAmount,
+            String myClaimStatus, BigDecimal myClaimAmount, String myClaimRejectionReason) {
+    }
+
+    public record LeaderboardPlayerProfile(Long id, String uid, String username, String gameUid,
+            Integer rank, BigDecimal cyclePoints, BigDecimal totalWinningPoints,
+            String cyclePeriodLabel, String cycleEndsLabel, String profileScreenshotUrl) {
+    }
+
+    public record LeaderboardClaimResponse(String message, String status, Integer rank, BigDecimal rewardAmount) {
+    }
+
+    public record MasterLeaderboardClaimRow(Long id, Long userId, String uid, String username, String gameUid,
+            String cycleKey, String cycleLabel, Integer claimedRank, BigDecimal rewardAmount,
+            BigDecimal cyclePointsAtClaim, BigDecimal currentCyclePoints, BigDecimal totalWinningPoints,
+            RequestStatus status, String rejectionReason, Instant createdAt, Instant reviewedAt) {
+    }
+
+    public record MasterLeaderboardClaimOverview(long pendingCount, long approvedCount, long rejectedCount,
+            PagedResponse<MasterLeaderboardClaimRow> rows) {
     }
 
     public record ControllerReviewRow(Long id, Long matchId, String matchTitle, GameType gameType,

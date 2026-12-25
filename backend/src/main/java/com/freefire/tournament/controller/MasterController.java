@@ -7,6 +7,7 @@ import com.freefire.tournament.dto.AppDtos.CreateStaffRequest;
 import com.freefire.tournament.dto.AppDtos.ControllerOverviewRow;
 import com.freefire.tournament.dto.AppDtos.MasterBulkDeleteRequest;
 import com.freefire.tournament.dto.AppDtos.MasterCleanupResponse;
+import com.freefire.tournament.dto.AppDtos.MasterLeaderboardClaimOverview;
 import com.freefire.tournament.dto.AppDtos.MasterManagedPlayersOverview;
 import com.freefire.tournament.dto.AppDtos.MasterMatchRow;
 import com.freefire.tournament.dto.AppDtos.MasterReferralOverview;
@@ -25,6 +26,7 @@ import com.freefire.tournament.dto.AuthDtos.MessageResponse;
 import com.freefire.tournament.service.AdminService;
 import com.freefire.tournament.service.CollabService;
 import com.freefire.tournament.service.CurrentUserService;
+import com.freefire.tournament.service.LeaderboardService;
 import com.freefire.tournament.service.MasterService;
 import com.freefire.tournament.service.MatchService;
 import com.freefire.tournament.service.PlayerReferralService;
@@ -51,12 +53,14 @@ public class MasterController {
     private final PlayerReferralService playerReferralService;
     private final PlayerService playerService;
     private final AdminService adminService;
+    private final LeaderboardService leaderboardService;
     private final CurrentUserService currentUser;
 
     public MasterController(WalletService walletService, StaffService staffService, MasterService masterService,
             MatchService matchService, CollabService collabService,
             PlayerReferralService playerReferralService, PlayerService playerService,
-            AdminService adminService, CurrentUserService currentUser) {
+            AdminService adminService, LeaderboardService leaderboardService,
+            CurrentUserService currentUser) {
         this.walletService = walletService;
         this.staffService = staffService;
         this.masterService = masterService;
@@ -65,6 +69,7 @@ public class MasterController {
         this.playerReferralService = playerReferralService;
         this.playerService = playerService;
         this.adminService = adminService;
+        this.leaderboardService = leaderboardService;
         this.currentUser = currentUser;
     }
 
@@ -237,5 +242,23 @@ public class MasterController {
     @PostMapping("/players/cleanup-pending")
     public MasterCleanupResponse cleanupPendingSignups() {
         return playerService.cleanupExpiredPendingRegistrations();
+    }
+
+    @GetMapping("/leaderboard-claims")
+    public MasterLeaderboardClaimOverview leaderboardClaims(@RequestParam(defaultValue = "PENDING") String status,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size) {
+        return leaderboardService.masterClaims(status, page, size);
+    }
+
+    @PostMapping("/leaderboard-claims/{id}/approve")
+    public MessageResponse approveLeaderboardClaim(@PathVariable Long id) {
+        return leaderboardService.approveClaim(id, currentUser.get());
+    }
+
+    @PostMapping("/leaderboard-claims/{id}/reject")
+    public MessageResponse rejectLeaderboardClaim(@PathVariable Long id,
+            @RequestBody(required = false) RequestAction action) {
+        return leaderboardService.rejectClaim(id, action, currentUser.get());
     }
 }

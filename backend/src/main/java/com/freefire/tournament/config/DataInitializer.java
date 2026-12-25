@@ -114,6 +114,15 @@ public class DataInitializer implements CommandLineRunner {
         jdbc.execute("alter table if exists users add column if not exists referred_promo_code varchar(40)");
         jdbc.execute("alter table if exists users add column if not exists logged_in_once boolean not null default false");
         jdbc.execute("alter table if exists users add column if not exists last_login_at timestamptz");
+        jdbc.execute("alter table if exists users add column if not exists cycle_winning_points numeric(12,2) not null default 0");
+        jdbc.execute("alter table if exists users add column if not exists points_cycle_key varchar(20)");
+        String activeCycleKey = com.freefire.tournament.util.LeaderboardCycleUtil.currentCycle().cycleKey();
+        jdbc.update("""
+                update users
+                set cycle_winning_points = winning_points,
+                    points_cycle_key = ?
+                where points_cycle_key is null
+                """, activeCycleKey);
         jdbc.execute("alter table if exists users drop constraint if exists users_role_check");
         jdbc.execute("""
                 alter table if exists users

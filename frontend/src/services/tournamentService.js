@@ -165,3 +165,17 @@ export const bulkDeleteMasterPlayers = (playerIds) =>
 export const cleanupMasterPendingSignups = () =>
   api.post('/master/players/cleanup-pending').then((r) => r.data);
 
+export const getLeaderboardState = () => api.get('/leaderboard/state').then((r) => r.data);
+export const getLeaderboardPlayerProfile = (userId) =>
+  api.get(`/leaderboard/player/${userId}`).then((r) => r.data);
+export const claimLeaderboardReward = () => api.post('/leaderboard/claim').then((r) => r.data);
+
+export const getMasterLeaderboardClaims = ({ status = 'PENDING', page = 0, size = 20 } = {}) =>
+  api.get('/master/leaderboard-claims', { params: { status, page, size } }).then((r) => r.data);
+
+export const approveMasterLeaderboardClaim = (id) =>
+  api.post(`/master/leaderboard-claims/${id}/approve`).then((r) => r.data);
+
+export const rejectMasterLeaderboardClaim = (id, rejectionReason = '') =>
+  api.post(`/master/leaderboard-claims/${id}/reject`, { requestId: id, rejectionReason }).then((r) => r.data);
+

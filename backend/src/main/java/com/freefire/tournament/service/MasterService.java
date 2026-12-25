@@ -184,8 +184,12 @@ public class MasterService {
 
         @Transactional
         public SeasonResetSummary resetSeasonData() {
+                String currentCycleKey = com.freefire.tournament.util.LeaderboardCycleUtil.currentCycle().cycleKey();
                 var playerUsers = users.findByRole(Role.USER);
-                playerUsers.forEach(user -> user.setWinningPoints(BigDecimal.ZERO));
+                playerUsers.forEach(user -> {
+                        user.setCycleWinningPoints(BigDecimal.ZERO);
+                        user.setPointsCycleKey(currentCycleKey);
+                });
 
                 var allTeams = teams.findAll();
                 allTeams.forEach(team -> team.setTotalWinningPoints(BigDecimal.ZERO));
@@ -193,12 +197,12 @@ public class MasterService {
 
                 notifications.notifyAllPlayers(NotificationType.UPDATE,
                                 "Season leaderboard reset",
-                                "Master Controller reset winning points and team rankings for the new season.",
+                                "Master Controller started a fresh leaderboard cycle. Your total winning points remain saved on your profile.",
                                 null);
 
                 return new SeasonResetSummary(playerUsers.size(), allTeams.size(), 0, 0,
                                 0, 0,
-                                "Leaderboard reset successfully. Player winning points and team points were cleared.");
+                                "Current leaderboard cycle points reset cleanly. All-time total winning points remain preserved on player profiles.");
         }
 
         @Transactional
@@ -209,13 +213,22 @@ public class MasterService {
                 if (user.getRole() != Role.USER) {
                         throw new ApiException(HttpStatus.BAD_REQUEST, "Only player points can be updated");
                 }
-                user.setWinningPoints(request.points());
+                com.freefire.tournament.util.LeaderboardCycleUtil.syncUserCycle(user);
+                BigDecimal previousCycle = user.getCycleWinningPoints() == null
+                                ? BigDecimal.ZERO
+                                : user.getCycleWinningPoints();
+                BigDecimal diff = request.points().subtract(previousCycle);
+                BigDecimal currentTotal = user.getWinningPoints() == null ? BigDecimal.ZERO : user.getWinningPoints();
+                BigDecimal nextTotal = currentTotal.add(diff).max(BigDecimal.ZERO);
+
+                user.setCycleWinningPoints(request.points());
+                user.setWinningPoints(nextTotal);
                 users.save(user);
                 leaderboardService.evict();
                 notifications.notifyUser(user, NotificationType.UPDATE,
                                 "Winning points updated",
-                                "Master Controller updated your leaderboard winning points to " + request.points()
-                                                + ".");
-                return new MessageResponse("Player points updated successfully.");
+                                "Master Controller updated your current cycle leaderboard points to "
+                                                + request.points() + ".");
+                return new MessageResponse("Player cycle points updated successfully.");
         }
 }

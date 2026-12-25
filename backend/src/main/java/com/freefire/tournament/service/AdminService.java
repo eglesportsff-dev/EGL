@@ -64,6 +64,7 @@ public class AdminService {
         jdbc.update("DELETE FROM push_subscriptions WHERE user_id = ?", id);
         jdbc.update("DELETE FROM user_screenshots WHERE user_id = ?", id);
         jdbc.update("DELETE FROM player_referrals WHERE referrer_user_id = ? OR referred_user_id = ?", id, id);
+        jdbc.update("DELETE FROM leaderboard_claims WHERE user_id = ? OR reviewed_by_id = ?", id, id);
         jdbc.update("DELETE FROM collab_influencers WHERE user_id = ?", id);
         jdbc.update("DELETE FROM global_messages WHERE user_id = ?", id);
         jdbc.update("DELETE FROM poll_votes WHERE user_id = ?", id);

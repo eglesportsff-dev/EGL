@@ -32,10 +32,10 @@ public class ProfileService {
     private final CommunityService communityService;
 
     public ProfileService(UserRepository users,
-                          UserScreenshotRepository userScreenshots,
-                          NotificationService notifications,
-                          LeaderboardService leaderboardService,
-                          CommunityService communityService) {
+            UserScreenshotRepository userScreenshots,
+            NotificationService notifications,
+            LeaderboardService leaderboardService,
+            CommunityService communityService) {
         this.users = users;
         this.userScreenshots = userScreenshots;
         this.notifications = notifications;
@@ -53,11 +53,16 @@ public class ProfileService {
         Instant nextEdit = lastChange == null ? null : lastChange.plus(USERNAME_COOLDOWN_DAYS, ChronoUnit.DAYS);
         boolean canEditUsername = nextEdit == null || !Instant.now().isBefore(nextEdit);
 
+        var cycle = com.freefire.tournament.util.LeaderboardCycleUtil.currentCycle();
+        java.math.BigDecimal cyclePoints = com.freefire.tournament.util.LeaderboardCycleUtil
+                .effectiveCyclePoints(freshUser);
+
         return new UserProfile(freshUser.getId(), freshUser.getUid(), freshUser.getUsername(), freshUser.getGameUid(),
                 screenshot, freshUser.getUpiId(), freshUser.getEmail(), freshUser.getRole(),
                 freshUser.getWalletBalance(), freshUser.getWinningPoints(), freshUser.isEmailVerified(),
                 "Password is encrypted and cannot be displayed. Keep your password safe.",
-                lastChange, nextEdit, canEditUsername);
+                lastChange, nextEdit, canEditUsername,
+                cyclePoints, cycle.periodLabel(), cycle.endsLabel(), cycle.daysRemaining());
     }
 
     @Transactional
@@ -100,7 +105,8 @@ public class ProfileService {
         if (usernameChanged && upiChanged) {
             notifications.notifyUser(saved, NotificationType.ACCOUNT,
                     "Profile updated",
-                    "Your username was updated to " + saved.getUsername() + " and payout UPI ID to " + saved.getUpiId() + ".");
+                    "Your username was updated to " + saved.getUsername() + " and payout UPI ID to " + saved.getUpiId()
+                            + ".");
         } else if (usernameChanged) {
             notifications.notifyUser(saved, NotificationType.ACCOUNT,
                     "Username updated",

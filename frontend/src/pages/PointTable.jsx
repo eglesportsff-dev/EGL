@@ -23,9 +23,9 @@ export default function PointTable() {
       {data.length === 0 ? (
         <div className="rounded-md bg-arena p-5 text-sm text-slate-400">No player points have been updated yet.</div>
       ) : (
-        <table className="w-full min-w-[560px] text-left text-sm">
+        <table className="w-full min-w-[460px] text-left text-sm">
           <thead className="text-slate-400">
-            <tr><th className="py-2">Rank</th><th>Player Name</th><th>Gaming UID</th><th>Points</th><th>Status</th></tr>
+            <tr><th className="py-2">Rank</th><th>Player Name</th><th>Gaming UID</th><th className="text-right">Cycle Points</th></tr>
           </thead>
           <tbody>
             {data.map((row) => (
@@ -33,8 +33,7 @@ export default function PointTable() {
                 <td className="py-3 font-black text-ember">#{row.rank}</td>
                 <td>{row.playerName || row.teamName}</td>
                 <td>{row.gameUid || row.playerUid || '-'}</td>
-                <td><span className="rounded-full bg-primary/15 px-3 py-1 font-black text-gold">{points(row.totalWinningPoints)} pts</span></td>
-                <td>{row.qualified ? 'Qualified' : 'Need 500 pts'}</td>
+                <td className="text-right"><span className="rounded-full bg-primary/15 px-3 py-1 font-black text-gold">{points(row.cyclePoints ?? row.totalWinningPoints)} pts</span></td>
               </tr>
             ))}
           </tbody>

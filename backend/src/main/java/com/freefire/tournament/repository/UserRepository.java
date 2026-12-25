@@ -37,6 +37,15 @@ public interface UserRepository extends JpaRepository<User, Long> {
         BigDecimal getWinningPoints();
     }
 
+    interface UserCycleLeaderboardView {
+        Long getId();
+        String getUid();
+        String getUsername();
+        String getGameUid();
+        BigDecimal getCyclePoints();
+        BigDecimal getTotalWinningPoints();
+    }
+
     interface CollabCodeStatsView {
         String getReferralCode();
         long getTotalUsers();
@@ -104,6 +113,14 @@ public interface UserRepository extends JpaRepository<User, Long> {
     @Query("SELECT u.id AS id, u.uid AS uid, u.username AS username, u.gameUid AS gameUid, u.winningPoints AS winningPoints " +
            "FROM User u WHERE u.role = :role AND u.winningPoints > 0 ORDER BY u.winningPoints DESC")
     List<UserLeaderboardView> findLeaderboardRows(@Param("role") Role role, Pageable pageable);
+
+    @Query("SELECT u.id AS id, u.uid AS uid, u.username AS username, u.gameUid AS gameUid, " +
+           "u.cycleWinningPoints AS cyclePoints, u.winningPoints AS totalWinningPoints " +
+           "FROM User u WHERE u.role = :role AND u.pointsCycleKey = :cycleKey AND u.cycleWinningPoints > 0 " +
+           "ORDER BY u.cycleWinningPoints DESC, u.winningPoints DESC, u.id ASC")
+    List<UserCycleLeaderboardView> findCycleLeaderboardRows(@Param("role") Role role,
+                                                          @Param("cycleKey") String cycleKey,
+                                                          Pageable pageable);
 
     @Query("SELECT u.id AS id, u.username AS username, u.gameUid AS gameUid, u.winningPoints AS winningPoints, u.lastActivityAt AS lastActivityAt " +
            "FROM User u WHERE u.role = :role AND u.id <> :excludeId " +
