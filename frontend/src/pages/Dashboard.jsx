@@ -223,7 +223,7 @@ export default function Dashboard() {
                 {money(data.wallet.walletBalance)}
               </p>
               <p className="mt-1 text-[10px] sm:text-xs text-slate-400 leading-snug">
-                Usable for entry fees &amp; 1v1
+                Usable for matches &amp; wallet withdraw
               </p>
             </div>
             <Link
@@ -249,13 +249,6 @@ export default function Dashboard() {
                 Lifetime Booyah! &amp; kills points
               </p>
             </div>
-            <Link
-              to="/wallet"
-              className="inline-flex w-full items-center justify-center gap-1 rounded-xl border border-amber-400/30 bg-amber-400/10 px-2.5 py-2 text-[11px] sm:text-xs font-bold text-amber-200 transition hover:bg-amber-400/20 active:scale-95"
-            >
-              <span>Redeem / Withdraw</span>
-              <ArrowUpRight className="h-3 w-3 shrink-0" />
-            </Link>
           </div>
         </div>
 
