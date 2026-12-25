@@ -2,6 +2,12 @@ import { useEffect, useState } from 'react';
 import Alert from '../components/Alert';
 import { getMasterMatches } from '../services/tournamentService';
 import { money, when } from '../utils/format';
+import ffBrMode from '../assets/ff-br-mode.jpg';
+import ffCsMode from '../assets/ff-cs-mode.jpg';
+import ff1vs1 from '../assets/ff-1vs1.jpg';
+
+const modeImage = (gameType) =>
+  gameType === 'BATTLE_ROYALE' ? ffBrMode : gameType === 'CLASH_SQUAD' ? ffCsMode : ff1vs1;
 
 
 const tabs = [['live', 'Live Matches'], ['history', 'History'], ['upcoming', 'Upcoming Matches']];
@@ -29,7 +35,12 @@ export default function MasterMatches() {
         <table className="w-full min-w-[980px] text-left text-sm">
           <thead className="text-secondary"><tr><th className="py-2">Title</th><th>Type</th><th>Variant</th><th>Players</th><th>Entry Total</th><th>Reward Total</th><th>Saved</th><th>Match Time</th><th>Register Before</th></tr></thead>
           <tbody>{rows.map((r) => <tr className="border-t border-white/10" key={r.id}>
-            <td className="py-3 font-semibold">{r.title}</td><td>{r.gameType}</td><td>{r.variant}</td><td>{r.players}</td><td>{money(r.entryFeeTotal)}</td><td>{money(r.rewardTotal)}</td><td>{money(r.savedTotal)}</td><td>{when(r.matchTime)}</td><td>{when(r.registerBefore)}</td>
+            <td className="py-3 font-semibold">
+              <div className="flex items-center gap-2.5">
+                <img src={modeImage(r.gameType)} alt={r.gameType} className="h-7 w-10 rounded-md object-cover border border-white/15 shrink-0" />
+                <span>{r.title}</span>
+              </div>
+            </td><td>{r.gameType}</td><td>{r.variant}</td><td>{r.players}</td><td>{money(r.entryFeeTotal)}</td><td>{money(r.rewardTotal)}</td><td>{money(r.savedTotal)}</td><td>{when(r.matchTime)}</td><td>{when(r.registerBefore)}</td>
           </tr>)}</tbody>
         </table>
         {!rows.length && <p className="p-5 text-center text-secondary">No matches in this section.</p>}

@@ -7,6 +7,9 @@ import useAsync from '../hooks/useAsync';
 import { getMatches, getControllerMatches, joinMatch, validateTeamJoin, joinTeam, getMatchParticipants, saveMatchRoomDetails, saveMatchTiming, saveMatchPrizePool, submitMatchResults, deleteControllerMatch } from '../services/tournamentService';
 import { when } from '../utils/format';
 import ffBrBanner from '../assets/ff-br-tournament-banner.jpg';
+import ffBrMode from '../assets/ff-br-mode.jpg';
+import ffCsMode from '../assets/ff-cs-mode.jpg';
+import ff1vs1 from '../assets/ff-1vs1.jpg';
 import { Flame, Trophy, Shield, Crosshair } from 'lucide-react';
 
 
@@ -15,6 +18,12 @@ const groups = {
   BATTLE_ROYALE: ['BR_SQUAD', 'BR_DUO', 'BR_SOLO'],
   CLASH_SQUAD: ['CS_SQUAD'],
   LONE_WOLF: ['LONE_WOLF_1V1', 'LONE_WOLF_2V2'],
+};
+
+const groupIcons = {
+  BATTLE_ROYALE: ffBrMode,
+  CLASH_SQUAD: ffCsMode,
+  LONE_WOLF: ff1vs1,
 };
 
 const labels = {
@@ -627,10 +636,17 @@ export default function Matches() {
                     setType(g);
                     setVariant('');
                   }}
-                  className={`max-w-full rounded-2xl px-3 py-3 text-[11px] font-bold transition-all sm:px-4 sm:text-xs ${type === g ? 'btn-primary' : 'btn-ghost'
+                  className={`inline-flex items-center gap-2 max-w-full rounded-2xl px-3 py-2.5 text-[11px] font-bold transition-all sm:px-4 sm:text-xs ${type === g ? 'btn-primary' : 'btn-ghost'
                     }`}
                 >
-                  {labels[g]}
+                  {groupIcons[g] && (
+                    <img
+                      src={groupIcons[g]}
+                      alt={labels[g]}
+                      className="h-6 w-8 rounded-lg object-cover border border-white/20 shrink-0"
+                    />
+                  )}
+                  <span>{labels[g]}</span>
                 </button>
               ))}
 

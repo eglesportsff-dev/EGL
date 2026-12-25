@@ -268,7 +268,7 @@ export default function AppLayout() {
               )}
 
               <button
-                className="btn-ghost px-3 py-1.5 text-xs font-semibold text-slate-300 hover:text-red-400 hover:border-red-500/40 hover:bg-red-500/10 transition"
+                className="btn-ghost px-2.5 py-1.5 text-xs font-semibold text-slate-300 hover:text-red-400 hover:border-red-500/40 hover:bg-red-500/10 transition"
                 onClick={signOut}
               >
                 Logout
@@ -276,7 +276,7 @@ export default function AppLayout() {
             </div>
           </div>
         </header>
-        <main className="hero-grid mx-auto min-h-[calc(100vh-64px)] w-full max-w-[96rem] px-4 py-5 sm:px-6">
+        <main className={`hero-grid mx-auto min-h-[calc(100vh-64px)] w-full max-w-[96rem] px-3.5 py-4 sm:px-6 sm:py-5 ${user?.role === 'USER' ? 'pb-24 lg:pb-6' : ''}`}>
           {isOutdatedNativeApk() && (
             <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-amber-500/50 bg-amber-500/15 px-4 py-3 text-xs">
               <div className="text-amber-100">
@@ -320,6 +320,38 @@ export default function AppLayout() {
           )}
           <Outlet />
         </main>
+
+        {user?.role === 'USER' && (
+          <nav
+            aria-label="Mobile quick navigation"
+            className="fixed bottom-0 inset-x-0 z-30 border-t border-white/10 bg-[#080B14]/95 backdrop-blur-md lg:hidden"
+          >
+            <div className="grid grid-cols-5">
+              {[
+                ['Dashboard', '/dashboard', LayoutDashboard],
+                ['Matches', '/matches', Swords],
+                ['Wallet', '/wallet', Wallet],
+                ['Leaderboard', '/leaderboard', Trophy],
+                ['Profile', '/profile', UserIcon],
+              ].map(([label, to, TabIcon]) => (
+                <NavLink
+                  key={to}
+                  to={to}
+                  className={({ isActive }) =>
+                    `flex flex-col items-center justify-center gap-1 py-2.5 text-[10px] font-bold transition ${
+                      isActive
+                        ? 'border-t-2 border-fire-500 bg-fire-500/10 text-fire-400'
+                        : 'border-t-2 border-transparent text-slate-400 hover:text-slate-200'
+                    }`
+                  }
+                >
+                  <TabIcon className="h-4 w-4 shrink-0" />
+                  <span className="truncate">{label}</span>
+                </NavLink>
+              ))}
+            </div>
+          </nav>
+        )}
       </div>
     </div>
   );

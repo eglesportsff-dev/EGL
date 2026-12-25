@@ -2,12 +2,15 @@ import { useEffect, useState } from 'react';
 import Alert from '../components/Alert';
 import StatCard from '../components/StatCard';
 import { createMatch, getControllerOverview } from '../services/tournamentService';
+import ffBrMode from '../assets/ff-br-mode.jpg';
+import ffCsMode from '../assets/ff-cs-mode.jpg';
+import ff1vs1 from '../assets/ff-1vs1.jpg';
 
 
 const gameModes = [
-  { value: 'BATTLE_ROYALE', label: 'BR Mode' },
-  { value: 'CLASH_SQUAD', label: 'CS Mode' },
-  { value: 'LONE_WOLF', label: 'Lone Wolf Mode' },
+  { value: 'BATTLE_ROYALE', label: 'BR Mode', image: ffBrMode },
+  { value: 'CLASH_SQUAD', label: 'CS Mode', image: ffCsMode },
+  { value: 'LONE_WOLF', label: 'Lone Wolf Mode', image: ff1vs1 },
 ];
 
 const variantOptions = {
@@ -177,7 +180,8 @@ export default function ControllerPanel() {
     }
   };
 
-  const modeLabel = gameModes.find((mode) => mode.value === gameMode)?.label || 'Select a game mode';
+  const selectedModeObj = gameModes.find((mode) => mode.value === gameMode);
+  const modeLabel = selectedModeObj?.label || 'Select a game mode';
   const activeVariants = teamType && gameMode ? variantOptions[teamType][gameMode] : [];
   const usesWinnerOnly = winnerOnlyVariants.has(variant);
 
@@ -232,10 +236,15 @@ export default function ControllerPanel() {
                   <button
                     key={mode.value}
                     type="button"
-                    className={`btn ${gameMode === mode.value ? 'btn-primary' : 'btn-ghost'}`}
+                    className={`btn flex items-center gap-2.5 px-3 py-2 ${gameMode === mode.value ? 'btn-primary' : 'btn-ghost'}`}
                     onClick={() => chooseGameMode(mode.value)}
                   >
-                    {mode.label}
+                    <img
+                      src={mode.image}
+                      alt={mode.label}
+                      className="h-8 w-11 rounded-lg object-cover border border-white/20 shrink-0"
+                    />
+                    <span>{mode.label}</span>
                   </button>
                 ))}
               </div>
@@ -264,7 +273,16 @@ export default function ControllerPanel() {
                 <h2 className="md:col-span-2 text-xl font-black">Enter match details</h2>
                 <div className="space-y-2 md:col-span-2">
                   <p className="text-sm text-secondary">Selected match:</p>
-                  <p className="font-semibold">{teamType === 'withTeam' ? 'Team' : 'Solo'} / {modeLabel} / {variant}</p>
+                  <div className="flex items-center gap-3">
+                    {selectedModeObj?.image && (
+                      <img
+                        src={selectedModeObj.image}
+                        alt={modeLabel}
+                        className="h-9 w-12 rounded-lg object-cover border border-white/20"
+                      />
+                    )}
+                    <p className="font-semibold">{teamType === 'withTeam' ? 'Team' : 'Solo'} / {modeLabel} / {variant}</p>
+                  </div>
                 </div>
                 <input
                   className="input"

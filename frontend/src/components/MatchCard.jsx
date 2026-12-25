@@ -2,7 +2,7 @@ import { money, when } from '../utils/format';
 import ffBrMode from '../assets/ff-br-mode.jpg';
 import ffCsMode from '../assets/ff-cs-mode.jpg';
 import ff1vs1 from '../assets/ff-1vs1.jpg';
-import { Trophy, Users, Clock, Flame } from 'lucide-react';
+import { Trophy, Users, Clock } from 'lucide-react';
 
 export default function MatchCard({
   match,
@@ -46,8 +46,12 @@ export default function MatchCard({
 
         {/* Mode Badge & Live Indicator */}
         <div className="absolute top-3 inset-x-3 flex items-center justify-between gap-2">
-          <span className="rounded-full bg-black/75 backdrop-blur-md px-2.5 py-1 text-[10px] font-black uppercase tracking-wider text-amber-300 border border-fire-500/40 flex items-center gap-1.5 shadow-md">
-            <Flame className="h-3 w-3 text-fire-400" />
+          <span className="rounded-full bg-black/80 backdrop-blur-md pl-1.5 pr-2.5 py-1 text-[10px] font-black uppercase tracking-wider text-amber-300 border border-fire-500/40 flex items-center gap-1.5 shadow-md">
+            <img
+              src={matchImage}
+              alt={gameTypeLabel}
+              className="h-5 w-7 rounded object-cover border border-white/20 shrink-0"
+            />
             <span>{gameTypeLabel}</span>
           </span>
 
