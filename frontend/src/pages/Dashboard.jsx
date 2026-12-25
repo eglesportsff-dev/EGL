@@ -38,6 +38,7 @@ import {
   Send,
   QrCode,
   Headphones,
+  Gift,
 } from 'lucide-react';
 
 const WHATSAPP_CHANNEL_URL = 'https://whatsapp.com/channel/0029VbBYbezGU3BKFDbuSk2j';
@@ -200,7 +201,7 @@ export default function Dashboard() {
         </div>
 
         {/* Quick Action Navigation Bar for Players */}
-        <div className="mt-6 pt-5 border-t border-white/10 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2 text-xs font-bold">
+        <div className="mt-6 pt-5 border-t border-white/10 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 text-xs font-bold">
           <Link
             to="/matches"
             className="flex items-center justify-center gap-2 rounded-xl bg-fire-500 px-3 py-2.5 text-white shadow-glow-fire transition hover:brightness-110 active:scale-95"
@@ -221,6 +222,13 @@ export default function Dashboard() {
           >
             <Wallet className="h-3.5 w-3.5 text-amber-400" />
             <span>+ Add Cash</span>
+          </Link>
+          <Link
+            to="/refer"
+            className="flex items-center justify-center gap-2 rounded-xl border border-emerald-500/40 bg-emerald-500/10 px-3 py-2.5 text-emerald-200 transition hover:border-emerald-400 hover:bg-emerald-500/20 active:scale-95"
+          >
+            <Gift className="h-3.5 w-3.5 text-emerald-400" />
+            <span>Refer &amp; Earn</span>
           </Link>
           <Link
             to="/leaderboard"

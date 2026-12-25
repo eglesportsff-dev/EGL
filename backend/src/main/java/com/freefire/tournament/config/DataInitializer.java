@@ -72,8 +72,17 @@ public class DataInitializer implements CommandLineRunner {
                 begin
                     if exists(select 1 from pg_type where typname = 'transaction_type') then
                         alter type transaction_type add value if not exists 'REFUND';
+                        alter type transaction_type add value if not exists 'REFERRAL_BONUS';
+                        alter type transaction_type add value if not exists 'REFERRAL_REWARD';
                     end if;
                 end $$;
+                """);
+        jdbc.execute(
+                "alter table if exists wallet_transactions drop constraint if exists wallet_transactions_type_check");
+        jdbc.execute("""
+                alter table if exists wallet_transactions
+                add constraint wallet_transactions_type_check
+                check (type in ('DEPOSIT', 'ENTRY_FEE', 'REFUND', 'REWARD', 'WITHDRAWAL', 'REFERRAL_BONUS', 'REFERRAL_REWARD'))
                 """);
         jdbc.execute("alter table if exists matches add column if not exists room_id varchar(80)");
         jdbc.execute("alter table if exists matches add column if not exists room_password varchar(80)");

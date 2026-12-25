@@ -279,4 +279,38 @@ public class AppDtos {
             long last7DaysUsers, long last30DaysUsers, long filteredCount,
             String range, PagedResponse<CollabReferredPlayerRow> users) {
     }
+
+    public record PlayerReferralItem(Long id, String referredUsername, String referredUid,
+            BigDecimal rewardAmount, String status, Instant registeredAt,
+            Instant loggedInAt, Instant collectedAt) {
+    }
+
+    public record PlayerReferralSummary(String myReferralCode, String sharePath,
+            boolean hasWelcomeClaimAvailable, BigDecimal welcomeBonusAmount,
+            String referredByUsername, long totalReferred, long pendingLoginCount,
+            long readyToCollectCount, long collectedCount, BigDecimal collectableAmount,
+            BigDecimal totalEarned, List<PlayerReferralItem> referrals) {
+    }
+
+    public record ReferralClaimResponse(String message, BigDecimal amountAdded, BigDecimal walletBalance) {
+    }
+
+    public record MasterReferralSheetRow(Long id, String referralCodeUsed,
+            Long referrerId, String referrerUid, String referrerUsername, String referrerGameUid,
+            Long referredId, String referredUid, String referredUsername, String referredGameUid,
+            BigDecimal refereeRewardAmount, boolean refereeClaimed,
+            BigDecimal referrerRewardAmount, boolean referrerCollectAvailable, boolean referrerCollected,
+            Instant registeredAt, Instant referredLoggedInAt) {
+    }
+
+    public record MasterReferralOverview(long totalReferrals, long loggedInUnlocked,
+            long referrerCollectedCount, long refereeClaimedCount,
+            PagedResponse<MasterReferralSheetRow> rows) {
+    }
+
+    public record MasterReferralPlayerProfile(Long id, String uid, String username, String gameUid,
+            String email, String upiId, BigDecimal walletBalance, BigDecimal winningPoints,
+            boolean emailVerified, boolean loggedInOnce, Instant createdAt, Instant lastLoginAt,
+            String referredByUid, String referredByUsername, String referralCodeUsed, boolean hasScreenshot) {
+    }
 }

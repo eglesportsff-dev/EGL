@@ -72,7 +72,10 @@ export function getNotificationRoute(notification) {
   const type = notification?.type;
   const title = (notification?.title || '').toLowerCase();
 
-  if (type === 'PAYMENT') return '/wallet';
+  if (type === 'PAYMENT') {
+    if (title.includes('referral')) return '/refer';
+    return '/wallet';
+  }
   if (type === 'MESSAGE') return '/community-chat';
   if (type === 'SUPPORT') return '/help';
   if (type === 'ACCOUNT') return '/profile';

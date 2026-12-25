@@ -6,9 +6,11 @@ import com.freefire.tournament.entity.Role;
 import com.freefire.tournament.entity.User;
 import com.freefire.tournament.exception.ApiException;
 import com.freefire.tournament.entity.PendingRegistration;
+import com.freefire.tournament.entity.PlayerReferral;
 import com.freefire.tournament.entity.UserScreenshot;
 import com.freefire.tournament.repository.CollabInfluencerRepository;
 import com.freefire.tournament.repository.PendingRegistrationRepository;
+import com.freefire.tournament.repository.PlayerReferralRepository;
 import com.freefire.tournament.repository.UserRepository;
 import com.freefire.tournament.repository.UserScreenshotRepository;
 import com.freefire.tournament.security.JwtService;
@@ -30,6 +32,7 @@ public class AuthService {
     private final UserScreenshotRepository userScreenshots;
     private final PendingRegistrationRepository pendingRegistrations;
     private final CollabInfluencerRepository collabInfluencers;
+    private final PlayerReferralRepository playerReferrals;
     private final PasswordEncoder encoder;
     private final EmailService emailService;
     private final JwtService jwtService;
@@ -40,6 +43,7 @@ public class AuthService {
     public AuthService(UserRepository users, UserScreenshotRepository userScreenshots,
             PendingRegistrationRepository pendingRegistrations,
             CollabInfluencerRepository collabInfluencers,
+            PlayerReferralRepository playerReferrals,
             PasswordEncoder encoder, EmailService emailService,
             JwtService jwtService, NotificationService notifications,
             UserPrincipalService userPrincipals,
@@ -48,6 +52,7 @@ public class AuthService {
         this.userScreenshots = userScreenshots;
         this.pendingRegistrations = pendingRegistrations;
         this.collabInfluencers = collabInfluencers;
+        this.playerReferrals = playerReferrals;
         this.encoder = encoder;
         this.emailService = emailService;
         this.jwtService = jwtService;
@@ -72,9 +77,14 @@ public class AuthService {
 
         String promoCode = request.referralCode() == null ? "" : request.referralCode().trim().toUpperCase(Locale.ROOT);
         if (!promoCode.isBlank()) {
-            collabInfluencers.findByReferralCodeIgnoreCaseAndActiveTrue(promoCode)
-                    .orElseThrow(() -> new ApiException(HttpStatus.BAD_REQUEST,
-                            "Invalid or inactive referral code. Leave blank if you do not have one."));
+            boolean isCollabCode = collabInfluencers.findByReferralCodeIgnoreCaseAndActiveTrue(promoCode).isPresent();
+            boolean isPlayerCode = !isCollabCode && users.findByUidIgnoreCase(promoCode)
+                    .filter(ref -> ref.getRole() == Role.USER && ref.isEmailVerified())
+                    .isPresent();
+            if (!isCollabCode && !isPlayerCode) {
+                throw new ApiException(HttpStatus.BAD_REQUEST,
+                        "Invalid or inactive referral code. Leave blank if you do not have one.");
+            }
         }
 
         // 3. Generate new OTP
@@ -128,7 +138,10 @@ public class AuthService {
         user.setUsername(pending.getUsername());
         user.setGameUid(pending.getGameUid());
         user.setUpiId(pending.getUpiId());
-        user.setReferredPromoCode(pending.getPromoCode());
+        String pendingPromo = pending.getPromoCode();
+        boolean matchedCollab = pendingPromo != null && !pendingPromo.isBlank()
+                && collabInfluencers.findByReferralCodeIgnoreCaseAndActiveTrue(pendingPromo).isPresent();
+        user.setReferredPromoCode(matchedCollab ? pendingPromo : null);
         user.setEmail(pending.getEmail());
         user.setPasswordHash(pending.getPasswordHash());
         user.setEmailVerified(true);
@@ -140,12 +153,41 @@ public class AuthService {
         }
         userPrincipals.evict(savedUser.getEmail());
 
+        boolean createdPlayerReferral = false;
+        User referrerAccount = null;
+        if (!matchedCollab && pendingPromo != null && !pendingPromo.isBlank()) {
+            referrerAccount = users.findByUidIgnoreCase(pendingPromo)
+                    .filter(ref -> ref.getRole() == Role.USER && ref.isEmailVerified())
+                    .filter(ref -> !ref.getId().equals(savedUser.getId()))
+                    .orElse(null);
+            if (referrerAccount != null && !playerReferrals.existsByReferredId(savedUser.getId())) {
+                PlayerReferral referral = new PlayerReferral();
+                referral.setReferrer(referrerAccount);
+                referral.setReferred(savedUser);
+                referral.setReferralCodeUsed(referrerAccount.getUid().toUpperCase(Locale.ROOT));
+                referral.setRefereeClaimAvailable(true);
+                referral.setRefereeClaimed(false);
+                referral.setReferrerCollectAvailable(false);
+                referral.setReferrerCollected(false);
+                playerReferrals.save(referral);
+                createdPlayerReferral = true;
+            }
+        }
+
         // Delete the pending registration record
         pendingRegistrations.delete(pending);
 
-        notifications.notifyUser(savedUser, NotificationType.ACCOUNT,
-                "Welcome to Nexus eSports",
-                "Your email is verified. Explore live tournaments and fund your wallet to join matches.");
+        if (createdPlayerReferral && referrerAccount != null) {
+            notifications.notifyUser(savedUser, NotificationType.PAYMENT,
+                    "₹5 Referral Bonus Unlocked!",
+                    "You joined via " + referrerAccount.getUsername()
+                            + "'s referral code! Open Wallet or Refer & Earn to claim ₹5.",
+                    savedUser.getId());
+        } else {
+            notifications.notifyUser(savedUser, NotificationType.ACCOUNT,
+                    "Welcome to Nexus eSports",
+                    "Your email is verified. Explore live tournaments and fund your wallet to join matches.");
+        }
 
         return new MessageResponse("Email verified. Login with email and password.");
     }
@@ -173,6 +215,20 @@ public class AuthService {
             user.setLoggedInOnce(true);
             user.setLastLoginAt(now);
             users.save(user);
+        }
+        if (user.getRole() == Role.USER) {
+            playerReferrals.findWithUsersByReferredId(user.getId()).ifPresent(referral -> {
+                if (!referral.isReferrerCollectAvailable()) {
+                    referral.setReferrerCollectAvailable(true);
+                    referral.setReferredLoggedInAt(now);
+                    playerReferrals.save(referral);
+                    notifications.notifyUser(referral.getReferrer(), NotificationType.PAYMENT,
+                            "₹8 Referral Reward Ready!",
+                            user.getUsername()
+                                    + " logged in using your referral code! Open Refer & Earn to collect ₹8.",
+                            referral.getId());
+                }
+            });
         }
         return response(user);
     }

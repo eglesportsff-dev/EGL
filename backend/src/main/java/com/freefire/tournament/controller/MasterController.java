@@ -6,6 +6,8 @@ import com.freefire.tournament.dto.AppDtos.CreateCollabRequest;
 import com.freefire.tournament.dto.AppDtos.CreateStaffRequest;
 import com.freefire.tournament.dto.AppDtos.ControllerOverviewRow;
 import com.freefire.tournament.dto.AppDtos.MasterMatchRow;
+import com.freefire.tournament.dto.AppDtos.MasterReferralOverview;
+import com.freefire.tournament.dto.AppDtos.MasterReferralPlayerProfile;
 import com.freefire.tournament.dto.AppDtos.ManualPointsRequest;
 import com.freefire.tournament.dto.AppDtos.PendingDepositRow;
 import com.freefire.tournament.dto.AppDtos.PendingWithdrawRow;
@@ -19,11 +21,16 @@ import com.freefire.tournament.service.CollabService;
 import com.freefire.tournament.service.CurrentUserService;
 import com.freefire.tournament.service.MasterService;
 import com.freefire.tournament.service.MatchService;
+import com.freefire.tournament.service.PlayerReferralService;
+import com.freefire.tournament.service.PlayerService;
 import com.freefire.tournament.service.StaffService;
 import com.freefire.tournament.service.WalletService;
 import jakarta.validation.Valid;
+import org.springframework.http.CacheControl;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
+import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 
@@ -35,15 +42,21 @@ public class MasterController {
     private final MasterService masterService;
     private final MatchService matchService;
     private final CollabService collabService;
+    private final PlayerReferralService playerReferralService;
+    private final PlayerService playerService;
     private final CurrentUserService currentUser;
 
     public MasterController(WalletService walletService, StaffService staffService, MasterService masterService,
-            MatchService matchService, CollabService collabService, CurrentUserService currentUser) {
+            MatchService matchService, CollabService collabService,
+            PlayerReferralService playerReferralService, PlayerService playerService,
+            CurrentUserService currentUser) {
         this.walletService = walletService;
         this.staffService = staffService;
         this.masterService = masterService;
         this.matchService = matchService;
         this.collabService = collabService;
+        this.playerReferralService = playerReferralService;
+        this.playerService = playerService;
         this.currentUser = currentUser;
     }
 
@@ -140,5 +153,26 @@ public class MasterController {
     @DeleteMapping("/collabs/{id}")
     public MessageResponse deleteCollab(@PathVariable Long id) {
         return collabService.deleteInfluencer(id);
+    }
+
+    @GetMapping("/referrals")
+    public MasterReferralOverview playerReferrals(@RequestParam(defaultValue = "ALL") String status,
+            @RequestParam(required = false) String q,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size) {
+        return playerReferralService.masterSheet(status, q, page, size);
+    }
+
+    @GetMapping("/referrals/player/{userId}")
+    public MasterReferralPlayerProfile referralPlayerProfile(@PathVariable Long userId) {
+        return playerReferralService.masterPlayerProfile(userId);
+    }
+
+    @GetMapping("/referrals/player/{userId}/screenshot")
+    public ResponseEntity<Map<String, String>> referralPlayerScreenshot(@PathVariable Long userId) {
+        String url = playerService.getPlayerScreenshot(userId);
+        return ResponseEntity.ok()
+                .cacheControl(CacheControl.maxAge(Duration.ofHours(24)).cachePublic())
+                .body(Map.of("screenshotUrl", url));
     }
 }

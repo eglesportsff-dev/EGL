@@ -1,7 +1,16 @@
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import Alert from '../components/Alert';
 import { useAuth } from '../context/AuthContext';
-import { deposit, getDepositQr, getProfile, withdraw } from '../services/tournamentService';
+import {
+  claimWelcomeReferralBonus,
+  deposit,
+  getDepositQr,
+  getMyReferrals,
+  getProfile,
+  withdraw,
+} from '../services/tournamentService';
+import { money } from '../utils/format';
 
 
 export default function Wallet() {
@@ -10,6 +19,8 @@ export default function Wallet() {
   const [wd, setWd] = useState({ upiId: '', userUid: user?.uid || '', amount: '' });
   const [profile, setProfile] = useState(null);
   const [qr, setQr] = useState('');
+  const [referralInfo, setReferralInfo] = useState(null);
+  const [claimingWelcome, setClaimingWelcome] = useState(false);
   const [message, setMessage] = useState('');
 
   useEffect(() => {
@@ -19,8 +30,22 @@ export default function Wallet() {
         setWd((current) => ({ ...current, upiId: data.upiId || '', userUid: data.uid || '' }));
       })
       .catch((err) => setMessage(err.message));
-    getDepositQr().then((data) => setQr(data.qrCodeUrl || '')).catch(() => {});
+    getDepositQr().then((data) => setQr(data.qrCodeUrl || '')).catch(() => { });
+    getMyReferrals().then((data) => setReferralInfo(data)).catch(() => { });
   }, []);
+
+  const claimWelcome = async () => {
+    setClaimingWelcome(true);
+    try {
+      const res = await claimWelcomeReferralBonus();
+      setMessage(res.message);
+      setReferralInfo((curr) => (curr ? { ...curr, hasWelcomeClaimAvailable: false } : curr));
+    } catch (err) {
+      setMessage(err.message);
+    } finally {
+      setClaimingWelcome(false);
+    }
+  };
 
   const submitDeposit = async (event) => {
     event.preventDefault();
@@ -45,29 +70,64 @@ export default function Wallet() {
   };
 
   return (
-    <div className="grid gap-4 md:grid-cols-2">
-      <form className="panel space-y-3" onSubmit={submitDeposit}>
-        <h1 className="text-xl font-black">Deposit</h1>
-        {qr ? (
-          <img className="mx-auto h-56 w-56 rounded-xl border border-white/10 object-cover" src={qr} alt="Deposit QR" />
-        ) : (
-          <div className="rounded-xl border border-dashed border-ember/50 bg-arena p-6 text-center text-sm text-slate-300">
-            Payment QR will appear here after Master Controller uploads it.
+    <div className="space-y-4">
+      {referralInfo?.hasWelcomeClaimAvailable && (
+        <div className="panel flex flex-wrap items-center justify-between gap-3 border border-emerald-400/50 bg-gradient-to-r from-emerald-500/20 via-teal-500/10 to-bg">
+          <div>
+            <p className="text-xs font-black uppercase tracking-wider text-emerald-300">Referral Welcome Bonus</p>
+            <p className="mt-1 text-base font-black text-white">
+              You have ₹5.00 ready to claim into your wallet!
+            </p>
           </div>
-        )}
-        <input className="input" type="number" min="12" max="2000" placeholder="Amount ₹12 - ₹2000" value={dep.amount} onChange={(e) => setDep({ ...dep, amount: e.target.value })} required />
-        <input className="input" placeholder="UTR Number after Payment Done" value={dep.utrNumber} onChange={(e) => setDep({ ...dep, utrNumber: e.target.value })} required />
-        <button className="btn-primary w-full">Payment Done</button>
-      </form>
-      <form className="panel space-y-3" onSubmit={submitWithdraw}>
-        <h1 className="text-xl font-black">Withdraw</h1>
-        <input className="input" placeholder="UPI ID" value={wd.upiId} onChange={(e) => setWd({ ...wd, upiId: e.target.value })} required />
-        <input className="input" placeholder="User UID" value={wd.userUid} readOnly />
-        <input className="input" value={profile?.username || user?.username || ''} readOnly />
-        <input className="input" type="number" min="50" placeholder="Withdrawal amount (min ₹50)" value={wd.amount} onChange={(e) => setWd({ ...wd, amount: e.target.value })} required />
-        <button className="btn-primary w-full">Submit Withdrawal</button>
-      </form>
-      <div className="md:col-span-2"><Alert>{message}</Alert></div>
+          <button
+            type="button"
+            className="rounded-xl bg-emerald-500 px-4 py-2.5 text-xs font-black text-bg shadow-lg transition hover:bg-emerald-400 disabled:opacity-60"
+            disabled={claimingWelcome}
+            onClick={claimWelcome}
+          >
+            {claimingWelcome ? 'Claiming...' : 'Claim ₹5'}
+          </button>
+        </div>
+      )}
+
+      {Number(referralInfo?.collectableAmount || 0) > 0 && (
+        <div className="panel flex flex-wrap items-center justify-between gap-3 border border-gold/40 bg-gold/10">
+          <div>
+            <p className="text-xs font-black uppercase tracking-wider text-gold">Referral Rewards Ready</p>
+            <p className="mt-1 text-sm font-bold text-white">
+              You have {money(referralInfo.collectableAmount)} in referral rewards ready to collect.
+            </p>
+          </div>
+          <Link className="btn-primary px-4 py-2 text-xs" to="/refer">
+            Collect in Refer &amp; Earn
+          </Link>
+        </div>
+      )}
+
+      <div className="grid gap-4 md:grid-cols-2">
+        <form className="panel space-y-3" onSubmit={submitDeposit}>
+          <h1 className="text-xl font-black">Deposit</h1>
+          {qr ? (
+            <img className="mx-auto h-56 w-56 rounded-xl border border-white/10 object-cover" src={qr} alt="Deposit QR" />
+          ) : (
+            <div className="rounded-xl border border-dashed border-ember/50 bg-arena p-6 text-center text-sm text-slate-300">
+              Payment QR will appear here after Master Controller uploads it.
+            </div>
+          )}
+          <input className="input" type="number" min="12" max="2000" placeholder="Amount ₹12 - ₹2000" value={dep.amount} onChange={(e) => setDep({ ...dep, amount: e.target.value })} required />
+          <input className="input" placeholder="UTR Number after Payment Done" value={dep.utrNumber} onChange={(e) => setDep({ ...dep, utrNumber: e.target.value })} required />
+          <button className="btn-primary w-full">Payment Done</button>
+        </form>
+        <form className="panel space-y-3" onSubmit={submitWithdraw}>
+          <h1 className="text-xl font-black">Withdraw</h1>
+          <input className="input" placeholder="UPI ID" value={wd.upiId} onChange={(e) => setWd({ ...wd, upiId: e.target.value })} required />
+          <input className="input" placeholder="User UID" value={wd.userUid} readOnly />
+          <input className="input" value={profile?.username || user?.username || ''} readOnly />
+          <input className="input" type="number" min="50" placeholder="Withdrawal amount (min ₹50)" value={wd.amount} onChange={(e) => setWd({ ...wd, amount: e.target.value })} required />
+          <button className="btn-primary w-full">Submit Withdrawal</button>
+        </form>
+        <div className="md:col-span-2"><Alert>{message}</Alert></div>
+      </div>
     </div>
   );
 }

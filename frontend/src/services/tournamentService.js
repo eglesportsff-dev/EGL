@@ -106,3 +106,29 @@ export const getCollabDashboard = ({ range = 'all', q = '', page = 0, size = 20 
   return api.get(`/collab/dashboard?${params.toString()}`).then((r) => r.data);
 };
 
+export const getMyReferrals = () => api.get('/referrals/me').then((r) => r.data);
+export const claimWelcomeReferralBonus = () => api.post('/referrals/claim-welcome').then((r) => r.data);
+export const collectReferralReward = (referralId) => api.post(`/referrals/${referralId}/collect`).then((r) => r.data);
+export const collectAllReferralRewards = () => api.post('/referrals/collect-all').then((r) => r.data);
+
+export const getMasterPlayerReferrals = ({ status = 'ALL', q = '', page = 0, size = 20 } = {}) => {
+  const params = new URLSearchParams({ status, page: String(page), size: String(size) });
+  if (q.trim()) params.set('q', q.trim());
+  return api.get(`/master/referrals?${params.toString()}`).then((r) => r.data);
+};
+
+export const getMasterReferralPlayerProfile = (userId) =>
+  api.get(`/master/referrals/player/${userId}`).then((r) => r.data);
+
+const masterScreenshotCache = new Map();
+export const getMasterReferralPlayerScreenshot = async (userId) => {
+  if (!userId) return '';
+  if (masterScreenshotCache.has(userId)) {
+    return masterScreenshotCache.get(userId);
+  }
+  const data = await api.get(`/master/referrals/player/${userId}/screenshot`).then((r) => r.data);
+  const url = data?.screenshotUrl || '';
+  masterScreenshotCache.set(userId, url);
+  return url;
+};
+

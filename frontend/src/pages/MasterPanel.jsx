@@ -51,7 +51,7 @@ export default function MasterPanel() {
       await api.post('/master/controllers', staff);
       setMessage('Controller created');
       setStaff({ username: '', email: '', password: '' });
-      loadStats().catch(() => {});
+      loadStats().catch(() => { });
     } catch (err) {
       setMessage(err.message);
     }
@@ -85,7 +85,7 @@ export default function MasterPanel() {
       const res = await resetSeasonData();
       setResetConfirm('');
       setMessage(`${res.message} Users reset: ${res.usersReset}. Teams reset: ${res.teamsReset}.`);
-      loadStats().catch(() => {});
+      loadStats().catch(() => { });
     } catch (err) {
       setMessage(err.message);
     } finally {
@@ -128,7 +128,7 @@ export default function MasterPanel() {
         <StatCard label="Pending Withdraws" value={stats.pendingWithdraws} />
         <StatCard label="Reward Distribution" value={money(stats.rewardDistribution)} />
       </section>
-      <section className="grid gap-4 md:grid-cols-3">
+      <section className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
         <Link className="panel block hover:border-primary" to="/master/deposits">
           <p className="text-sm font-bold text-gold">Pending Deposits Request</p>
           <h2 className="mt-2 text-2xl font-black">Verify player UTR requests</h2>
@@ -140,6 +140,10 @@ export default function MasterPanel() {
         <Link className="panel block hover:border-primary" to="/master/collabs">
           <p className="text-sm font-bold text-gold">Collab & Influencer Module</p>
           <h2 className="mt-2 text-2xl font-black">Manage promo referrals & logins</h2>
+        </Link>
+        <Link className="panel block hover:border-primary" to="/master/referrals">
+          <p className="text-sm font-bold text-gold">Player Referral Sheet</p>
+          <h2 className="mt-2 text-2xl font-black">Track ₹5 / ₹8 player referrals</h2>
         </Link>
       </section>
       <form className="panel grid gap-3 md:grid-cols-3" onSubmit={createController}>
