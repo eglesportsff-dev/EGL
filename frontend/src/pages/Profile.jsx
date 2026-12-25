@@ -1,9 +1,8 @@
 import { useEffect, useState } from 'react';
 import Alert from '../components/Alert';
-import StatCard from '../components/StatCard';
 import { getProfile, updateProfile } from '../services/tournamentService';
 import { useAuth } from '../context/AuthContext';
-import { money, when } from '../utils/format';
+import { when } from '../utils/format';
 
 export default function Profile() {
   const { updateUser } = useAuth();
@@ -13,6 +12,7 @@ export default function Profile() {
   const [message, setMessage] = useState('');
   const [isError, setIsError] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [previewOpen, setPreviewOpen] = useState(false);
 
   useEffect(() => {
     getProfile()
@@ -80,39 +80,49 @@ export default function Profile() {
   const canPreview = screenshot.startsWith('http') || screenshot.startsWith('data:image/');
 
   return (
-    <div className="space-y-4">
-      <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <StatCard label="Wallet" value={money(profile.walletBalance)} accent />
-        <StatCard
-          label={`Cycle Points (${profile.cycleDaysLeft ?? 10}d left)`}
-          value={`${Number(profile.cycleWinningPoints || 0).toFixed(0)} pts`}
-        />
-        <StatCard
-          label="Total Winning Points"
-          value={`${Number(profile.winningPoints || 0).toFixed(0)} pts`}
-        />
-        <StatCard label="Email Verified" value={profile.emailVerified ? 'Yes' : 'No'} />
-      </section>
-      {profile.cycleEndsAtLabel && (
-        <div className="rounded-xl border border-white/10 bg-[#101624] px-4 py-2.5 text-xs text-slate-300 flex flex-wrap items-center justify-between gap-2">
-          <span>
-            Current 10-Day Cycle (<b className="text-white">{profile.cyclePeriodLabel}</b>) ends on <b className="text-amber-200">{profile.cycleEndsAtLabel}</b>
-          </span>
-          <span className="text-slate-400">Your total points stay permanently on your profile.</span>
-        </div>
-      )}
-      <section className="grid gap-4 lg:grid-cols-[.8fr_1.2fr]">
-        <div className="panel">
-          <h1 className="text-xl font-black">Game Profile Screenshot</h1>
+    <div className="space-y-3">
+      <section className="grid gap-3 lg:grid-cols-[.85fr_1.15fr] lg:items-start">
+        <div className="panel space-y-2">
+          <div className="flex items-center justify-between gap-2">
+            <h1 className="text-sm sm:text-base font-black text-white">Game Profile Screenshot</h1>
+            {canPreview && (
+              <button
+                type="button"
+                onClick={() => setPreviewOpen(true)}
+                className="text-[11px] font-bold text-fire-400 hover:text-fire-300 transition"
+              >
+                Tap to zoom
+              </button>
+            )}
+          </div>
           {canPreview ? (
-            <img className="mt-3 aspect-video w-full rounded-xl border border-line object-cover" src={screenshot} alt="Game profile" />
+            <button
+              type="button"
+              onClick={() => setPreviewOpen(true)}
+              className="block w-full overflow-hidden rounded-xl border border-line bg-[#080B14] focus:outline-none"
+            >
+              <img
+                className="h-28 sm:h-48 lg:h-56 w-full object-cover object-center"
+                src={screenshot}
+                alt="Game profile"
+              />
+            </button>
           ) : (
-            <div className="mt-3 rounded-xl border border-dashed border-line bg-arena p-6 text-sm text-slate-400">No screenshot preview available</div>
+            <div className="rounded-xl border border-dashed border-line bg-arena p-4 text-center text-xs text-slate-400">
+              No screenshot preview available
+            </div>
           )}
         </div>
-        <form className="panel space-y-3" onSubmit={save}>
-          <h1 className="text-xl font-black">Player Profile</h1>
-          <label className="block text-sm text-slate-300">
+
+        <form className="panel space-y-2.5" onSubmit={save}>
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="text-sm sm:text-base font-black text-white">Player Profile</h2>
+            <span className="rounded-full border border-white/10 bg-white/5 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-slate-300">
+              {profile.uid || 'Player'}
+            </span>
+          </div>
+
+          <label className="block text-[11px] font-semibold text-slate-300">
             Editable Username
             <input
               className={`input mt-1 ${!canEditUsername ? 'cursor-not-allowed opacity-60' : ''}`}
@@ -123,33 +133,70 @@ export default function Profile() {
               disabled={!canEditUsername || saving}
               required
             />
-            <span className="mt-1 block text-xs text-secondary">
+            <span className="mt-1 block text-[10px] text-secondary leading-tight">
               {canEditUsername
-                ? 'You can change your username once every 14 days.'
-                : `Username locked — next change allowed on ${when(profile.nextUsernameEditAt)}.`}
+                ? 'Editable once every 14 days.'
+                : `Locked until ${when(profile.nextUsernameEditAt)}.`}
             </span>
           </label>
-          {[
-            ['App UID', profile.uid],
-            ['Gaming UID', profile.gameUid],
-            ['Email', profile.email],
-            ['Password', profile.passwordStatus],
-          ].map(([label, value]) => (
-            <div key={label} className="rounded-xl border border-white/10 bg-bg/70 p-3">
-              <p className="text-xs uppercase tracking-wide text-secondary">{label}</p>
-              <p className="mt-1 break-words font-semibold">{value || 'Not available'}</p>
+
+          <div className="grid grid-cols-2 gap-2">
+            <div className="rounded-xl border border-white/10 bg-bg/70 px-2.5 py-1.5">
+              <p className="text-[10px] uppercase tracking-wide text-secondary">App UID</p>
+              <p className="mt-0.5 truncate text-xs font-semibold text-white">{profile.uid || 'Not available'}</p>
             </div>
-          ))}
-          <label className="block text-sm text-slate-300">
+            <div className="rounded-xl border border-white/10 bg-bg/70 px-2.5 py-1.5">
+              <p className="text-[10px] uppercase tracking-wide text-secondary">Gaming UID</p>
+              <p className="mt-0.5 truncate font-mono text-xs font-semibold text-amber-200">{profile.gameUid || 'Not available'}</p>
+            </div>
+            <div className="rounded-xl border border-white/10 bg-bg/70 px-2.5 py-1.5">
+              <p className="text-[10px] uppercase tracking-wide text-secondary">Email</p>
+              <p className="mt-0.5 break-all text-[11px] font-semibold text-white leading-tight">{profile.email || 'Not available'}</p>
+            </div>
+            <div className="rounded-xl border border-white/10 bg-bg/70 px-2.5 py-1.5">
+              <p className="text-[10px] uppercase tracking-wide text-secondary">Password</p>
+              <p className="mt-0.5 truncate text-xs font-semibold text-slate-200">{profile.passwordStatus || 'Configured'}</p>
+            </div>
+          </div>
+
+          <label className="block text-[11px] font-semibold text-slate-300">
             Editable UPI ID
-            <input className="input mt-1" value={upiId} onChange={(e) => setUpiId(e.target.value)} disabled={saving} required />
+            <input
+              className="input mt-1"
+              value={upiId}
+              onChange={(e) => setUpiId(e.target.value)}
+              disabled={saving}
+              required
+            />
           </label>
+
           <button className="btn-primary w-full sm:w-auto" disabled={saving}>
             {saving ? 'Saving...' : 'Save Profile'}
           </button>
-          <Alert type={isError ? 'error' : 'success'}>{message}</Alert>
+          {message && <Alert type={isError ? 'error' : 'success'}>{message}</Alert>}
         </form>
       </section>
+
+      {previewOpen && canPreview && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-4"
+          onClick={() => setPreviewOpen(false)}
+        >
+          <div className="relative w-full max-w-2xl rounded-2xl border border-white/15 bg-[#0B0F19] p-3" onClick={(e) => e.stopPropagation()}>
+            <div className="mb-2 flex items-center justify-between gap-2">
+              <span className="text-xs font-bold text-white">Game Profile Screenshot</span>
+              <button
+                type="button"
+                onClick={() => setPreviewOpen(false)}
+                className="btn-ghost px-3 py-1 text-xs"
+              >
+                Close
+              </button>
+            </div>
+            <img className="max-h-[75vh] w-full rounded-xl object-contain" src={screenshot} alt="Full game profile" />
+          </div>
+        </div>
+      )}
     </div>
   );
 }
