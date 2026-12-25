@@ -6,31 +6,20 @@ import { useAuth } from '../context/AuthContext';
 import useAsync from '../hooks/useAsync';
 import { getMatches, getControllerMatches, joinMatch, validateTeamJoin, joinTeam, getMatchParticipants, saveMatchRoomDetails, saveMatchTiming, saveMatchPrizePool, submitMatchResults, deleteControllerMatch } from '../services/tournamentService';
 import { when } from '../utils/format';
-import ffBrBanner from '../assets/ff-br-tournament-banner.jpg';
-import ffBrMode from '../assets/ff-br-mode.jpg';
-import ffCsMode from '../assets/ff-cs-mode.jpg';
-import ff1vs1 from '../assets/ff-1vs1.jpg';
-import { Flame, Trophy, Shield, Crosshair } from 'lucide-react';
 
 
 const groups = {
   ALL: [],
-  BATTLE_ROYALE: ['BR_SQUAD', 'BR_DUO', 'BR_SOLO'],
   CLASH_SQUAD: ['CS_SQUAD'],
   LONE_WOLF: ['LONE_WOLF_1V1', 'LONE_WOLF_2V2'],
-};
-
-const groupIcons = {
-  BATTLE_ROYALE: ffBrMode,
-  CLASH_SQUAD: ffCsMode,
-  LONE_WOLF: ff1vs1,
+  BATTLE_ROYALE: ['BR_SQUAD', 'BR_DUO', 'BR_SOLO'],
 };
 
 const labels = {
-  ALL: 'View All Matches',
-  BATTLE_ROYALE: 'BR',
-  CLASH_SQUAD: 'CS',
+  ALL: 'All Matches',
+  CLASH_SQUAD: 'Clash Squad',
   LONE_WOLF: 'Lone Wolf',
+  BATTLE_ROYALE: 'BR Full Map',
 };
 
 const resultPositions = [
@@ -557,132 +546,60 @@ export default function Matches() {
   const registeredTotalPages = selectedParticipantsMatch ? Math.ceil(participants.length / 8) : 0;
 
   return (
-    <main className="hero-grid min-h-screen bg-bg px-4 py-6 text-white">
-      <div className="mx-auto max-w-6xl space-y-5">
-        <header className="panel bg-gradient-to-r from-primary/20 via-card to-bg">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <p className="text-sm font-bold text-gold">Nexus eSports Matches</p>
-              <h1 className="mt-2 text-3xl font-black">Register for scheduled rooms</h1>
-              <p className="mt-2 text-sm text-secondary">Matches created by controllers appear here as cards. Wallet balance is checked when you join.</p>
-            </div>
-            {!user && <Link className="btn-primary" to="/login">Player Login</Link>}
-          </div>
-        </header>
-
-        {/* FREE FIRE BATTLE ROYALE SPOTLIGHT */}
-        {(type === 'ALL' || type === 'BATTLE_ROYALE') && (
-          <section className="relative overflow-hidden rounded-2xl border border-fire-500/40 bg-gradient-to-r from-[#170E08] via-[#0D1222] to-[#080B14] p-5 sm:p-6 shadow-glow-fire">
-            <div className="flex flex-col lg:flex-row items-center justify-between gap-6">
-              <div className="space-y-3 max-w-2xl">
-                <div className="inline-flex items-center gap-2 rounded-full border border-fire-500/30 bg-fire-500/15 px-3 py-1 text-xs font-black uppercase tracking-wider text-amber-300">
-                  <Flame className="h-3.5 w-3.5 text-fire-400" />
-                  <span>Free Fire Battle Royale (BR) • 48 Survivors</span>
-                </div>
-                <h2 className="text-2xl sm:text-3xl font-black text-white tracking-tight">
-                  Bermuda & Purgatory <span className="bg-gradient-to-r from-amber-400 via-fire-500 to-red-500 bg-clip-text text-transparent">Survival Arena</span>
-                </h2>
-                <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
-                  Join intense Free Fire Battle Royale custom rooms! Drop from the plane, secure airdrop loot, master your Gloo Walls, and survive against 48 players for Booyah prizes.
-                </p>
-
-                {/* Placement Prize Scale */}
-                <div className="grid grid-cols-3 gap-2.5 pt-1">
-                  <div className="rounded-xl bg-black/60 border border-fire-500/30 p-2.5 text-center">
-                    <span className="text-[10px] uppercase font-bold text-fire-400 block">1st Booyah! 🏆</span>
-                    <b className="font-mono text-sm sm:text-base text-amber-300">8x Entry Fee</b>
-                  </div>
-                  <div className="rounded-xl bg-black/60 border border-white/10 p-2.5 text-center">
-                    <span className="text-[10px] uppercase font-bold text-slate-400 block">2nd Place 🥈</span>
-                    <b className="font-mono text-sm sm:text-base text-slate-200">6x Entry Fee</b>
-                  </div>
-                  <div className="rounded-xl bg-black/60 border border-white/10 p-2.5 text-center">
-                    <span className="text-[10px] uppercase font-bold text-slate-400 block">3rd Place 🥉</span>
-                    <b className="font-mono text-sm sm:text-base text-slate-200">3x Entry Fee</b>
-                  </div>
-                </div>
-              </div>
-
-              {/* Banner Image */}
-              <div className="shrink-0 w-full lg:w-80 h-48 rounded-2xl overflow-hidden border-2 border-fire-500/40 shadow-glow-fire relative group">
-                <img
-                  src={ffBrBanner}
-                  alt="Battle Royale Arena"
-                  className="h-full w-full object-cover object-center transition duration-500 group-hover:scale-105"
-                />
-                <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/20 to-transparent" />
-                <span className="absolute bottom-2.5 inset-x-0 text-center text-[11px] font-black uppercase tracking-wider text-amber-300 drop-shadow">
-                  48 Slots • Custom Room
-                </span>
-              </div>
-            </div>
-          </section>
-        )}
-
-        <section className="panel">
-
-          {/* GAME MODE */}
-          <div className="w-full overflow-hidden">
-            <p className="mb-3 text-xs font-bold uppercase tracking-[0.2em] text-primary">
-              Game Mode
+    <main className={user ? 'space-y-4 text-white' : 'hero-grid min-h-screen bg-bg px-3.5 py-5 text-white'}>
+      <div className="mx-auto max-w-6xl space-y-4">
+        <section className="space-y-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-[11px] font-extrabold uppercase tracking-[0.2em] text-slate-400">
+              {isController ? 'Controller · All Matches' : 'All Matches'}
             </p>
+            {!user && <Link className="btn-primary px-3.5 py-1.5 text-xs" to="/login">Player Login</Link>}
+          </div>
 
-            <div className="flex w-full flex-wrap gap-2 overflow-hidden">
+          <div className="flex w-full flex-wrap items-center gap-2">
+            {Object.keys(groups).map((g) => (
+              <button
+                key={g}
+                type="button"
+                onClick={() => {
+                  setType(g);
+                  setVariant('');
+                }}
+                className={`rounded-full px-3.5 py-1.5 text-xs font-extrabold transition-all sm:px-4 sm:py-2 ${type === g
+                    ? 'bg-gradient-to-r from-[#FF5514] to-[#FF7B1C] text-white shadow-glow-fire'
+                    : 'border border-white/15 bg-white/5 text-slate-300 hover:border-fire-500/40 hover:text-white'
+                  }`}
+              >
+                {labels[g]}
+              </button>
+            ))}
+          </div>
 
-              {Object.keys(groups).map((g) => (
+          {type !== 'ALL' && groups[type]?.length > 1 && (
+            <div className="flex w-full flex-wrap items-center gap-1.5 pt-0.5">
+              <button
+                type="button"
+                onClick={() => setVariant('')}
+                className={`rounded-full px-3 py-1 text-[11px] font-bold transition ${!variant
+                    ? 'bg-white/15 text-amber-300 border border-amber-400/40'
+                    : 'border border-white/10 bg-white/5 text-slate-400 hover:text-white'
+                  }`}
+              >
+                All Variants
+              </button>
+              {groups[type].map((v) => (
                 <button
-                  key={g}
-                  onClick={() => {
-                    setType(g);
-                    setVariant('');
-                  }}
-                  className={`inline-flex items-center gap-2 max-w-full rounded-2xl px-3 py-2.5 text-[11px] font-bold transition-all sm:px-4 sm:text-xs ${type === g ? 'btn-primary' : 'btn-ghost'
+                  key={v}
+                  type="button"
+                  onClick={() => setVariant(v)}
+                  className={`rounded-full px-3 py-1 text-[11px] font-bold transition ${variant === v
+                      ? 'bg-white/15 text-amber-300 border border-amber-400/40'
+                      : 'border border-white/10 bg-white/5 text-slate-400 hover:text-white'
                     }`}
                 >
-                  {groupIcons[g] && (
-                    <img
-                      src={groupIcons[g]}
-                      alt={labels[g]}
-                      className="h-6 w-8 rounded-lg object-cover border border-white/20 shrink-0"
-                    />
-                  )}
-                  <span>{labels[g]}</span>
+                  {v.replaceAll('_', ' ')}
                 </button>
               ))}
-
-            </div>
-          </div>
-
-          {/* VARIANTS */}
-          {type !== 'ALL' && (
-            <div className="mt-5 w-full overflow-hidden">
-
-              <p className="mb-3 text-xs font-bold uppercase tracking-[0.2em] text-primary">
-                Match Variant
-              </p>
-
-              <div className="flex w-full flex-wrap gap-2 overflow-hidden">
-
-                <button
-                  onClick={() => setVariant('')}
-                  className={`max-w-full rounded-2xl px-3 py-3 text-[11px] font-bold transition-all sm:px-4 sm:text-xs ${!variant ? 'btn-primary' : 'btn-ghost'
-                    }`}
-                >
-                  All Variants
-                </button>
-
-                {groups[type].map((v) => (
-                  <button
-                    key={v}
-                    onClick={() => setVariant(v)}
-                    className={`max-w-full rounded-2xl px-3 py-3 text-[11px] font-bold transition-all sm:px-4 sm:text-xs ${variant === v ? 'btn-primary' : 'btn-ghost'
-                      }`}
-                  >
-                    {v.replaceAll('_', ' ')}
-                  </button>
-                ))}
-
-              </div>
             </div>
           )}
         </section>
@@ -693,7 +610,7 @@ export default function Matches() {
         {loading ? (
           <section className="panel text-center text-secondary">Loading scheduled matches...</section>
         ) : (
-          <section className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+          <section className="grid grid-cols-2 gap-2.5 sm:gap-4 lg:grid-cols-3">
             {matches.map((match) => (
               <MatchCard
                 key={match.id}
