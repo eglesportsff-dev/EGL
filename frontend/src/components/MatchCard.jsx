@@ -39,8 +39,8 @@ export default function MatchCard({
   return (
     <article className="panel-esports overflow-hidden p-0 group border border-white/10 hover:border-fire-500/40 transition-all duration-300 flex flex-col justify-between">
       <div>
-        {/* SINGLE CLEAN HIGH-RES MODE BANNER - ZERO DOUBLE ICONS */}
-        <div className="relative aspect-[16/9] w-full overflow-hidden bg-black/70">
+        {/* COMPACT 2x2 MODE IMAGE BANNER */}
+        <div className="relative h-20 sm:h-36 w-full overflow-hidden bg-black/70">
           <img
             src={matchImage}
             alt={`${gameTypeLabel} - ${match.title}`}
@@ -49,88 +49,73 @@ export default function MatchCard({
           <div className="absolute inset-0 bg-gradient-to-t from-[#0C1120] via-black/35 to-transparent" />
 
           {/* Mode Badge (Single text+flame badge) & Live/Slots Indicator */}
-          <div className="absolute top-2 inset-x-2 sm:top-3 sm:inset-x-3 flex items-center justify-between gap-1.5">
-            <span className="inline-flex items-center gap-1 rounded-full bg-black/80 backdrop-blur-md px-2 py-0.5 sm:px-2.5 sm:py-1 text-[9px] sm:text-[10px] font-black uppercase tracking-wider text-amber-300 border border-fire-500/40 shadow-md">
+          <div className="absolute top-1.5 inset-x-1.5 sm:top-2.5 sm:inset-x-2.5 flex items-center justify-between gap-1">
+            <span className="inline-flex items-center gap-1 rounded-full bg-black/80 backdrop-blur-md px-1.5 py-0.5 sm:px-2.5 sm:py-1 text-[8px] sm:text-[10px] font-black uppercase tracking-wider text-amber-300 border border-fire-500/40 shadow-md max-w-[58%]">
               <Flame className="h-2.5 w-2.5 sm:h-3 sm:w-3 text-fire-400 shrink-0" />
               <span className="truncate">{gameTypeLabel}</span>
             </span>
 
             <div className="flex items-center gap-1 shrink-0">
               {isLive && (
-                <span className="flex items-center gap-1 rounded-full bg-red-600 px-1.5 py-0.5 sm:px-2 sm:py-1 text-[9px] sm:text-[10px] font-black uppercase text-white shadow-[0_0_12px_rgba(239,68,68,0.7)] animate-pulse">
-                  <span className="h-1.5 w-1.5 rounded-full bg-white" />
+                <span className="flex items-center gap-0.5 rounded-full bg-red-600 px-1.5 py-0.5 sm:px-2 text-[8px] sm:text-[10px] font-black uppercase text-white shadow-[0_0_10px_rgba(239,68,68,0.7)] animate-pulse">
+                  <span className="h-1 w-1 rounded-full bg-white" />
                   LIVE
                 </span>
               )}
-              <span className="rounded-full bg-black/80 backdrop-blur-md px-2 py-0.5 sm:px-2.5 sm:py-1 text-[9px] sm:text-[10px] font-bold text-slate-200 border border-white/10">
+              <span className="rounded-full bg-black/80 backdrop-blur-md px-1.5 py-0.5 sm:px-2 text-[8px] sm:text-[10px] font-bold text-slate-200 border border-white/10">
                 {match.roomSize} SLOTS
               </span>
             </div>
           </div>
 
           {/* Bottom Overlay on Image: Variant & Registration Queue */}
-          <div className="absolute bottom-2 inset-x-2 sm:bottom-2.5 sm:inset-x-3 flex items-center justify-between gap-1 text-[9px] sm:text-[10px] font-bold">
+          <div className="absolute bottom-1.5 inset-x-1.5 sm:bottom-2 sm:inset-x-2.5 flex items-center justify-between gap-1 text-[8px] sm:text-[10px] font-bold">
             <span className="rounded bg-fire-500/95 text-white px-1.5 py-0.5 sm:px-2 font-black tracking-wide shadow-sm truncate">
               {variantLabel}
             </span>
-            <span className="text-slate-300 drop-shadow-md uppercase tracking-wider truncate">
+            <span className="hidden sm:inline text-slate-300 drop-shadow-md uppercase tracking-wider truncate">
               {match.teamOnly ? 'Team Invite' : 'Open Registration'}
             </span>
           </div>
         </div>
 
-        {/* CARD BODY */}
-        <div className="p-2.5 sm:p-4 space-y-2 sm:space-y-3">
+        {/* COMPACT CARD BODY FOR 2x2 VIEW */}
+        <div className="p-2 sm:p-3.5 space-y-1.5 sm:space-y-2.5">
           <div>
-            <h3 className="text-xs sm:text-base font-black text-white tracking-tight leading-snug line-clamp-1">{match.title}</h3>
-            <div className="mt-1 flex items-center gap-1 text-[10px] sm:text-xs text-slate-400">
-              <Clock className="h-3 w-3 sm:h-3.5 sm:w-3.5 text-fire-400 shrink-0" />
+            <h3 className="text-[11px] sm:text-sm font-black text-white tracking-tight leading-tight line-clamp-1">{match.title}</h3>
+            <div className="mt-0.5 flex items-center gap-1 text-[9px] sm:text-xs text-slate-400">
+              <Clock className="h-2.5 w-2.5 sm:h-3.5 sm:w-3.5 text-fire-400 shrink-0" />
               <span className="truncate">{when(match.matchTime)}</span>
             </div>
           </div>
 
           {/* PRIZE POOL & ENTRY FEE GRID */}
-          <div className="grid grid-cols-2 gap-1.5 sm:gap-2 text-[10px] sm:text-xs">
-            <div className="rounded-xl bg-[#080D1A] border border-white/5 p-2 sm:p-2.5 flex flex-col justify-between">
-              <span className="text-[9px] sm:text-[10px] uppercase font-bold text-slate-400">Entry Fee</span>
-              <span className="mt-0.5 font-mono font-black text-xs sm:text-sm text-amber-400">{money(match.entryFee)}</span>
+          <div className="grid grid-cols-2 gap-1 sm:gap-2 text-[9px] sm:text-xs">
+            <div className="rounded-lg sm:rounded-xl bg-[#080D1A] border border-white/5 px-1.5 py-1 sm:p-2.5 flex flex-col justify-between">
+              <span className="text-[8px] sm:text-[10px] uppercase font-bold text-slate-400">Entry</span>
+              <span className="font-mono font-black text-[11px] sm:text-sm text-amber-400">{money(match.entryFee)}</span>
             </div>
-            <div className="rounded-xl bg-[#080D1A] border border-fire-500/20 p-2 sm:p-2.5 flex flex-col justify-between">
-              <span className="text-[9px] sm:text-[10px] uppercase font-bold text-fire-400 flex items-center gap-1">
+            <div className="rounded-lg sm:rounded-xl bg-[#080D1A] border border-fire-500/20 px-1.5 py-1 sm:p-2.5 flex flex-col justify-between">
+              <span className="text-[8px] sm:text-[10px] uppercase font-bold text-fire-400 flex items-center gap-0.5">
                 <Trophy className="h-2.5 w-2.5 sm:h-3 sm:w-3 shrink-0" />
-                <span className="truncate">{usesWinnerOnly ? 'Winner Prize' : '1st Booyah!'}</span>
+                <span className="truncate">{usesWinnerOnly ? 'Prize' : '1st'}</span>
               </span>
-              <span className="mt-0.5 font-mono font-black text-xs sm:text-sm text-white">{money(match.firstReward)}</span>
+              <span className="font-mono font-black text-[11px] sm:text-sm text-white">{money(match.firstReward)}</span>
             </div>
             {!usesWinnerOnly && (
-              <>
-                <div className="rounded-xl bg-[#080D1A] border border-white/5 px-2 py-1.5 flex items-center justify-between text-[10px] sm:text-[11px]">
-                  <span className="text-slate-400">2nd:</span>
-                  <b className="font-mono text-slate-200">{money(match.secondReward)}</b>
-                </div>
-                <div className="rounded-xl bg-[#080D1A] border border-white/5 px-2 py-1.5 flex items-center justify-between text-[10px] sm:text-[11px]">
-                  <span className="text-slate-400">3rd:</span>
-                  <b className="font-mono text-slate-200">{money(match.thirdReward)}</b>
-                </div>
+              <div className="col-span-2 rounded-lg bg-[#080D1A] border border-white/5 px-2 py-1 flex items-center justify-between gap-1 text-[9px] sm:text-[11px] text-slate-300 truncate">
+                <span>2nd: <b className="font-mono text-white">{money(match.secondReward)}</b></span>
+                <span>3rd: <b className="font-mono text-white">{money(match.thirdReward)}</b></span>
                 {Number(match.fourthReward || 0) > 0 && (
-                  <div className="rounded-xl bg-[#080D1A] border border-white/5 px-2 py-1.5 flex items-center justify-between text-[10px] sm:text-[11px]">
-                    <span className="text-slate-400">4th:</span>
-                    <b className="font-mono text-slate-200">{money(match.fourthReward)}</b>
-                  </div>
+                  <span className="hidden sm:inline">4th: <b className="font-mono text-white">{money(match.fourthReward)}</b></span>
                 )}
-                {Number(match.fifthReward || 0) > 0 && (
-                  <div className="rounded-xl bg-[#080D1A] border border-white/5 px-2 py-1.5 flex items-center justify-between text-[10px] sm:text-[11px]">
-                    <span className="text-slate-400">5th:</span>
-                    <b className="font-mono text-slate-200">{money(match.fifthReward)}</b>
-                  </div>
-                )}
-              </>
+              </div>
             )}
           </div>
 
-          {/* JOINED PROGRESS BAR */}
+          {/* COMPACT SLOTS PROGRESS BAR */}
           <div
-            className={`rounded-xl sm:rounded-2xl bg-[#080D1A] border border-white/5 p-2 sm:p-3 text-[10px] sm:text-xs text-slate-300 ${onProgressClick ? 'cursor-pointer transition hover:border-fire-500/30' : ''}`}
+            className={`rounded-lg sm:rounded-xl bg-[#080D1A] border border-white/5 px-2 py-1.5 sm:p-2.5 text-[9px] sm:text-xs text-slate-300 ${onProgressClick ? 'cursor-pointer transition hover:border-fire-500/30' : ''}`}
             onClick={() => onProgressClick?.(match)}
             role={onProgressClick ? 'button' : undefined}
             tabIndex={onProgressClick ? 0 : undefined}
@@ -143,12 +128,14 @@ export default function MatchCard({
           >
             <div className="flex items-center justify-between font-bold">
               <span className="flex items-center gap-1 text-slate-400">
-                <Users className="h-3 w-3 sm:h-3.5 sm:w-3.5 text-fire-400" />
-                <span>Slots Filled</span>
+                <Users className="h-2.5 w-2.5 sm:h-3.5 sm:w-3.5 text-fire-400" />
+                <span className="font-mono text-white">{match.currentParticipants || 0}/{match.roomSize}</span>
               </span>
-              <span className="font-mono text-white">{match.currentParticipants || 0} / {match.roomSize}</span>
+              <span className={seatsFull ? 'text-red-400 font-bold' : 'text-emerald-400 font-bold'}>
+                {seatsFull ? 'Full' : `${match.seatsLeft || 0} left`}
+              </span>
             </div>
-            <div className="mt-1.5 h-1.5 sm:h-2 overflow-hidden rounded-full bg-white/10">
+            <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-white/10">
               <div
                 className="h-full rounded-full bg-gradient-to-r from-amber-500 via-fire-500 to-red-500 transition-all duration-500"
                 style={{
@@ -156,17 +143,11 @@ export default function MatchCard({
                 }}
               />
             </div>
-            <div className="mt-1.5 flex items-center justify-between text-[10px] sm:text-[11px] text-slate-500">
-              <span className={seatsFull ? 'text-red-400 font-bold' : 'text-emerald-400 font-bold'}>
-                {seatsFull ? 'House Full' : `${match.seatsLeft || 0} slots remaining`}
-              </span>
-              {match.pendingInvites > 0 && <span className="text-amber-400">{match.pendingInvites} pending</span>}
-            </div>
           </div>
 
           {/* REGISTRATION DEADLINE */}
-          <div className="rounded-lg sm:rounded-xl bg-[#080D1A]/60 border border-white/5 px-2.5 py-1 flex items-center justify-between gap-1 text-[9px] sm:text-[11px] text-slate-400">
-            <span className="shrink-0">Reg Closes:</span>
+          <div className="flex items-center justify-between gap-1 px-0.5 text-[9px] sm:text-[11px] text-slate-400">
+            <span className="shrink-0">Closes:</span>
             <b className="text-slate-300 truncate">{when(match.registerBefore)}</b>
           </div>
 
@@ -174,11 +155,11 @@ export default function MatchCard({
         </div>
       </div>
 
-      <div className="px-2.5 pb-2.5 sm:px-4 sm:pb-4">
+      <div className="px-2 pb-2 sm:px-3.5 sm:pb-3.5">
         {footerContent || (
           <div>
             <button
-              className={`w-full py-2 sm:py-2.5 text-[11px] sm:text-sm font-black tracking-wide rounded-xl transition ${disabled
+              className={`w-full py-1.5 sm:py-2.5 text-[10px] sm:text-xs font-black tracking-wide rounded-xl transition ${disabled
                   ? 'bg-white/10 text-slate-400 cursor-not-allowed'
                   : 'btn-fire shadow-glow-fire hover:brightness-110 active:scale-95'
                 }`}

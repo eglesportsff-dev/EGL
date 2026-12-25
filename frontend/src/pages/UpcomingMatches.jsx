@@ -22,7 +22,7 @@ export default function UpcomingMatches() {
       </section>
 
       {matches.length ? (
-        <section className="grid grid-cols-2 gap-2.5 sm:gap-4 lg:grid-cols-3">
+        <section className="mx-auto max-w-4xl grid grid-cols-2 gap-2 sm:gap-3.5">
           {matches.map((match) => (
             <MatchCard
               key={match.id}
