@@ -57,6 +57,30 @@ public interface UserRepository extends JpaRepository<User, Long> {
         Instant getLastLoginAt();
     }
 
+    interface MasterPlayerStatsView {
+        long getTotalPlayers();
+        long getActive7dCount();
+        long getInactive7dCount();
+        long getInactive15dCount();
+        long getInactive30dCount();
+        long getNeverLoggedInCount();
+    }
+
+    interface MasterManagedPlayerView {
+        Long getId();
+        String getUid();
+        String getUsername();
+        String getGameUid();
+        String getEmail();
+        BigDecimal getWalletBalance();
+        BigDecimal getWinningPoints();
+        boolean isEmailVerified();
+        boolean isLoggedInOnce();
+        Instant getCreatedAt();
+        Instant getLastLoginAt();
+        Instant getLastActivityAt();
+    }
+
     Optional<User> findByEmail(String email);
 
     @Query("SELECT u.email AS email, u.passwordHash AS passwordHash, u.emailVerified AS emailVerified, u.role AS role FROM User u WHERE u.email = :email")
@@ -132,4 +156,60 @@ public interface UserRepository extends JpaRepository<User, Long> {
                                                    @Param("since") Instant since,
                                                    @Param("search") String search,
                                                    Pageable pageable);
+
+    @Query("SELECT COUNT(u) AS totalPlayers, " +
+           "COALESCE(SUM(CASE WHEN u.loggedInOnce = true AND COALESCE(u.lastActivityAt, u.lastLoginAt, u.createdAt) >= :cutoff7d THEN 1 ELSE 0 END), 0) AS active7dCount, " +
+           "COALESCE(SUM(CASE WHEN COALESCE(u.lastActivityAt, u.lastLoginAt, u.createdAt) < :cutoff7d THEN 1 ELSE 0 END), 0) AS inactive7dCount, " +
+           "COALESCE(SUM(CASE WHEN COALESCE(u.lastActivityAt, u.lastLoginAt, u.createdAt) < :cutoff15d THEN 1 ELSE 0 END), 0) AS inactive15dCount, " +
+           "COALESCE(SUM(CASE WHEN COALESCE(u.lastActivityAt, u.lastLoginAt, u.createdAt) < :cutoff30d THEN 1 ELSE 0 END), 0) AS inactive30dCount, " +
+           "COALESCE(SUM(CASE WHEN u.loggedInOnce = false THEN 1 ELSE 0 END), 0) AS neverLoggedInCount " +
+           "FROM User u WHERE u.role = :role")
+    MasterPlayerStatsView summarizeMasterPlayers(@Param("role") Role role,
+                                                 @Param("cutoff7d") Instant cutoff7d,
+                                                 @Param("cutoff15d") Instant cutoff15d,
+                                                 @Param("cutoff30d") Instant cutoff30d);
+
+    @Query("SELECT u.id AS id, u.uid AS uid, u.username AS username, u.gameUid AS gameUid, u.email AS email, " +
+           "u.walletBalance AS walletBalance, u.winningPoints AS winningPoints, " +
+           "u.emailVerified AS emailVerified, u.loggedInOnce AS loggedInOnce, " +
+           "u.createdAt AS createdAt, u.lastLoginAt AS lastLoginAt, u.lastActivityAt AS lastActivityAt " +
+           "FROM User u WHERE u.role = :role " +
+           "AND (:filter = 'ALL' " +
+           "  OR (:filter = 'INACTIVE_7D' AND COALESCE(u.lastActivityAt, u.lastLoginAt, u.createdAt) < :cutoff7d) " +
+           "  OR (:filter = 'INACTIVE_15D' AND COALESCE(u.lastActivityAt, u.lastLoginAt, u.createdAt) < :cutoff15d) " +
+           "  OR (:filter = 'INACTIVE_30D' AND COALESCE(u.lastActivityAt, u.lastLoginAt, u.createdAt) < :cutoff30d) " +
+           "  OR (:filter = 'NEVER_LOGGED_IN' AND u.loggedInOnce = false) " +
+           "  OR (:filter = 'ACTIVE' AND u.loggedInOnce = true AND COALESCE(u.lastActivityAt, u.lastLoginAt, u.createdAt) >= :cutoff7d)) " +
+           "AND (:search = '' " +
+           "  OR LOWER(u.username) LIKE LOWER(CONCAT('%', :search, '%')) " +
+           "  OR LOWER(u.uid) LIKE LOWER(CONCAT('%', :search, '%')) " +
+           "  OR LOWER(COALESCE(u.gameUid, '')) LIKE LOWER(CONCAT('%', :search, '%')) " +
+           "  OR LOWER(u.email) LIKE LOWER(CONCAT('%', :search, '%'))) " +
+           "ORDER BY COALESCE(u.lastActivityAt, u.lastLoginAt, u.createdAt) ASC")
+    Page<MasterManagedPlayerView> findMasterPlayersOldestFirst(@Param("role") Role role,
+                                                               @Param("filter") String filter,
+                                                               @Param("cutoff7d") Instant cutoff7d,
+                                                               @Param("cutoff15d") Instant cutoff15d,
+                                                               @Param("cutoff30d") Instant cutoff30d,
+                                                               @Param("search") String search,
+                                                               Pageable pageable);
+
+    @Query("SELECT u.id AS id, u.uid AS uid, u.username AS username, u.gameUid AS gameUid, u.email AS email, " +
+           "u.walletBalance AS walletBalance, u.winningPoints AS winningPoints, " +
+           "u.emailVerified AS emailVerified, u.loggedInOnce AS loggedInOnce, " +
+           "u.createdAt AS createdAt, u.lastLoginAt AS lastLoginAt, u.lastActivityAt AS lastActivityAt " +
+           "FROM User u WHERE u.role = :role " +
+           "AND (:filter = 'ALL' " +
+           "  OR (:filter = 'ACTIVE' AND u.loggedInOnce = true AND COALESCE(u.lastActivityAt, u.lastLoginAt, u.createdAt) >= :cutoff7d)) " +
+           "AND (:search = '' " +
+           "  OR LOWER(u.username) LIKE LOWER(CONCAT('%', :search, '%')) " +
+           "  OR LOWER(u.uid) LIKE LOWER(CONCAT('%', :search, '%')) " +
+           "  OR LOWER(COALESCE(u.gameUid, '')) LIKE LOWER(CONCAT('%', :search, '%')) " +
+           "  OR LOWER(u.email) LIKE LOWER(CONCAT('%', :search, '%'))) " +
+           "ORDER BY u.createdAt DESC")
+    Page<MasterManagedPlayerView> findMasterPlayersNewestFirst(@Param("role") Role role,
+                                                               @Param("filter") String filter,
+                                                               @Param("cutoff7d") Instant cutoff7d,
+                                                               @Param("search") String search,
+                                                               Pageable pageable);
 }

@@ -5,6 +5,7 @@ import StatCard from '../components/StatCard';
 import api from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import {
+  getMasterPlayers,
   getMasterReferrerGroups,
   getPendingDeposits,
   getPendingWithdraws,
@@ -26,6 +27,7 @@ export default function MasterPanel() {
     pendingDeposits: 0,
     pendingWithdraws: 0,
     pendingReferrals: 0,
+    inactivePlayers7d: 0,
     rewardDistribution: 0,
   });
   const [pendingReferrers, setPendingReferrers] = useState([]);
@@ -36,11 +38,12 @@ export default function MasterPanel() {
   const [message, setMessage] = useState('');
 
   const loadStats = async () => {
-    const [dashboard, pendingDeposits, pendingWithdraws, referralGroups] = await Promise.all([
+    const [dashboard, pendingDeposits, pendingWithdraws, referralGroups, masterPlayers] = await Promise.all([
       getStats(),
       getPendingDeposits(0),
       getPendingWithdraws(0),
       getMasterReferrerGroups({ filter: 'PENDING_APPROVAL', page: 0, size: 5 }).catch(() => null),
+      getMasterPlayers({ filter: 'INACTIVE_7D', page: 0, size: 1 }).catch(() => null),
     ]);
     setStats({
       totalControllers: dashboard.totalControllers || 0,
@@ -49,6 +52,7 @@ export default function MasterPanel() {
       pendingDeposits: pendingDeposits.totalElements || 0,
       pendingWithdraws: pendingWithdraws.totalElements || 0,
       pendingReferrals: referralGroups?.pendingApprovalCount || 0,
+      inactivePlayers7d: masterPlayers?.inactive7dCount || 0,
       rewardDistribution: dashboard.rewardDistribution || 0,
     });
     setPendingReferrers(referralGroups?.groups?.items || []);
@@ -165,6 +169,17 @@ export default function MasterPanel() {
             )}
           </div>
           <h2 className="mt-2 text-2xl font-black">Verify &amp; approve ₹8 referrals</h2>
+        </Link>
+        <Link className="panel block hover:border-rose-400/60" to="/master/players">
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-sm font-bold text-gold">Manage Players &amp; DB</p>
+            {stats.inactivePlayers7d > 0 && (
+              <span className="rounded-full bg-rose-500/20 px-2.5 py-0.5 text-xs font-black text-rose-200">
+                {stats.inactivePlayers7d} Inactive
+              </span>
+            )}
+          </div>
+          <h2 className="mt-2 text-2xl font-black">Delete inactive players to free space</h2>
         </Link>
       </section>
 

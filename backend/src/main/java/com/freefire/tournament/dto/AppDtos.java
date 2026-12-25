@@ -332,4 +332,22 @@ public class AppDtos {
             boolean emailVerified, boolean loggedInOnce, Instant createdAt, Instant lastLoginAt,
             String referredByUid, String referredByUsername, String referralCodeUsed, boolean hasScreenshot) {
     }
+
+    public record MasterManagedPlayerRow(Long id, String uid, String username, String gameUid, String email,
+            BigDecimal walletBalance, BigDecimal winningPoints, boolean emailVerified,
+            boolean loggedInOnce, Instant createdAt, Instant lastLoginAt, Instant lastActivityAt,
+            long inactiveDays, String activityStatus, boolean hasScreenshot, long screenshotKb) {
+    }
+
+    public record MasterManagedPlayersOverview(long totalPlayers, long active7dCount,
+            long inactive7dCount, long inactive15dCount, long inactive30dCount,
+            long neverLoggedInCount, long unverifiedPendingCount,
+            PagedResponse<MasterManagedPlayerRow> players) {
+    }
+
+    public record MasterBulkDeleteRequest(@NotEmpty List<Long> playerIds) {
+    }
+
+    public record MasterCleanupResponse(String message, long deletedCount) {
+    }
 }

@@ -48,6 +48,7 @@ const MasterMatches = lazyRetry(() => import('../pages/MasterMatches.jsx'));
 const MasterControllers = lazyRetry(() => import('../pages/MasterControllers.jsx'));
 const MasterCollabs = lazyRetry(() => import('../pages/MasterCollabs.jsx'));
 const MasterReferrals = lazyRetry(() => import('../pages/MasterReferrals.jsx'));
+const MasterPlayers = lazyRetry(() => import('../pages/MasterPlayers.jsx'));
 const CollabPortal = lazyRetry(() => import('../pages/CollabPortal.jsx'));
 const ReferAndEarn = lazyRetry(() => import('../pages/ReferAndEarn.jsx'));
 const ActivePlayers = lazyRetry(() => import('../pages/ActivePlayers.jsx'));
@@ -89,6 +90,7 @@ export default function AppRoutes() {
           <Route path="/master/controllers" element={<MasterControllers />} />
           <Route path="/master/collabs" element={<MasterCollabs />} />
           <Route path="/master/referrals" element={<MasterReferrals />} />
+          <Route path="/master/players" element={<MasterPlayers />} />
           <Route path="/master/deposits" element={<MasterDeposits />} />
           <Route path="/master/withdraws" element={<MasterWithdraws />} />
           <Route path="/master/matches" element={<MasterMatches />} />

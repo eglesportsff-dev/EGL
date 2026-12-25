@@ -150,3 +150,18 @@ export const getMasterReferralPlayerScreenshot = async (userId) => {
   return url;
 };
 
+export const getMasterPlayers = ({ filter = 'ALL', q = '', page = 0, size = 20 } = {}) => {
+  const params = new URLSearchParams({ filter, page: String(page), size: String(size) });
+  if (q.trim()) params.set('q', q.trim());
+  return api.get(`/master/players?${params.toString()}`).then((r) => r.data);
+};
+
+export const deleteMasterPlayer = (id) =>
+  api.delete(`/master/players/${id}`).then((r) => r.data);
+
+export const bulkDeleteMasterPlayers = (playerIds) =>
+  api.post('/master/players/bulk-delete', { playerIds }).then((r) => r.data);
+
+export const cleanupMasterPendingSignups = () =>
+  api.post('/master/players/cleanup-pending').then((r) => r.data);
+

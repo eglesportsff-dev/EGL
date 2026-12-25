@@ -5,6 +5,9 @@ import com.freefire.tournament.dto.AppDtos.CollabInfluencerSummary;
 import com.freefire.tournament.dto.AppDtos.CreateCollabRequest;
 import com.freefire.tournament.dto.AppDtos.CreateStaffRequest;
 import com.freefire.tournament.dto.AppDtos.ControllerOverviewRow;
+import com.freefire.tournament.dto.AppDtos.MasterBulkDeleteRequest;
+import com.freefire.tournament.dto.AppDtos.MasterCleanupResponse;
+import com.freefire.tournament.dto.AppDtos.MasterManagedPlayersOverview;
 import com.freefire.tournament.dto.AppDtos.MasterMatchRow;
 import com.freefire.tournament.dto.AppDtos.MasterReferralOverview;
 import com.freefire.tournament.dto.AppDtos.MasterReferralPlayerProfile;
@@ -19,6 +22,7 @@ import com.freefire.tournament.dto.AppDtos.PagedResponse;
 import com.freefire.tournament.dto.AppDtos.RequestAction;
 import com.freefire.tournament.dto.AppDtos.SeasonResetSummary;
 import com.freefire.tournament.dto.AuthDtos.MessageResponse;
+import com.freefire.tournament.service.AdminService;
 import com.freefire.tournament.service.CollabService;
 import com.freefire.tournament.service.CurrentUserService;
 import com.freefire.tournament.service.MasterService;
@@ -46,12 +50,13 @@ public class MasterController {
     private final CollabService collabService;
     private final PlayerReferralService playerReferralService;
     private final PlayerService playerService;
+    private final AdminService adminService;
     private final CurrentUserService currentUser;
 
     public MasterController(WalletService walletService, StaffService staffService, MasterService masterService,
             MatchService matchService, CollabService collabService,
             PlayerReferralService playerReferralService, PlayerService playerService,
-            CurrentUserService currentUser) {
+            AdminService adminService, CurrentUserService currentUser) {
         this.walletService = walletService;
         this.staffService = staffService;
         this.masterService = masterService;
@@ -59,6 +64,7 @@ public class MasterController {
         this.collabService = collabService;
         this.playerReferralService = playerReferralService;
         this.playerService = playerService;
+        this.adminService = adminService;
         this.currentUser = currentUser;
     }
 
@@ -204,5 +210,32 @@ public class MasterController {
         return ResponseEntity.ok()
                 .cacheControl(CacheControl.maxAge(Duration.ofHours(24)).cachePublic())
                 .body(Map.of("screenshotUrl", url));
+    }
+
+    @GetMapping("/players")
+    public MasterManagedPlayersOverview players(@RequestParam(defaultValue = "ALL") String filter,
+            @RequestParam(required = false) String q,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size) {
+        return playerService.masterPlayers(filter, q, page, size);
+    }
+
+    @DeleteMapping("/players/{id}")
+    public MessageResponse deletePlayer(@PathVariable Long id) {
+        adminService.deletePlayerAsMaster(id);
+        return new MessageResponse("Inactive player and all associated data deleted cleanly.");
+    }
+
+    @PostMapping("/players/bulk-delete")
+    public MasterCleanupResponse bulkDeletePlayers(@Valid @RequestBody MasterBulkDeleteRequest request) {
+        int deleted = adminService.deletePlayersAsMaster(request.playerIds());
+        return new MasterCleanupResponse(
+                "Deleted " + deleted + " player" + (deleted == 1 ? "" : "s") + " and freed database space.",
+                deleted);
+    }
+
+    @PostMapping("/players/cleanup-pending")
+    public MasterCleanupResponse cleanupPendingSignups() {
+        return playerService.cleanupExpiredPendingRegistrations();
     }
 }

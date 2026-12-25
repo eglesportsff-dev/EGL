@@ -104,7 +104,7 @@ export default function AppLayout() {
     : user?.role === 'ADMIN'
       ? [['Players', '/admin/players'], ['Controllers', '/admin/controllers'], ['Master Controllers', '/admin/masters'], ['Community Chat', '/community-chat'], ['Admin', '/admin']]
       : user?.role === 'MASTER_CONTROLLER'
-        ? [['Controllers', '/master/controllers'], ['Collab & Referrals', '/master/collabs'], ['Player Referrals', '/master/referrals'], ['Matches', '/master/matches'], ['Pending Deposits', '/master/deposits'], ['Pending Withdraws', '/master/withdraws'], ['Community Chat', '/community-chat'], ['Help Centre', '/master/help'], ['Master', '/master']]
+        ? [['Players', '/master/players'], ['Controllers', '/master/controllers'], ['Collab & Referrals', '/master/collabs'], ['Player Referrals', '/master/referrals'], ['Matches', '/master/matches'], ['Pending Deposits', '/master/deposits'], ['Pending Withdraws', '/master/withdraws'], ['Community Chat', '/community-chat'], ['Help Centre', '/master/help'], ['Master', '/master']]
         : user?.role === 'CONTROLLER'
           ? [['Matches', '/matches'], ['Control', '/controller'], ['Pending Review', '/controller/reviews/pending'], ["Today's Reviewed", '/controller/reviews/today'], ['Total Reviews', '/controller/reviews/total'], ['Community Chat', '/community-chat']]
           : nav;
