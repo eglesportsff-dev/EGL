@@ -2,13 +2,15 @@ import { useEffect, useState } from 'react';
 import Alert from '../components/Alert';
 import { getProfile, updateProfile } from '../services/tournamentService';
 import { useAuth } from '../context/AuthContext';
+import { getCachedEntry } from '../utils/clientCache';
 import { when } from '../utils/format';
 
 export default function Profile() {
   const { updateUser } = useAuth();
-  const [profile, setProfile] = useState(null);
-  const [username, setUsername] = useState('');
-  const [upiId, setUpiId] = useState('');
+  const cachedProfile = getCachedEntry('profile')?.data || null;
+  const [profile, setProfile] = useState(cachedProfile);
+  const [username, setUsername] = useState(cachedProfile?.username || '');
+  const [upiId, setUpiId] = useState(cachedProfile?.upiId || '');
   const [message, setMessage] = useState('');
   const [isError, setIsError] = useState(false);
   const [saving, setSaving] = useState(false);

@@ -9,28 +9,37 @@ import {
   deposit,
   getDepositQr,
   getMyReferrals,
-  getProfile,
+  getWalletProfile,
   withdraw,
 } from '../services/tournamentService';
+import { getCachedEntry } from '../utils/clientCache';
 import { money } from '../utils/format';
 
 
 export default function Wallet() {
   const { user } = useAuth();
+  const cachedProfile = getCachedEntry('wallet-profile')?.data || null;
+  const cachedQr = getCachedEntry('deposit-qr')?.data?.qrCodeUrl || '';
+  const cachedReferrals = getCachedEntry('referrals')?.data || null;
+
   const [dep, setDep] = useState({ amount: '', utrNumber: '' });
-  const [wd, setWd] = useState({ upiId: '', userUid: user?.uid || '', amount: '' });
-  const [profile, setProfile] = useState(null);
-  const [qr, setQr] = useState('');
-  const [referralInfo, setReferralInfo] = useState(null);
+  const [wd, setWd] = useState({
+    upiId: cachedProfile?.upiId || user?.upiId || '',
+    userUid: cachedProfile?.uid || user?.uid || '',
+    amount: '',
+  });
+  const [profile, setProfile] = useState(cachedProfile);
+  const [qr, setQr] = useState(cachedQr);
+  const [referralInfo, setReferralInfo] = useState(cachedReferrals);
   const [claimingWelcome, setClaimingWelcome] = useState(false);
   const [collectingReferrals, setCollectingReferrals] = useState(false);
   const [message, setMessage] = useState('');
 
   useEffect(() => {
-    getProfile()
+    getWalletProfile()
       .then((data) => {
         setProfile(data);
-        setWd((current) => ({ ...current, upiId: data.upiId || '', userUid: data.uid || '' }));
+        setWd((current) => ({ ...current, upiId: data.upiId || current.upiId, userUid: data.uid || current.userUid }));
       })
       .catch((err) => setMessage(err.message));
     getDepositQr().then((data) => setQr(data.qrCodeUrl || '')).catch(() => { });

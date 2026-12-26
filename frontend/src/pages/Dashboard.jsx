@@ -31,7 +31,7 @@ const INSTAGRAM_URL = 'https://www.instagram.com/nexus.live_?avpt=MWRsbTFzdnNtMD
 
 export default function Dashboard() {
   const { user } = useAuth();
-  const { data, loading, error, refresh } = useAsync(getDashboard, []);
+  const { data, loading, error, refresh } = useAsync(getDashboard, [], { cacheKey: 'dashboard' });
   const [referralInfo, setReferralInfo] = useState(null);
   const [claimingWelcome, setClaimingWelcome] = useState(false);
   const [collectingReferrals, setCollectingReferrals] = useState(false);

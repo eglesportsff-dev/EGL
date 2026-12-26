@@ -43,8 +43,13 @@ public class ProfileService {
 
     @Transactional(readOnly = true)
     public UserProfile profile(User user) {
+        return profile(user, true);
+    }
+
+    @Transactional(readOnly = true)
+    public UserProfile profile(User user, boolean includeScreenshot) {
         User freshUser = user;
-        String screenshot = freshUser.getId() != null
+        String screenshot = (includeScreenshot && freshUser.getId() != null)
                 ? playerService.getPlayerScreenshot(freshUser.getId())
                 : "";
         Instant lastChange = freshUser.getLastUsernameUpdatedAt();

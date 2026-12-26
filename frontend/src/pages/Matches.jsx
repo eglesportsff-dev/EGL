@@ -143,7 +143,11 @@ export default function Matches() {
   const [joinLoading, setJoinLoading] = useState(false);
   const [deleteSaving, setDeleteSaving] = useState(false);
   const isController = user?.role === 'CONTROLLER';
-  const { data = [], loading, error, refresh } = useAsync(() => (isController ? getControllerMatches() : getMatches()), [isController]);
+  const { data = [], loading, error, refresh } = useAsync(
+    (force) => (isController ? getControllerMatches(force) : getMatches(force)),
+    [isController],
+    { cacheKey: isController ? 'controller-matches' : 'matches' }
+  );
   const scheduledMatches = Array.isArray(data) ? data : [];
 
   const sortedByMode = useMemo(() => {
@@ -554,7 +558,6 @@ export default function Matches() {
   const registeredTotalPages = selectedParticipantsMatch ? Math.ceil(participants.length / 8) : 0;
 
   const activeModeLabel = modeTabs.find(([k]) => k === type)?.[1] || 'All Matches';
-  const fillScreenFourGrid = !isController && matches.length > 0 && matches.length <= 4;
 
   return (
     <main className={user ? 'flex-1 flex flex-col text-white min-h-0' : 'hero-grid min-h-screen bg-bg px-3 py-4 text-white flex flex-col'}>
@@ -620,11 +623,8 @@ export default function Matches() {
         {loading ? (
           <section className="panel text-center text-secondary">Loading scheduled matches...</section>
         ) : matches.length > 0 ? (
-          <div className="flex-1 flex flex-col gap-2.5 min-h-0">
-            <section
-              className={`grid grid-cols-2 gap-2.5 sm:gap-4 ${fillScreenFourGrid ? 'flex-1 auto-rows-fr min-h-[540px] sm:min-h-[560px]' : ''
-                }`}
-            >
+          <div className="flex flex-col gap-2.5">
+            <section className="grid grid-cols-2 gap-2.5 sm:gap-4">
               {matches.map((match) => (
                 <MatchCard
                   key={match.id}

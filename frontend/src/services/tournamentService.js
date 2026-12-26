@@ -1,23 +1,78 @@
 import api from './api';
+import { fetchWithCache, invalidateCache } from '../utils/clientCache';
 
-export const getDashboard = () => api.get('/dashboard/me').then((r) => r.data);
+export const getDashboard = (force = false) =>
+  fetchWithCache('dashboard', () => api.get('/dashboard/me').then((r) => r.data), { ttlMs: 15000, force });
+
 export const getStats = () => api.get('/dashboard/stats').then((r) => r.data);
-export const getMatches = () => api.get('/matches?limit=20').then((r) => r.data);
-export const getUpcomingMatches = () => api.get('/matches/upcoming').then((r) => r.data);
-export const getControllerMatches = () => api.get('/controller/matches?limit=30').then((r) => r.data);
-export const createMatch = (payload) => api.post('/matches/create', payload).then((r) => r.data);
-export const joinMatch = (matchId) => api.post('/matches/join', { matchId }).then((r) => r.data);
+
+export const getMatches = (force = false) =>
+  fetchWithCache('matches', () => api.get('/matches?limit=20').then((r) => r.data), { ttlMs: 15000, force });
+
+export const getUpcomingMatches = (force = false) =>
+  fetchWithCache('upcoming-matches', () => api.get('/matches/upcoming').then((r) => r.data), { ttlMs: 15000, force });
+
+export const getControllerMatches = (force = false) =>
+  fetchWithCache('controller-matches', () => api.get('/controller/matches?limit=30').then((r) => r.data), { ttlMs: 15000, force });
+
+export const createMatch = (payload) =>
+  api.post('/matches/create', payload).then((r) => {
+    invalidateCache('matches', 'controller-matches');
+    return r.data;
+  });
+
+export const joinMatch = (matchId) =>
+  api.post('/matches/join', { matchId }).then((r) => {
+    invalidateCache('matches', 'upcoming-matches', 'dashboard');
+    return r.data;
+  });
+
 export const validateTeamJoin = (payload) => api.post('/matches/team/validate', payload).then((r) => r.data);
-export const joinTeam = (payload) => api.post('/matches/join-team', payload).then((r) => r.data);
-export const acceptTeamInvite = (payload) => api.post('/matches/invite/accept', payload).then((r) => r.data);
+
+export const joinTeam = (payload) =>
+  api.post('/matches/join-team', payload).then((r) => {
+    invalidateCache('matches', 'upcoming-matches', 'dashboard');
+    return r.data;
+  });
+
+export const acceptTeamInvite = (payload) =>
+  api.post('/matches/invite/accept', payload).then((r) => {
+    invalidateCache('matches', 'upcoming-matches', 'dashboard', 'notifications');
+    return r.data;
+  });
+
 export const getControllerOverview = () => api.get('/matches/overview').then((r) => r.data);
-export const deposit = (payload) => api.post('/wallet/deposit', payload).then((r) => r.data);
-export const withdraw = (payload) => api.post('/wallet/withdraw', payload).then((r) => r.data);
-export const getLeaderboard = () => api.get('/leaderboard?limit=50').then((r) => r.data);
+
+export const deposit = (payload) =>
+  api.post('/wallet/deposit', payload).then((r) => {
+    invalidateCache('dashboard');
+    return r.data;
+  });
+
+export const withdraw = (payload) =>
+  api.post('/wallet/withdraw', payload).then((r) => {
+    invalidateCache('dashboard');
+    return r.data;
+  });
+
+export const getLeaderboard = (force = false) =>
+  fetchWithCache('leaderboard', () => api.get('/leaderboard?limit=50').then((r) => r.data), { ttlMs: 30000, force });
+
 export const getPointTable = (id = 1) => api.get(`/tournament/${id}/point-table`).then((r) => r.data);
 export const getUpdates = () => api.get('/tournaments/updates').then((r) => r.data);
-export const getProfile = () => api.get('/profile').then((r) => r.data);
-export const updateProfile = (payload) => api.put('/profile', payload).then((r) => r.data);
+
+export const getProfile = (force = false) =>
+  fetchWithCache('profile', () => api.get('/profile').then((r) => r.data), { ttlMs: 60000, force });
+
+export const getWalletProfile = (force = false) =>
+  fetchWithCache('wallet-profile', () => api.get('/profile?includeScreenshot=false').then((r) => r.data), { ttlMs: 60000, force });
+
+export const updateProfile = (payload) =>
+  api.put('/profile', payload).then((r) => {
+    invalidateCache('profile', 'wallet-profile', 'leaderboard', 'leaderboard-state', 'dashboard');
+    return r.data;
+  });
+
 export const approveDeposit = (payload) => api.post('/controller/deposit/approve', payload).then((r) => r.data);
 export const rejectDeposit = (payload) => api.post('/controller/deposit/reject', payload).then((r) => r.data);
 export const verifyWithdraw = (payload) => api.post('/controller/withdraw/verify', payload).then((r) => r.data);
@@ -27,26 +82,89 @@ export const masterApproveDeposit = (payload) => api.post('/master/deposit/appro
 export const masterRejectDeposit = (payload) => api.post('/master/deposit/reject', payload).then((r) => r.data);
 export const getPendingDeposits = (page = 0) => api.get(`/master/deposits/pending?page=${page}&size=8`).then((r) => r.data);
 export const getPendingWithdraws = (page = 0) => api.get(`/master/withdraws/pending?page=${page}&size=8`).then((r) => r.data);
-export const updatePaymentQr = (payload) => api.post('/master/qr', payload).then((r) => r.data);
-export const getDepositQr = () => api.get('/wallet/deposit-qr').then((r) => r.data);
-export const getNotifications = () => api.get('/notifications').then((r) => r.data);
+
+export const updatePaymentQr = (payload) =>
+  api.post('/master/qr', payload).then((r) => {
+    invalidateCache('deposit-qr');
+    return r.data;
+  });
+
+export const getDepositQr = (force = false) =>
+  fetchWithCache('deposit-qr', () => api.get('/wallet/deposit-qr').then((r) => r.data), { ttlMs: 300000, force });
+
+export const getNotifications = (force = false) =>
+  fetchWithCache('notifications', () => api.get('/notifications').then((r) => r.data), { ttlMs: 10000, force });
+
 export const pollNotifications = (afterId) =>
   api
     .get(afterId != null ? `/notifications/poll?afterId=${afterId}` : '/notifications/poll')
     .then((r) => r.data);
-export const markNotificationsRead = () => api.post('/notifications/read').then((r) => r.data);
+
+export const markNotificationsRead = () =>
+  api.post('/notifications/read').then((r) => {
+    invalidateCache('notifications');
+    return r.data;
+  });
+
 export const getMasterMatches = (status) => api.get(`/master/matches?status=${status}`).then((r) => r.data);
 export const getMasterControllers = () => api.get('/master/controllers').then((r) => r.data);
-export const resetSeasonData = () => api.post('/master/reset-season').then((r) => r.data);
-export const updateManualPoints = (payload) => api.post('/master/manual-points', payload).then((r) => r.data);
-export const markMatchDone = (matchId) => api.post(`/controller/matches/${matchId}/done`).then((r) => r.data);
-export const deleteControllerMatch = (matchId) => api.delete(`/controller/matches/${matchId}`).then((r) => r.data);
-export const saveMatchRoomDetails = (matchId, payload) => api.post(`/controller/matches/${matchId}/room-details`, payload).then((r) => r.data);
-export const saveMatchTiming = (matchId, payload) => api.post(`/controller/matches/${matchId}/timing`, payload).then((r) => r.data);
-export const saveMatchPrizePool = (matchId, payload) => api.post(`/controller/matches/${matchId}/prize-pool`, payload).then((r) => r.data);
-export const awardPlayer = (payload) => api.post('/controller/matches/award', payload).then((r) => r.data);
+
+export const resetSeasonData = () =>
+  api.post('/master/reset-season').then((r) => {
+    invalidateCache('leaderboard', 'leaderboard-state', 'dashboard', 'profile');
+    return r.data;
+  });
+
+export const updateManualPoints = (payload) =>
+  api.post('/master/manual-points', payload).then((r) => {
+    invalidateCache('leaderboard', 'leaderboard-state');
+    return r.data;
+  });
+
+export const markMatchDone = (matchId) =>
+  api.post(`/controller/matches/${matchId}/done`).then((r) => {
+    invalidateCache('matches', 'controller-matches', 'upcoming-matches');
+    return r.data;
+  });
+
+export const deleteControllerMatch = (matchId) =>
+  api.delete(`/controller/matches/${matchId}`).then((r) => {
+    invalidateCache('matches', 'controller-matches', 'upcoming-matches');
+    return r.data;
+  });
+
+export const saveMatchRoomDetails = (matchId, payload) =>
+  api.post(`/controller/matches/${matchId}/room-details`, payload).then((r) => {
+    invalidateCache('matches', 'controller-matches', 'upcoming-matches');
+    return r.data;
+  });
+
+export const saveMatchTiming = (matchId, payload) =>
+  api.post(`/controller/matches/${matchId}/timing`, payload).then((r) => {
+    invalidateCache('matches', 'controller-matches', 'upcoming-matches');
+    return r.data;
+  });
+
+export const saveMatchPrizePool = (matchId, payload) =>
+  api.post(`/controller/matches/${matchId}/prize-pool`, payload).then((r) => {
+    invalidateCache('matches', 'controller-matches', 'upcoming-matches');
+    return r.data;
+  });
+
+export const awardPlayer = (payload) =>
+  api.post('/controller/matches/award', payload).then((r) => {
+    invalidateCache('leaderboard', 'leaderboard-state');
+    return r.data;
+  });
+
 export const getMatchParticipants = (matchId) => api.get(`/controller/matches/${matchId}/participants`).then((r) => r.data);
-export const submitMatchResults = (payload) => api.post('/controller/matches/' + payload.matchId + '/results', payload).then((r) => r.data);
+
+export const submitMatchResults = (payload) =>
+  api.post('/controller/matches/' + payload.matchId + '/results', payload).then((r) => {
+    invalidateCache('matches', 'controller-matches', 'upcoming-matches', 'leaderboard', 'leaderboard-state', 'dashboard');
+    return r.data;
+  });
+
 export const getTodayControllerReviews = () => api.get('/controller/reviews/today').then((r) => r.data);
 export const getTotalControllerReviews = () => api.get('/controller/reviews/total').then((r) => r.data);
 export const getAdminPlayers = (page = 0) => api.get(`/admin/players?page=${page}&size=15`).then((r) => r.data);
@@ -106,10 +224,26 @@ export const getCollabDashboard = ({ range = 'all', q = '', page = 0, size = 20 
   return api.get(`/collab/dashboard?${params.toString()}`).then((r) => r.data);
 };
 
-export const getMyReferrals = () => api.get('/referrals/me').then((r) => r.data);
-export const claimWelcomeReferralBonus = () => api.post('/referrals/claim-welcome').then((r) => r.data);
-export const collectReferralReward = (referralId) => api.post(`/referrals/${referralId}/collect`).then((r) => r.data);
-export const collectAllReferralRewards = () => api.post('/referrals/collect-all').then((r) => r.data);
+export const getMyReferrals = (force = false) =>
+  fetchWithCache('referrals', () => api.get('/referrals/me').then((r) => r.data), { ttlMs: 20000, force });
+
+export const claimWelcomeReferralBonus = () =>
+  api.post('/referrals/claim-welcome').then((r) => {
+    invalidateCache('referrals', 'dashboard');
+    return r.data;
+  });
+
+export const collectReferralReward = (referralId) =>
+  api.post(`/referrals/${referralId}/collect`).then((r) => {
+    invalidateCache('referrals', 'dashboard');
+    return r.data;
+  });
+
+export const collectAllReferralRewards = () =>
+  api.post('/referrals/collect-all').then((r) => {
+    invalidateCache('referrals', 'dashboard');
+    return r.data;
+  });
 
 export const getMasterPlayerReferrals = ({ status = 'ALL', q = '', page = 0, size = 20 } = {}) => {
   const params = new URLSearchParams({ status, page: String(page), size: String(size) });
@@ -165,10 +299,17 @@ export const bulkDeleteMasterPlayers = (playerIds) =>
 export const cleanupMasterPendingSignups = () =>
   api.post('/master/players/cleanup-pending').then((r) => r.data);
 
-export const getLeaderboardState = () => api.get('/leaderboard/state').then((r) => r.data);
+export const getLeaderboardState = (force = false) =>
+  fetchWithCache('leaderboard-state', () => api.get('/leaderboard/state').then((r) => r.data), { ttlMs: 25000, force });
+
 export const getLeaderboardPlayerProfile = (userId) =>
-  api.get(`/leaderboard/player/${userId}`).then((r) => r.data);
-export const claimLeaderboardReward = () => api.post('/leaderboard/claim').then((r) => r.data);
+  fetchWithCache(`leaderboard-player:${userId}`, () => api.get(`/leaderboard/player/${userId}`).then((r) => r.data), { ttlMs: 60000 });
+
+export const claimLeaderboardReward = () =>
+  api.post('/leaderboard/claim').then((r) => {
+    invalidateCache('leaderboard', 'leaderboard-state', 'dashboard');
+    return r.data;
+  });
 
 export const getMasterLeaderboardClaims = ({ status = 'PENDING', page = 0, size = 20 } = {}) =>
   api.get('/master/leaderboard-claims', { params: { status, page, size } }).then((r) => r.data);
@@ -178,4 +319,3 @@ export const approveMasterLeaderboardClaim = (id) =>
 
 export const rejectMasterLeaderboardClaim = (id, rejectionReason = '') =>
   api.post(`/master/leaderboard-claims/${id}/reject`, { requestId: id, rejectionReason }).then((r) => r.data);
-

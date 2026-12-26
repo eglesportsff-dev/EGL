@@ -104,6 +104,18 @@ export default function AppLayout() {
   const [keyboardOpen, setKeyboardOpen] = useState(false);
 
   useEffect(() => {
+    if (user?.role !== 'USER') return undefined;
+    const timer = window.setTimeout(() => {
+      import('../pages/Matches.jsx').catch(() => {});
+      import('../pages/Wallet.jsx').catch(() => {});
+      import('../pages/Leaderboard.jsx').catch(() => {});
+      import('../pages/Profile.jsx').catch(() => {});
+      import('../pages/Dashboard.jsx').catch(() => {});
+    }, 250);
+    return () => window.clearTimeout(timer);
+  }, [user?.role]);
+
+  useEffect(() => {
     const isInputTarget = (el) =>
       el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT');
     const onFocusIn = (e) => {
@@ -220,7 +232,7 @@ export default function AppLayout() {
 
   return (
     <div className="app-shell-root bg-[#080B14] lg:min-h-screen lg:grid lg:grid-cols-[16rem_1fr]">
-      <aside className="sticky top-0 hidden h-screen overflow-hidden border-r border-white/10 bg-[#080B14]/95 px-4 py-5 backdrop-blur-md lg:block">
+      <aside className="sticky top-0 hidden h-screen overflow-hidden border-r border-white/10 bg-[#080B14] px-4 py-5 lg:block">
         <div className="flex h-full flex-col">
           <div className="flex-1 min-h-0 overflow-y-auto pr-1">{navContent}</div>
           <div className="mt-3 shrink-0 border-t border-white/10 pt-3">
@@ -251,7 +263,7 @@ export default function AppLayout() {
       </div>
 
       <div className="min-w-0 flex-1 min-h-0 flex flex-col overflow-hidden lg:block lg:overflow-visible">
-        <header className="shrink-0 sticky top-0 z-20 border-b border-white/10 bg-[#0B0F19]/95 backdrop-blur-md">
+        <header className="shrink-0 sticky top-0 z-20 border-b border-white/10 bg-[#0B0F19]">
           <div className="flex items-center justify-between gap-2 px-3 py-2.5 sm:px-6 sm:py-3">
             <button className="btn-ghost h-9 w-9 p-0 lg:hidden" type="button" aria-label="Open navigation menu" onClick={() => setSidebarOpen(true)}>
               <MenuIcon />

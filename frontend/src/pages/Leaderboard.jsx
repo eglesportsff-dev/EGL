@@ -8,13 +8,15 @@ import {
   getLeaderboardPlayerProfile,
   getLeaderboardState,
 } from '../services/tournamentService';
+import { getCachedEntry } from '../utils/clientCache';
 
 const pts = (value) => Number(value || 0).toFixed(0);
 
 export default function Leaderboard() {
   const { user } = useAuth();
-  const [state, setState] = useState(null);
-  const [loading, setLoading] = useState(true);
+  const initialBoard = getCachedEntry('leaderboard-state')?.data || null;
+  const [state, setState] = useState(initialBoard);
+  const [loading, setLoading] = useState(!initialBoard);
   const [claiming, setClaiming] = useState(false);
   const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
@@ -24,13 +26,13 @@ export default function Leaderboard() {
   const [loadingProfile, setLoadingProfile] = useState(false);
   const [profileError, setProfileError] = useState('');
 
-  const loadLeaderboard = async () => {
+  const loadLeaderboard = async (force = false) => {
     setError('');
     try {
-      const res = await getLeaderboardState();
+      const res = await getLeaderboardState(force);
       setState(res);
     } catch (err) {
-      setError(err.message || 'Unable to load leaderboard');
+      if (!state) setError(err.message || 'Unable to load leaderboard');
     } finally {
       setLoading(false);
     }
@@ -62,7 +64,7 @@ export default function Leaderboard() {
     try {
       const res = await claimLeaderboardReward();
       setNotice(res.message);
-      await loadLeaderboard();
+      await loadLeaderboard(true);
     } catch (err) {
       setError(err.message || 'Unable to submit claim');
     } finally {

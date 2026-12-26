@@ -1,6 +1,7 @@
 import { createContext, useContext, useMemo, useRef, useState, useEffect } from 'react';
 import * as authService from '../services/authService';
 import { subscribeToPushNotifications } from '../utils/pushNotifications';
+import { clearClientCache } from '../utils/clientCache';
 import { getAuthStorage, isNativeApp } from '../utils/storage';
 
 const AuthContext = createContext(null);
@@ -76,6 +77,7 @@ export function AuthProvider({ children }) {
   }, [user?.id]);
 
   const signIn = async (payload) => {
+    clearClientCache();
     const data = await authService.login(payload);
     const storage = getAuthStorage();
     lastRefreshAtRef.current = Date.now();
@@ -86,6 +88,7 @@ export function AuthProvider({ children }) {
   };
 
   const logout = () => {
+    clearClientCache();
     const storage = getAuthStorage();
     lastRefreshAtRef.current = 0;
     storage.removeItem('token');

@@ -32,14 +32,14 @@ export default function MatchCard({
   const variantLabel = match.variant ? String(match.variant).replace(/_/g, ' ') : '';
 
   return (
-    <article className="h-full overflow-hidden rounded-2xl border border-white/10 bg-[#101624] p-0 group hover:border-white/25 transition-all duration-200 flex flex-col justify-between shadow-md">
-      {/* CLEAN FULL-FIT HD MODE BANNER - SINGLE BOTTOM MODE LABEL ONLY */}
-      <div className="relative flex-1 min-h-[112px] sm:min-h-[168px] w-full overflow-hidden bg-black/60">
+    <article className="h-full overflow-hidden rounded-2xl border border-white/10 bg-[#101624] p-0 flex flex-col justify-between shadow-md">
+      {/* CLEAN FIXED-PROPORTION MODE BANNER (CONSISTENT FOR 1, 2, 3, OR 4 MATCHES) */}
+      <div className="relative h-24 sm:h-36 w-full shrink-0 overflow-hidden bg-black/60">
         <img
           src={matchImage}
           alt={`${variantLabel || 'Match'} - ${match.title}`}
           decoding="async"
-          className="h-full w-full object-cover object-center transition duration-500 group-hover:scale-105"
+          className="h-full w-full object-cover object-center"
         />
         <div className="absolute inset-0 bg-gradient-to-t from-[#101624] via-black/25 to-transparent" />
 
@@ -62,7 +62,7 @@ export default function MatchCard({
       </div>
 
       {/* COMPACT CARD BODY & CTA */}
-      <div className="shrink-0 p-2.5 sm:p-3.5 space-y-2 sm:space-y-2.5">
+      <div className="flex-1 flex flex-col justify-between p-2.5 sm:p-3.5 space-y-1.5 sm:space-y-2">
         <div>
           <h3 className="text-xs sm:text-sm font-black text-white tracking-tight leading-snug line-clamp-1">{match.title}</h3>
           <div className="mt-0.5 flex items-center gap-1 text-[10px] sm:text-xs text-slate-400">

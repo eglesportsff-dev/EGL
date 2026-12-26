@@ -19,8 +19,8 @@ public class ProfileController {
     }
 
     @GetMapping
-    public UserProfile me() {
-        return profileService.profile(currentUser.get());
+    public UserProfile me(@RequestParam(defaultValue = "true") boolean includeScreenshot) {
+        return profileService.profile(currentUser.get(), includeScreenshot);
     }
 
     @PutMapping
