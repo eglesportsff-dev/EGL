@@ -41,7 +41,7 @@ public class SecurityConfig {
                 }))
                 .authenticationProvider(authProvider)
                 .authorizeHttpRequests(auth -> auth
-                        .requestMatchers("/actuator/**").permitAll()
+                        .requestMatchers("/", "/ping", "/api/ping", "/actuator/**").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/auth/refresh").authenticated()
                         .requestMatchers("/api/auth/**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/matches", "/api/leaderboard",

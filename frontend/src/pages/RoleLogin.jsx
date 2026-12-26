@@ -3,6 +3,7 @@ import { Link, Navigate, useNavigate } from 'react-router-dom';
 import Alert from '../components/Alert';
 import { useAuth } from '../context/AuthContext';
 import { forgotPassword, resetPassword } from '../services/authService';
+import { warmupBackend } from '../services/api';
 import { APK_DOWNLOAD_URL, isNativeApp } from '../utils/storage';
 import logo from '../assets/nexus-logo.jpg';
 import { Download } from 'lucide-react';
@@ -59,11 +60,15 @@ export default function RoleLogin({ role = 'USER' }) {
   const [slowLoading, setSlowLoading] = useState(false);
 
   useEffect(() => {
+    warmupBackend();
+  }, []);
+
+  useEffect(() => {
     let timer;
     if (loading) {
       timer = setTimeout(() => {
         setSlowLoading(true);
-      }, 2500);
+      }, 9000);
     } else {
       setSlowLoading(false);
     }

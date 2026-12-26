@@ -29,7 +29,7 @@ export default function MatchCard({
       ? ffCsMode
       : ff1vs1;
 
-  const variantLabel = match.variant ? match.variant.replaceAll('_', ' ') : '';
+  const variantLabel = match.variant ? String(match.variant).replace(/_/g, ' ') : '';
 
   return (
     <article className="h-full overflow-hidden rounded-2xl border border-white/10 bg-[#101624] p-0 group hover:border-white/25 transition-all duration-200 flex flex-col justify-between shadow-md">
@@ -38,6 +38,7 @@ export default function MatchCard({
         <img
           src={matchImage}
           alt={`${variantLabel || 'Match'} - ${match.title}`}
+          decoding="async"
           className="h-full w-full object-cover object-center transition duration-500 group-hover:scale-105"
         />
         <div className="absolute inset-0 bg-gradient-to-t from-[#101624] via-black/25 to-transparent" />

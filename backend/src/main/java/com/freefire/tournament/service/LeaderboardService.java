@@ -37,7 +37,7 @@ import java.util.Locale;
 
 @Service
 public class LeaderboardService {
-    private static final long CACHE_TTL_MS = 30_000L; // 30 seconds
+    private static final long CACHE_TTL_MS = 60_000L; // 60 seconds
 
     private record CachedBoard(String cycleKey, int limit, List<LeaderboardRow> rows, long expiresAtMs) {}
 
@@ -101,7 +101,9 @@ public class LeaderboardService {
         String myClaimRejectionReason = null;
 
         if (authenticatedUser != null && authenticatedUser.getRole() == Role.USER) {
-            User fresh = users.findById(authenticatedUser.getId()).orElse(authenticatedUser);
+            User fresh = authenticatedUser.getId() != null
+                    ? authenticatedUser
+                    : users.findById(authenticatedUser.getId()).orElse(authenticatedUser);
             myCyclePoints = LeaderboardCycleUtil.effectiveCyclePoints(fresh);
             myTotalWinningPoints = fresh.getWinningPoints() == null ? BigDecimal.ZERO : fresh.getWinningPoints();
 

@@ -31,10 +31,12 @@ public class NotificationService {
     private static final int MAX_TITLE_LENGTH = 120;
     private static final int MAX_MESSAGE_LENGTH = 4000;
     private static final int MAX_POLL_BURST = 8;
-    private static final long POLL_CACHE_TTL_MS = 20_000L;
+    private static final long POLL_CACHE_TTL_MS = 30_000L;
     private static final int MAX_POLL_CACHE_ENTRIES = 3000;
 
-    private record CachedPollState(long unreadCount, Long latestId, long globalEpoch, long userVersion, long expiresAtMs) {}
+    private record CachedPollState(long unreadCount, Long latestId, long globalEpoch, long userVersion,
+            long expiresAtMs) {
+    }
 
     private final UserNotificationRepository notifications;
     private final PushNotificationService pushNotificationService;
@@ -43,7 +45,8 @@ public class NotificationService {
     private final Map<Long, Long> userPollVersions = new ConcurrentHashMap<>();
     private final Map<Long, CachedPollState> pollStateCache = new ConcurrentHashMap<>();
 
-    public NotificationService(UserNotificationRepository notifications, PushNotificationService pushNotificationService, JdbcTemplate jdbc) {
+    public NotificationService(UserNotificationRepository notifications,
+            PushNotificationService pushNotificationService, JdbcTemplate jdbc) {
         this.notifications = notifications;
         this.pushNotificationService = pushNotificationService;
         this.jdbc = jdbc;
@@ -79,7 +82,8 @@ public class NotificationService {
     }
 
     @Transactional
-    public void notifyUsers(Collection<User> users, NotificationType type, String title, String message, Long referenceId) {
+    public void notifyUsers(Collection<User> users, NotificationType type, String title, String message,
+            Long referenceId) {
         if (users == null || users.isEmpty()) {
             return;
         }
@@ -114,30 +118,33 @@ public class NotificationService {
     }
 
     @Transactional
-    public void notifyAllPlayersExcept(Long excludeUserId, NotificationType type, String title, String message, Long referenceId) {
+    public void notifyAllPlayersExcept(Long excludeUserId, NotificationType type, String title, String message,
+            Long referenceId) {
         String safeTitle = truncate(title, MAX_TITLE_LENGTH, "Notification");
         String safeMessage = truncate(message, MAX_MESSAGE_LENGTH, "");
         NotificationType resolvedType = type == null ? NotificationType.UPDATE : type;
         String safeType = resolvedType.name();
 
         if (excludeUserId == null) {
-            jdbc.update("""
-                    INSERT INTO user_notifications (user_id, type, title, message, reference_id, seen, created_at)
-                    SELECT id, CAST(? AS varchar(60)), CAST(? AS varchar(120)), CAST(? AS varchar(4000)), CAST(? AS bigint), false, CURRENT_TIMESTAMP
-                    FROM users
-                    WHERE role = 'USER' AND email_verified = true
-                    """,
+            jdbc.update(
+                    """
+                            INSERT INTO user_notifications (user_id, type, title, message, reference_id, seen, created_at)
+                            SELECT id, CAST(? AS varchar(60)), CAST(? AS varchar(120)), CAST(? AS varchar(4000)), CAST(? AS bigint), false, CURRENT_TIMESTAMP
+                            FROM users
+                            WHERE role = 'USER' AND email_verified = true
+                            """,
                     new SqlParameterValue(Types.VARCHAR, safeType),
                     new SqlParameterValue(Types.VARCHAR, safeTitle),
                     new SqlParameterValue(Types.VARCHAR, safeMessage),
                     new SqlParameterValue(Types.BIGINT, referenceId));
         } else {
-            jdbc.update("""
-                    INSERT INTO user_notifications (user_id, type, title, message, reference_id, seen, created_at)
-                    SELECT id, CAST(? AS varchar(60)), CAST(? AS varchar(120)), CAST(? AS varchar(4000)), CAST(? AS bigint), false, CURRENT_TIMESTAMP
-                    FROM users
-                    WHERE role = 'USER' AND email_verified = true AND id <> ?
-                    """,
+            jdbc.update(
+                    """
+                            INSERT INTO user_notifications (user_id, type, title, message, reference_id, seen, created_at)
+                            SELECT id, CAST(? AS varchar(60)), CAST(? AS varchar(120)), CAST(? AS varchar(4000)), CAST(? AS bigint), false, CURRENT_TIMESTAMP
+                            FROM users
+                            WHERE role = 'USER' AND email_verified = true AND id <> ?
+                            """,
                     new SqlParameterValue(Types.VARCHAR, safeType),
                     new SqlParameterValue(Types.VARCHAR, safeTitle),
                     new SqlParameterValue(Types.VARCHAR, safeMessage),
@@ -149,7 +156,8 @@ public class NotificationService {
         pollStateCache.clear();
         afterCommit(() -> {
             globalPollEpoch.incrementAndGet();
-            pushNotificationService.sendToAllPlayersAsync(excludeUserId, resolvedType, safeTitle, safeMessage, referenceId);
+            pushNotificationService.sendToAllPlayersAsync(excludeUserId, resolvedType, safeTitle, safeMessage,
+                    referenceId);
         });
     }
 
@@ -200,11 +208,13 @@ public class NotificationService {
         if (pollStateCache.size() >= MAX_POLL_CACHE_ENTRIES) {
             pollStateCache.clear();
         }
-        pollStateCache.put(userId, new CachedPollState(unreadCount, latestId, epoch, version, nowMs + POLL_CACHE_TTL_MS));
+        pollStateCache.put(userId,
+                new CachedPollState(unreadCount, latestId, epoch, version, nowMs + POLL_CACHE_TTL_MS));
 
         List<NotificationSummary> fresh = List.of();
         if (afterId != null && latestId != null && latestId > afterId) {
-            List<UserNotification> unseenAfter = notifications.findByUserIdAndIdGreaterThanOrderByCreatedAtAscIdAsc(userId, afterId);
+            List<UserNotification> unseenAfter = notifications
+                    .findByUserIdAndIdGreaterThanOrderByCreatedAtAscIdAsc(userId, afterId);
             if (unseenAfter.size() > MAX_POLL_BURST) {
                 unseenAfter = unseenAfter.subList(unseenAfter.size() - MAX_POLL_BURST, unseenAfter.size());
             }
@@ -239,7 +249,8 @@ public class NotificationService {
         return user != null && user.getId() != null && user.getRole() == Role.USER;
     }
 
-    private UserNotification buildNotification(User user, NotificationType type, String title, String message, Long referenceId) {
+    private UserNotification buildNotification(User user, NotificationType type, String title, String message,
+            Long referenceId) {
         UserNotification notification = new UserNotification();
         notification.setUser(user);
         notification.setType(type == null ? NotificationType.UPDATE : type);
@@ -257,7 +268,8 @@ public class NotificationService {
 
     private NotificationSummary summary(UserNotification notification) {
         return new NotificationSummary(notification.getId(), notification.getType(), notification.getTitle(),
-                notification.getMessage(), notification.isSeen(), notification.getCreatedAt(), notification.getReferenceId());
+                notification.getMessage(), notification.isSeen(), notification.getCreatedAt(),
+                notification.getReferenceId());
     }
 
     private void trim(Long userId) {

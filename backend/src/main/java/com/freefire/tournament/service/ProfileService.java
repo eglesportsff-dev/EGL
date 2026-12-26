@@ -4,10 +4,8 @@ import com.freefire.tournament.dto.AppDtos.UpdateProfileRequest;
 import com.freefire.tournament.dto.AppDtos.UserProfile;
 import com.freefire.tournament.entity.NotificationType;
 import com.freefire.tournament.entity.User;
-import com.freefire.tournament.entity.UserScreenshot;
 import com.freefire.tournament.exception.ApiException;
 import com.freefire.tournament.repository.UserRepository;
-import com.freefire.tournament.repository.UserScreenshotRepository;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -26,18 +24,18 @@ public class ProfileService {
             .withZone(ZoneId.of("Asia/Kolkata"));
 
     private final UserRepository users;
-    private final UserScreenshotRepository userScreenshots;
+    private final PlayerService playerService;
     private final NotificationService notifications;
     private final LeaderboardService leaderboardService;
     private final CommunityService communityService;
 
     public ProfileService(UserRepository users,
-            UserScreenshotRepository userScreenshots,
+            PlayerService playerService,
             NotificationService notifications,
             LeaderboardService leaderboardService,
             CommunityService communityService) {
         this.users = users;
-        this.userScreenshots = userScreenshots;
+        this.playerService = playerService;
         this.notifications = notifications;
         this.leaderboardService = leaderboardService;
         this.communityService = communityService;
@@ -45,10 +43,10 @@ public class ProfileService {
 
     @Transactional(readOnly = true)
     public UserProfile profile(User user) {
-        User freshUser = users.findById(user.getId()).orElse(user);
-        String screenshot = userScreenshots.findById(freshUser.getId())
-                .map(UserScreenshot::getScreenshotUrl)
-                .orElse("");
+        User freshUser = user;
+        String screenshot = freshUser.getId() != null
+                ? playerService.getPlayerScreenshot(freshUser.getId())
+                : "";
         Instant lastChange = freshUser.getLastUsernameUpdatedAt();
         Instant nextEdit = lastChange == null ? null : lastChange.plus(USERNAME_COOLDOWN_DAYS, ChronoUnit.DAYS);
         boolean canEditUsername = nextEdit == null || !Instant.now().isBefore(nextEdit);

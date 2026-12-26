@@ -24,6 +24,8 @@ import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.Locale;
 import java.math.BigDecimal;
+import java.util.Collections;
+import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -33,9 +35,10 @@ import java.util.stream.Collectors;
 @Service
 public class MatchService {
     private static final Logger log = LoggerFactory.getLogger(MatchService.class);
-    private static final long ACTIVE_MATCHES_CACHE_TTL_MS = 5_000L; // 5 seconds
+    private static final long ACTIVE_MATCHES_CACHE_TTL_MS = 15_000L; // 15 seconds
 
-    private record CachedActiveMatches(int limit, List<MatchSummary> rows, long expiresAtMs) {}
+    private record CachedActiveMatches(int limit, List<MatchSummary> rows, long expiresAtMs) {
+    }
 
     private final MatchRepository matches;
     private final ControllerReviewRepository controllerReviews;
@@ -67,6 +70,7 @@ public class MatchService {
         this.leaderboardService = leaderboardService;
     }
 
+    @Transactional(readOnly = true)
     public List<MatchSummary> activeMatches(int limit) {
         int clampedLimit = Math.min(Math.max(limit, 1), 30);
         long now = System.currentTimeMillis();
@@ -74,9 +78,8 @@ public class MatchService {
         if (hit != null && hit.limit() == clampedLimit && hit.expiresAtMs() > now) {
             return hit.rows();
         }
-        List<MatchSummary> list = matches.findByActiveTrueOrderByMatchTimeAsc(PageRequest.of(0, clampedLimit)).stream()
-                .map(this::summary)
-                .toList();
+        List<GameMatch> active = matches.findByActiveTrueOrderByMatchTimeAsc(PageRequest.of(0, clampedLimit));
+        List<MatchSummary> list = List.copyOf(summaries(active));
         cachedActiveMatches = new CachedActiveMatches(clampedLimit, list, now + ACTIVE_MATCHES_CACHE_TTL_MS);
         return list;
     }
@@ -85,21 +88,23 @@ public class MatchService {
         cachedActiveMatches = null;
     }
 
+    @Transactional(readOnly = true)
     public List<RegisteredMatchSummary> controllerMatches(User controller, int limit) {
-        return matches.findByCreatedByIdAndActiveTrueOrderByMatchTimeDesc(controller.getId()).stream()
+        List<GameMatch> list = matches.findByCreatedByIdAndActiveTrueOrderByMatchTimeDesc(controller.getId()).stream()
                 .limit(Math.min(limit, 30))
-                .map(this::registeredSummary)
                 .toList();
+        return registeredSummaries(list);
     }
 
     @Transactional(readOnly = true)
     public List<RegisteredMatchSummary> upcomingMatchesForUser(User user) {
-        return participants.findUpcomingByUserId(user.getId()).stream()
+        List<GameMatch> list = participants.findUpcomingByUserId(user.getId()).stream()
                 .map(MatchParticipant::getMatch)
-                .map(this::registeredSummary)
                 .toList();
+        return registeredSummaries(list);
     }
 
+    @Transactional(readOnly = true)
     public List<MasterMatchRow> masterMatches(String status) {
         Instant now = Instant.now();
         List<GameMatch> matchList = switch (status == null ? "live" : status) {
@@ -107,9 +112,7 @@ public class MatchService {
             case "upcoming" -> matches.findUpcomingMatches(now);
             default -> matches.findLiveMatches(now.plusSeconds(86400));
         };
-        return matchList.stream()
-                .map(this::masterRow)
-                .toList();
+        return masterRows(matchList);
     }
 
     @Transactional
@@ -352,7 +355,7 @@ public class MatchService {
             invite.setNote(cleanNote(request.note()));
             invite.setResponseNote("");
             invites.save(invite);
-        evictActiveMatches();
+            evictActiveMatches();
             String noteText = cleanNote(request.note()).isBlank() ? "" : " Note: " + cleanNote(request.note());
             notifications.notifyUser(player, NotificationType.MATCH,
                     "Team Match Invitation",
@@ -401,7 +404,7 @@ public class MatchService {
             participant.setMatch(match);
             participant.setUser(user);
             participants.save(participant);
-        evictActiveMatches();
+            evictActiveMatches();
         });
         notifications.notifyUsers(teamPlayers, NotificationType.MATCH,
                 "Team Registered",
@@ -580,6 +583,7 @@ public class MatchService {
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Match not found"));
         match.setRoomId(request.roomId().trim());
         match.setRoomPassword(request.roomPassword().trim());
+        evictActiveMatches();
 
         List<User> registeredPlayers = participants.findByMatchIdOrderByJoinedAtAsc(matchId).stream()
                 .map(MatchParticipant::getUser)
@@ -991,6 +995,78 @@ public class MatchService {
     public MatchSummary summary(GameMatch match) {
         long currentParticipants = participants.countByMatchId(match.getId());
         long pendingInvites = invites.countByMatchIdAndAcceptedFalseAndRejectedFalse(match.getId());
+        return summaryWithCounts(match, currentParticipants, pendingInvites);
+    }
+
+    private List<MatchSummary> summaries(List<GameMatch> matchList) {
+        if (matchList == null || matchList.isEmpty()) {
+            return List.of();
+        }
+        List<Long> matchIds = matchList.stream().map(GameMatch::getId).toList();
+        Map<Long, Long> participantCounts = participantCountMap(matchIds);
+        Map<Long, Long> inviteCounts = pendingInviteCountMap(matchIds);
+        return matchList.stream()
+                .map(match -> summaryWithCounts(
+                        match,
+                        participantCounts.getOrDefault(match.getId(), 0L),
+                        inviteCounts.getOrDefault(match.getId(), 0L)))
+                .toList();
+    }
+
+    private List<RegisteredMatchSummary> registeredSummaries(List<GameMatch> matchList) {
+        if (matchList == null || matchList.isEmpty()) {
+            return List.of();
+        }
+        List<Long> matchIds = matchList.stream().map(GameMatch::getId).toList();
+        Map<Long, Long> participantCounts = participantCountMap(matchIds);
+        Map<Long, Long> inviteCounts = pendingInviteCountMap(matchIds);
+        return matchList.stream()
+                .map(match -> {
+                    MatchSummary summary = summaryWithCounts(
+                            match,
+                            participantCounts.getOrDefault(match.getId(), 0L),
+                            inviteCounts.getOrDefault(match.getId(), 0L));
+                    return new RegisteredMatchSummary(summary.id(), summary.title(), summary.gameType(),
+                            summary.variant(), summary.entryFee(), summary.firstReward(), summary.secondReward(),
+                            summary.thirdReward(), summary.fourthReward(), summary.fifthReward(),
+                            summary.roomSize(), summary.matchTime(), summary.registerBefore(),
+                            summary.registrationOpen(), summary.active(), summary.teamOnly(),
+                            summary.currentParticipants(), summary.seatsLeft(), summary.pendingInvites(),
+                            match.getRoomId(), match.getRoomPassword());
+                })
+                .toList();
+    }
+
+    private List<MasterMatchRow> masterRows(List<GameMatch> matchList) {
+        if (matchList == null || matchList.isEmpty()) {
+            return List.of();
+        }
+        List<Long> matchIds = matchList.stream().map(GameMatch::getId).toList();
+        Map<Long, Long> participantCounts = participantCountMap(matchIds);
+        return matchList.stream()
+                .map(match -> masterRowWithCount(match, participantCounts.getOrDefault(match.getId(), 0L)))
+                .toList();
+    }
+
+    private Map<Long, Long> participantCountMap(List<Long> matchIds) {
+        if (matchIds.isEmpty()) {
+            return Collections.emptyMap();
+        }
+        Map<Long, Long> counts = new HashMap<>();
+        participants.countByMatchIds(matchIds).forEach(row -> counts.put(row.getMatchId(), row.getCnt()));
+        return counts;
+    }
+
+    private Map<Long, Long> pendingInviteCountMap(List<Long> matchIds) {
+        if (matchIds.isEmpty()) {
+            return Collections.emptyMap();
+        }
+        Map<Long, Long> counts = new HashMap<>();
+        invites.countPendingByMatchIds(matchIds).forEach(row -> counts.put(row.getMatchId(), row.getCnt()));
+        return counts;
+    }
+
+    private MatchSummary summaryWithCounts(GameMatch match, long currentParticipants, long pendingInvites) {
         int seatsLeft = Math.max(0, match.getRoomSize() - (int) currentParticipants);
         return new MatchSummary(match.getId(), match.getTitle(), match.getGameType(), match.getVariant(),
                 safeAmount(match.getEntryFee()), safeAmount(match.getFirstReward()),
@@ -1013,8 +1089,7 @@ public class MatchService {
                 summary.pendingInvites(), match.getRoomId(), match.getRoomPassword());
     }
 
-    private MasterMatchRow masterRow(GameMatch match) {
-        long players = participants.countByMatchId(match.getId());
+    private MasterMatchRow masterRowWithCount(GameMatch match, long players) {
         BigDecimal entryTotal = safeAmount(match.getEntryFee()).multiply(BigDecimal.valueOf(players));
         int size = teamSize(match.getVariant());
         BigDecimal rewardTotal = usesWinnerOnlyResult(match)

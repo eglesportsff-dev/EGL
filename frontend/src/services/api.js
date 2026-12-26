@@ -97,17 +97,20 @@ api.interceptors.response.use(
   }
 );
 
-let hasWarmedUp = false;
+let lastWarmupAt = 0;
+const WARMUP_COOLDOWN_MS = 5 * 60 * 1000;
 
 export const warmupBackend = () => {
-  if (hasWarmedUp || typeof window === 'undefined') return;
-  hasWarmedUp = true;
+  if (typeof window === 'undefined') return;
+  const now = Date.now();
+  if (now - lastWarmupAt < WARMUP_COOLDOWN_MS) return;
+  lastWarmupAt = now;
   try {
-    const healthUrl = apiBaseUrl.replace(/\/api\/?$/, '') + '/actuator/health';
-    fetch(healthUrl, { mode: 'no-cors', cache: 'no-store' }).catch(() => {
-      // Non-blocking background health check to pre-warm Render instance
+    const pingUrl = apiBaseUrl.replace(/\/+$/, '') + '/ping';
+    fetch(pingUrl, { mode: 'cors', cache: 'no-store' }).catch(() => {
+      // Non-blocking background ping to wake Render instance without touching the database
     });
-  } catch (err) {
+  } catch {
     // Non-blocking fail-safe
   }
 };

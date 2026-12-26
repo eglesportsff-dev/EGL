@@ -1,5 +1,9 @@
 server:
   port: ${PORT:8080}
+  compression:
+    enabled: true
+    min-response-size: 512
+    mime-types: application/json,text/plain,text/html,text/css,application/javascript
 
 spring:
   datasource:
@@ -9,10 +13,11 @@ spring:
     driver-class-name: org.postgresql.Driver
     hikari:
       maximum-pool-size: 5
-      minimum-idle: 2
+      minimum-idle: 1
+      keepalive-time: 120000
       idle-timeout: 300000
-      max-lifetime: 900000
-      connection-timeout: 20000
+      max-lifetime: 600000
+      connection-timeout: 15000
 
   jpa:
     hibernate:
@@ -51,6 +56,8 @@ management:
     health:
       show-details: always
   health:
+    db:
+      enabled: false
     mail:
       enabled: false
 

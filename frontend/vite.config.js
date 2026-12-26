@@ -5,6 +5,7 @@ export default defineConfig({
   plugins: [react()],
   server: { port: 5173 },
   build: {
+    target: ['es2019', 'chrome75', 'safari13'],
     rollupOptions: {
       output: {
         manualChunks(id) {

@@ -212,13 +212,14 @@ public class AuthService {
             }
         }
         Instant now = Instant.now();
-        if (!user.isLoggedInOnce() || user.getLastLoginAt() == null
+        boolean firstLogin = !user.isLoggedInOnce();
+        if (firstLogin || user.getLastLoginAt() == null
                 || user.getLastLoginAt().isBefore(now.minusSeconds(3600))) {
             user.setLoggedInOnce(true);
             user.setLastLoginAt(now);
             users.save(user);
         }
-        if (user.getRole() == Role.USER) {
+        if (firstLogin && user.getRole() == Role.USER) {
             playerReferrals.findWithUsersByReferredId(user.getId()).ifPresent(referral -> {
                 if (referral.getReferredLoggedInAt() == null) {
                     referral.setReferredLoggedInAt(now);

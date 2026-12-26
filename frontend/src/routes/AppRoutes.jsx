@@ -8,10 +8,11 @@ const lazyRetry = (importer) =>
     importer().catch((err) => {
       const reloadedKey = 'nexus_chunk_reload';
       try {
-        if (!window.sessionStorage.getItem(reloadedKey)) {
-          window.sessionStorage.setItem(reloadedKey, '1');
+        const last = Number(window.sessionStorage.getItem(reloadedKey) || 0);
+        if (!last || Date.now() - last > 15000) {
+          window.sessionStorage.setItem(reloadedKey, String(Date.now()));
           window.location.reload();
-          return new Promise(() => {});
+          return new Promise(() => { });
         }
       } catch {
         // Ignore storage errors

@@ -40,7 +40,7 @@ export default function ControllerTodayReviewed() {
               <article key={review.id} className="rounded-xl border border-white/10 bg-bg/70 p-4">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
-                    <p className="text-xs font-bold text-ember">{review.gameType?.replaceAll('_', ' ')} - {review.variant?.replaceAll('_', ' ')}</p>
+                    <p className="text-xs font-bold text-ember">{String(review.gameType || '').replace(/_/g, ' ')} - {String(review.variant || '').replace(/_/g, ' ')}</p>
                     <h3 className="mt-1 font-black">{review.matchTitle}</h3>
                     <p className="mt-1 text-sm text-secondary">{review.winnerSummary}</p>
                   </div>

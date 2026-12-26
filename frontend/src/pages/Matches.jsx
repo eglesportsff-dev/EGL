@@ -604,16 +604,26 @@ export default function Matches() {
         </section>
 
         <Alert type={error ? 'error' : 'info'}>{notice}</Alert>
-        {error && <Alert type="error">Could not load scheduled matches from server. Showing match modes for now.</Alert>}
+        {error && (
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-red-500/40 bg-red-950/20 px-3.5 py-2.5 text-xs sm:text-sm text-red-200">
+            <span>{error}</span>
+            <button
+              type="button"
+              onClick={refresh}
+              className="rounded-lg border border-red-400/50 bg-red-500/20 px-3 py-1.5 text-xs font-bold text-white hover:bg-red-500/30 transition"
+            >
+              Retry
+            </button>
+          </div>
+        )}
 
         {loading ? (
           <section className="panel text-center text-secondary">Loading scheduled matches...</section>
         ) : matches.length > 0 ? (
           <div className="flex-1 flex flex-col gap-2.5 min-h-0">
             <section
-              className={`grid grid-cols-2 gap-2.5 sm:gap-4 ${
-                fillScreenFourGrid ? 'flex-1 auto-rows-fr min-h-[540px] sm:min-h-[560px]' : ''
-              }`}
+              className={`grid grid-cols-2 gap-2.5 sm:gap-4 ${fillScreenFourGrid ? 'flex-1 auto-rows-fr min-h-[540px] sm:min-h-[560px]' : ''
+                }`}
             >
               {matches.map((match) => (
                 <MatchCard
@@ -701,7 +711,7 @@ export default function Matches() {
               <div>
                 <p className="text-sm font-bold text-gold">Match Registration</p>
                 <h2 className="mt-2 text-2xl font-black">{selectedJoinMatch.title}</h2>
-                <p className="text-sm text-slate-400">{selectedJoinMatch.gameType.replaceAll('_', ' ')} · {selectedJoinMatch.variant.replaceAll('_', ' ')}</p>
+                <p className="text-sm text-slate-400">{String(selectedJoinMatch.gameType || '').replace(/_/g, ' ')} · {String(selectedJoinMatch.variant || '').replace(/_/g, ' ')}</p>
               </div>
               <button className="btn-ghost" type="button" onClick={closeJoinModal}>Close</button>
             </div>
@@ -828,7 +838,7 @@ export default function Matches() {
               <div>
                 <p className="text-sm font-bold text-gold">Room Access</p>
                 <h2 className="mt-2 text-2xl font-black">{selectedRoomMatch.title}</h2>
-                <p className="text-sm text-slate-400">{selectedRoomMatch.gameType.replaceAll('_', ' ')} Â· {selectedRoomMatch.variant.replaceAll('_', ' ')}</p>
+                <p className="text-sm text-slate-400">{String(selectedRoomMatch.gameType || '').replace(/_/g, ' ')} · {String(selectedRoomMatch.variant || '').replace(/_/g, ' ')}</p>
               </div>
               <button className="btn-ghost" type="button" onClick={closeRoomEditor}>Close</button>
             </div>
@@ -890,7 +900,7 @@ export default function Matches() {
                 <p className="text-sm font-bold text-gold">Edit Prize Pool</p>
                 <h2 className="mt-2 text-2xl font-black">{selectedPrizeMatch.title}</h2>
                 <p className="text-sm text-slate-400">
-                  {selectedPrizeMatch.gameType.replaceAll('_', ' ')} · {selectedPrizeMatch.variant.replaceAll('_', ' ')}
+                  {String(selectedPrizeMatch.gameType || '').replace(/_/g, ' ')} · {String(selectedPrizeMatch.variant || '').replace(/_/g, ' ')}
                 </p>
               </div>
               <button className="btn-ghost" type="button" onClick={closePrizeEditor} disabled={prizeSaving}>Close</button>
@@ -1069,7 +1079,7 @@ export default function Matches() {
               <div>
                 <p className="text-sm font-bold text-gold">Match Results</p>
                 <h2 className="mt-2 text-2xl font-black">{selectedResultMatch.title}</h2>
-                <p className="text-sm text-slate-400">{selectedResultMatch.gameType.replaceAll('_', ' ')} · {selectedResultMatch.variant.replaceAll('_', ' ')}</p>
+                <p className="text-sm text-slate-400">{String(selectedResultMatch.gameType || '').replace(/_/g, ' ')} · {String(selectedResultMatch.variant || '').replace(/_/g, ' ')}</p>
               </div>
               <button className="btn-ghost" type="button" onClick={closeResultEditor}>Close</button>
             </div>

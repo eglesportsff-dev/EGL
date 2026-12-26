@@ -13,8 +13,8 @@ import {
 import { getAuthStorage, isNativeApp } from '../utils/storage';
 
 const NotificationContext = createContext(null);
-const POLL_INTERVAL_MS = 30000;
-const HIDDEN_NATIVE_POLL_MS = 60000;
+const POLL_INTERVAL_MS = 45000;
+const HIDDEN_NATIVE_POLL_MS = 90000;
 const SOUND_MUTE_KEY = 'nexus_notification_sound_muted';
 const MAX_VISIBLE_TOASTS = 4;
 

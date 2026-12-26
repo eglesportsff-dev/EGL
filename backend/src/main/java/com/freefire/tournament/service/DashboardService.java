@@ -43,9 +43,6 @@ public class DashboardService {
                                 .map(t -> new TransactionSummary(t.getId(), t.getType(), t.getAmount(), t.getNote(),
                                                 t.getCreatedAt()))
                                 .toList();
-                var up = updates.findAllByOrderByCreatedAtDesc(PageRequest.of(0, 5)).stream()
-                                .map(u -> new UpdateSummary(u.getId(), u.getTitle(), u.getMessage(), u.getCreatedAt()))
-                                .toList();
                 var requestUpdates = Stream.concat(
                                 deposits.findTop8ByUserIdOrderByCreatedAtDesc(user.getId()).stream()
                                                 .map(d -> new RequestUpdate(d.getId(), "Deposit", d.getStatus(),
@@ -63,7 +60,7 @@ public class DashboardService {
                                                                 w.getCreatedAt())))
                                 .sorted(Comparator.comparing(RequestUpdate::createdAt).reversed()).limit(8).toList();
                 return new UserDashboard(new WalletSummary(user.getWalletBalance(), user.getWinningPoints()),
-                                List.of(), tx, up, requestUpdates, "NQ", null);
+                                List.of(), tx, List.of(), requestUpdates, "NQ", null);
         }
 
         private String requestMessage(com.freefire.tournament.entity.RequestStatus status, String note,
