@@ -17,9 +17,11 @@ export default function MatchCard({
   footerContent,
   onProgressClick,
 }) {
-  const actionText = actionLabel || (match.registrationOpen ? (match.teamOnly ? 'JOIN WITH TEAM' : 'JOIN MATCH') : 'Registration Closed');
+  const registrationStillOpen = Boolean(match.registrationOpen)
+    && (!match.registerBefore || new Date(match.registerBefore).getTime() > Date.now());
+  const actionText = actionLabel || (registrationStillOpen ? (match.teamOnly ? 'JOIN WITH TEAM' : 'JOIN MATCH') : 'Registration Closed');
   const seatsFull = Number(match.seatsLeft || 0) <= 0;
-  const disabled = actionDisabled ?? (!match.registrationOpen || seatsFull);
+  const disabled = actionDisabled ?? (!registrationStillOpen || seatsFull);
   const usesWinnerOnly = match.gameType === 'CLASH_SQUAD' || match.gameType === 'LONE_WOLF';
   const isLive = match.active && match.matchTime && new Date(match.matchTime) <= new Date();
 
@@ -85,11 +87,14 @@ export default function MatchCard({
             <span className="font-mono font-bold text-xs sm:text-sm text-white">{money(match.firstReward)}</span>
           </div>
           {!usesWinnerOnly && (
-            <div className="col-span-2 rounded-lg bg-[#0B0F19] border border-white/5 px-2 py-1 flex items-center justify-between gap-1 text-[9px] sm:text-[11px] text-slate-300 truncate">
-              <span>2nd: <b className="font-mono text-white">{money(match.secondReward)}</b></span>
-              <span>3rd: <b className="font-mono text-white">{money(match.thirdReward)}</b></span>
-              {Number(match.fourthReward || 0) > 0 && (
-                <span className="hidden sm:inline">4th: <b className="font-mono text-white">{money(match.fourthReward)}</b></span>
+            <div className="col-span-2 rounded-lg bg-[#0B0F19] border border-white/5 px-2 py-1.5 grid grid-cols-2 gap-x-2 gap-y-0.5 text-[9px] sm:text-[11px] text-slate-300">
+              <span className="truncate">2nd: <b className="font-mono text-white">{money(match.secondReward)}</b></span>
+              <span className="truncate">3rd: <b className="font-mono text-white">{money(match.thirdReward)}</b></span>
+              {(Number(match.fourthReward || 0) > 0 || Number(match.fifthReward || 0) > 0) && (
+                <>
+                  <span className="truncate">4th: <b className="font-mono text-white">{money(match.fourthReward)}</b></span>
+                  <span className="truncate">5th: <b className="font-mono text-white">{money(match.fifthReward)}</b></span>
+                </>
               )}
             </div>
           )}

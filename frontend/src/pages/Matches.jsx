@@ -15,7 +15,10 @@ const modeTabs = [
   ['BATTLE_ROYALE', 'BR Full Map'],
 ];
 
-const isMatchOpen = (match) => Boolean(match?.registrationOpen) && Number(match?.seatsLeft || 0) > 0;
+const isMatchOpen = (match) =>
+  Boolean(match?.registrationOpen)
+  && (!match?.registerBefore || new Date(match.registerBefore).getTime() > Date.now())
+  && Number(match?.seatsLeft || 0) > 0;
 
 const resultPositions = [
   { key: 'firstUid', label: '1st' },
@@ -155,20 +158,16 @@ export default function Matches() {
     return [...filtered].sort((a, b) => Number(isMatchOpen(b)) - Number(isMatchOpen(a)));
   }, [scheduledMatches, type]);
 
-  const isDefaultFourOpenView = !isController && type === 'ALL' && !showAllMode;
-  const openMatchesAllModes = useMemo(
-    () => sortedByMode.filter(isMatchOpen),
-    [sortedByMode]
-  );
-  const openTotalPages = Math.max(1, Math.ceil(openMatchesAllModes.length / 4));
+  const isPaginatedFourView = !isController && type === 'ALL' && !showAllMode;
+  const openTotalPages = Math.max(1, Math.ceil(sortedByMode.length / 4));
   const safeOpenPage = Math.min(openPage, openTotalPages - 1);
 
   const matches = useMemo(() => {
-    if (isDefaultFourOpenView) {
-      return openMatchesAllModes.slice(safeOpenPage * 4, safeOpenPage * 4 + 4);
+    if (isPaginatedFourView) {
+      return sortedByMode.slice(safeOpenPage * 4, safeOpenPage * 4 + 4);
     }
     return sortedByMode;
-  }, [isDefaultFourOpenView, openMatchesAllModes, safeOpenPage, sortedByMode]);
+  }, [isPaginatedFourView, safeOpenPage, sortedByMode]);
   const participantByUid = useMemo(() => new Map(participants.map((participant) => [participant.uid, participant])), [participants]);
 
   const resetJoinModal = () => {
@@ -566,9 +565,9 @@ export default function Matches() {
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-slate-400">
-                {isController ? `Controller · All Matches (${matches.length})` : isDefaultFourOpenView ? `Open Matches (${openMatchesAllModes.length})` : `${activeModeLabel} (${matches.length})`}
+                {isController ? `Controller · All Matches (${matches.length})` : `${activeModeLabel} (${sortedByMode.length})`}
               </p>
-              {!isController && type === 'ALL' && (
+              {!isController && type === 'ALL' && sortedByMode.length > 4 && (
                 <button
                   type="button"
                   onClick={() => {
@@ -577,7 +576,7 @@ export default function Matches() {
                   }}
                   className="rounded-full border border-white/15 bg-white/5 px-2.5 py-0.5 text-[10px] font-semibold text-amber-200 hover:border-white/30"
                 >
-                  {showAllMode ? 'Show 4 Open Only' : `Show All (${sortedByMode.length})`}
+                  {showAllMode ? 'Show 4 Per Screen' : `Show All (${sortedByMode.length})`}
                 </button>
               )}
             </div>
@@ -670,7 +669,7 @@ export default function Matches() {
               ))}
             </section>
 
-            {isDefaultFourOpenView && openMatchesAllModes.length > 4 && (
+            {isPaginatedFourView && sortedByMode.length > 4 && (
               <div className="shrink-0 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-white/10 bg-[#101624] px-3 py-2 text-xs text-slate-300">
                 <button
                   type="button"
@@ -681,7 +680,7 @@ export default function Matches() {
                   Prev 4
                 </button>
                 <span className="font-semibold">
-                  Screen {safeOpenPage + 1} / {openTotalPages} · {openMatchesAllModes.length} Open
+                  Screen {safeOpenPage + 1} / {openTotalPages} · {sortedByMode.length} Matches
                 </span>
                 <button
                   type="button"
@@ -696,20 +695,11 @@ export default function Matches() {
           </div>
         ) : (
           <section className="panel text-center space-y-3">
-            <p className="text-lg font-black">
-              {isDefaultFourOpenView ? 'No open matches right now' : 'Matches will be live soon'}
-            </p>
+            <p className="text-lg font-black">Matches will be live soon</p>
             <p className="mx-auto max-w-xl text-xs sm:text-sm leading-6 text-secondary">
-              {isDefaultFourOpenView && sortedByMode.length > 0
-                ? 'All currently scheduled rooms are closed or full. Switch mode tabs or view all matches below.'
-                : 'Once a Controller schedules a match, it will appear here under All Matches, Clash Squad, Lone Wolf, or BR Full Map.'}
+              Once a Controller schedules a match, it will appear here under All Matches, Clash Squad, Lone Wolf, or BR Full Map.
             </p>
             <div className="flex flex-wrap justify-center gap-2 pt-1">
-              {isDefaultFourOpenView && sortedByMode.length > 0 && (
-                <button className="btn-primary px-4 py-2 text-xs font-bold" type="button" onClick={() => setShowAllMode(true)}>
-                  Show All Matches ({sortedByMode.length})
-                </button>
-              )}
               {user && ['CONTROLLER', 'MASTER_CONTROLLER', 'ADMIN'].includes(user.role) && (
                 <Link className="btn-primary px-4 py-2 text-xs" to="/controller">Create Match</Link>
               )}

@@ -10,7 +10,7 @@ export const getDashboard = (force = false) =>
 export const getStats = () => api.get('/dashboard/stats').then((r) => r.data);
 
 export const getMatches = (force = false) =>
-  fetchWithCache('matches', () => api.get('/matches?limit=20').then((r) => r.data), { ttlMs: 25000, force, persist: true });
+  fetchWithCache('matches', () => api.get('/matches?limit=30').then((r) => r.data), { ttlMs: 25000, force, persist: true });
 
 export const getUpcomingMatches = (force = false) =>
   fetchWithCache('upcoming-matches', () => api.get('/matches/upcoming').then((r) => r.data), { ttlMs: 20000, force, persist: true });
