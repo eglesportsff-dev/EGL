@@ -5,23 +5,31 @@ import com.freefire.tournament.dto.AuthDtos.MessageResponse;
 import com.freefire.tournament.entity.*;
 import com.freefire.tournament.exception.ApiException;
 import com.freefire.tournament.repository.*;
+import jakarta.annotation.PreDestroy;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
-import java.util.stream.Collectors;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.stream.Stream;
 
 @Service
 public class CommunityService {
-    private static final long MESSAGE_CACHE_TTL_MS = 8_000L; // 8 seconds
-    private static final long POLL_CACHE_TTL_MS = 8_000L; // 8 seconds
+    private static final long MESSAGE_CACHE_TTL_MS = 60_000L; // 60 seconds (evicted on send)
+    private static final long POLL_CACHE_TTL_MS = 12_000L; // 12 seconds (evicted on create/vote/close)
+    private static final long PRUNE_COOLDOWN_MS = 45_000L;
 
     private record CachedMessages(List<GlobalMessageRow> rows, long expiresAtMs) {}
     private record CachedPollSnapshot(List<Poll> polls, Map<Long, Long> optionCounts, long expiresAtMs) {}
@@ -30,20 +38,32 @@ public class CommunityService {
     private final PollRepository polls;
     private final PollOptionRepository pollOptions;
     private final PollVoteRepository pollVotes;
-    private final UserRepository userRepository;
     private final NotificationService notifications;
+    private final TransactionTemplate transactionTemplate;
+    private final AtomicLong lastPruneAtMs = new AtomicLong(0L);
+    private final ExecutorService chatAsyncExecutor = Executors.newSingleThreadExecutor(r -> {
+        Thread t = new Thread(r, "nexus-chat-prune");
+        t.setDaemon(true);
+        return t;
+    });
     private volatile CachedMessages cachedMessages;
     private volatile CachedPollSnapshot cachedPolls;
 
     public CommunityService(GlobalMessageRepository globalMessages, PollRepository polls,
                             PollOptionRepository pollOptions, PollVoteRepository pollVotes,
-                            UserRepository userRepository, NotificationService notifications) {
+                            NotificationService notifications,
+                            PlatformTransactionManager transactionManager) {
         this.globalMessages = globalMessages;
         this.polls = polls;
         this.pollOptions = pollOptions;
         this.pollVotes = pollVotes;
-        this.userRepository = userRepository;
         this.notifications = notifications;
+        this.transactionTemplate = new TransactionTemplate(transactionManager);
+    }
+
+    @PreDestroy
+    public void shutdown() {
+        chatAsyncExecutor.shutdownNow();
     }
 
     @Transactional
@@ -66,13 +86,9 @@ public class CommunityService {
         message.setCreatedAt(Instant.now());
         GlobalMessage saved = globalMessages.save(message);
 
-        // Update sender activity
-        sender.setLastActivityAt(Instant.now());
-        userRepository.save(sender);
-
-        // Run pruning/cleanup to keep Supabase DB size small and stay on Free Plan
-        pruneMessages();
-        cachedMessages = null;
+        // Append into RAM cache immediately so polling clients don't hit DB unnecessarily
+        appendMessageToCache(toMessageRow(saved), sender.getRole() == Role.USER);
+        scheduleAsyncPrune();
 
         String senderLabel = sender.getRole() == Role.USER
                 ? sender.getUsername()
@@ -83,6 +99,57 @@ public class CommunityService {
                 saved.getId());
 
         return new MessageResponse("Message sent successfully");
+    }
+
+    private void appendMessageToCache(GlobalMessageRow newRow, boolean fromPlayer) {
+        CachedMessages hit = cachedMessages;
+        if (hit == null) {
+            return;
+        }
+        long now = System.currentTimeMillis();
+        List<GlobalMessageRow> next = new ArrayList<>(hit.rows());
+        next.add(newRow);
+        if (fromPlayer) {
+            long playerMsgCount = next.stream().filter(r -> !isStaffStatus(r.senderStatus())).count();
+            if (playerMsgCount > 10) {
+                for (int i = 0; i < next.size(); i++) {
+                    if (!isStaffStatus(next.get(i).senderStatus())) {
+                        next.remove(i);
+                        break;
+                    }
+                }
+            }
+        }
+        cachedMessages = new CachedMessages(List.copyOf(next), now + MESSAGE_CACHE_TTL_MS);
+    }
+
+    private boolean isStaffStatus(String status) {
+        return "ADMIN".equals(status) || "CONTROLLER".equals(status) || "MASTER_CONTROLLER".equals(status);
+    }
+
+    private void scheduleAsyncPrune() {
+        long now = System.currentTimeMillis();
+        long prev = lastPruneAtMs.get();
+        if (now - prev < PRUNE_COOLDOWN_MS || !lastPruneAtMs.compareAndSet(prev, now)) {
+            return;
+        }
+        Runnable task = () -> chatAsyncExecutor.execute(() -> {
+            try {
+                transactionTemplate.executeWithoutResult(status -> pruneMessages());
+            } catch (Exception ignored) {
+                // Non-fatal background pruning
+            }
+        });
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    task.run();
+                }
+            });
+        } else {
+            task.run();
+        }
     }
 
     @Transactional(readOnly = true)

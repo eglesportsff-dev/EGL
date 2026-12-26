@@ -1,6 +1,7 @@
 import { useEffect, useState, useRef } from 'react';
 import Alert from '../components/Alert';
 import { useAuth } from '../context/AuthContext';
+import { getCachedEntry } from '../utils/clientCache';
 import {
   getGlobalMessages,
   sendGlobalMessage,
@@ -16,14 +17,14 @@ export default function CommunityChat() {
   const { user } = useAuth();
   const [alert, setAlert] = useState('');
 
-  // Global Chat States
-  const [messages, setMessages] = useState([]);
+  // Global Chat States (instant hydrate from SWR snapshot)
+  const [messages, setMessages] = useState(() => getCachedEntry('community-messages', { persist: true })?.data || []);
   const [newMessage, setNewMessage] = useState('');
-  const [chatSending, setChatSending] = useState(false);
   const chatContainerRef = useRef(null);
+  const lastBottomIdRef = useRef(null);
 
   // Polls States
-  const [polls, setPolls] = useState([]);
+  const [polls, setPolls] = useState(() => getCachedEntry('community-polls', { persist: true })?.data || []);
   const [showCreatePoll, setShowCreatePoll] = useState(false);
   const [pollQuestion, setPollQuestion] = useState('');
   const [pollOptions, setPollOptions] = useState(['', '']);
@@ -58,81 +59,119 @@ export default function CommunityChat() {
   };
 
   // Fetch Chat messages
-  const fetchChatMessages = async () => {
+  const fetchChatMessages = async (force = false) => {
     try {
-      const msgs = await getGlobalMessages();
-      setMessages(msgs);
+      const msgs = await getGlobalMessages(force);
+      if (Array.isArray(msgs)) {
+        setMessages((prev) => {
+          const pendingOptimistic = prev.filter((m) => m.optimistic);
+          if (!pendingOptimistic.length) return msgs;
+          return [...msgs, ...pendingOptimistic.filter((opt) =>
+            !msgs.some((real) => real.senderId === opt.senderId && real.content === opt.content)
+          )];
+        });
+      }
     } catch (err) {
       console.error('Failed to load chat messages:', err);
     }
   };
 
   // Fetch Polls
-  const fetchPollData = async () => {
+  const fetchPollData = async (force = false) => {
     try {
-      const activePolls = await getPolls();
-      setPolls(activePolls);
+      const activePolls = await getPolls(force);
+      if (Array.isArray(activePolls)) {
+        setPolls(activePolls);
+      }
     } catch (err) {
       console.error('Failed to load polls:', err);
     }
   };
 
-  // Load everything on mount and poll only while tab is visible
+  // Load immediately + light live chat polling (hits server RAM cache when idle)
   useEffect(() => {
-    fetchChatMessages();
-    fetchPollData();
+    fetchChatMessages(true);
+    fetchPollData(false);
 
-    const interval = setInterval(() => {
+    const chatInterval = setInterval(() => {
       if (typeof document === 'undefined' || document.visibilityState === 'visible') {
-        fetchChatMessages();
-        fetchPollData();
+        fetchChatMessages(true);
       }
-    }, 15000);
+    }, 5000);
+
+    const pollInterval = setInterval(() => {
+      if (typeof document === 'undefined' || document.visibilityState === 'visible') {
+        fetchPollData(true);
+      }
+    }, 20000);
 
     const onVisible = () => {
       if (document.visibilityState === 'visible') {
-        fetchChatMessages();
-        fetchPollData();
+        fetchChatMessages(true);
+        fetchPollData(true);
       }
     };
     document.addEventListener('visibilitychange', onVisible);
 
     return () => {
-      clearInterval(interval);
+      clearInterval(chatInterval);
+      clearInterval(pollInterval);
       document.removeEventListener('visibilitychange', onVisible);
     };
   }, []);
 
-  // Scroll to bottom when messages update
+  // Scroll cleanly only when a new message actually arrives at the bottom
   useEffect(() => {
-    if (chatContainerRef.current) {
+    if (!chatContainerRef.current || !messages.length) return;
+    const newestId = messages[messages.length - 1]?.id;
+    if (newestId && newestId !== lastBottomIdRef.current) {
+      const isInitial = lastBottomIdRef.current === null;
+      lastBottomIdRef.current = newestId;
       chatContainerRef.current.scrollTo({
         top: chatContainerRef.current.scrollHeight,
-        behavior: 'smooth'
+        behavior: isInitial ? 'auto' : 'smooth',
       });
     }
   }, [messages]);
 
   const handleSendChatMessage = async (e) => {
     e.preventDefault();
-    if (!newMessage.trim() || chatSending) return;
+    const content = newMessage.trim();
+    if (!content) return;
 
     // EMOJI CHECK: Players are not allowed to use emojis, staff are allowed
-    if (user?.role === 'USER' && containsEmoji(newMessage)) {
+    if (user?.role === 'USER' && containsEmoji(content)) {
       setAlert('Players are not allowed to use emojis in the community chat.');
       setTimeout(() => setAlert(''), 4000);
       return;
     }
 
-    setChatSending(true);
+    const tempId = `temp-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+    const optimisticMsg = {
+      id: tempId,
+      senderId: user?.id,
+      senderUsername: user?.username || 'You',
+      senderGameUid: user?.gameUid || '',
+      senderProfileScreenshotUrl: '',
+      senderWinningPoints: 0,
+      senderStatus: user?.role === 'USER' ? 'ACTIVE' : user?.role,
+      content,
+      createdAt: new Date().toISOString(),
+      optimistic: true,
+    };
+
+    setNewMessage('');
+    setMessages((prev) => [...prev, optimisticMsg]);
+
     try {
-      await sendGlobalMessage(newMessage.trim());
-      setNewMessage('');
-      fetchChatMessages();
+      await sendGlobalMessage(content);
+      setMessages((prev) => prev.map((m) => (m.id === tempId ? { ...m, optimistic: false } : m)));
+      fetchChatMessages(true);
     } catch (err) {
-      console.error('Failed to send global message:', err);
-    } finally {
-      setChatSending(false);
+      setMessages((prev) => prev.filter((m) => m.id !== tempId));
+      setNewMessage((curr) => (curr ? curr : content));
+      setAlert(err?.message || 'Unable to send message. Please try again.');
+      setTimeout(() => setAlert(''), 4000);
     }
   };
 
@@ -153,7 +192,7 @@ export default function CommunityChat() {
       setShowCreatePoll(false);
       setPollQuestion('');
       setPollOptions(['', '']);
-      fetchPollData();
+      fetchPollData(true);
     } catch (err) {
       alert(err?.response?.data?.message || 'Failed to create poll');
     } finally {
@@ -164,7 +203,7 @@ export default function CommunityChat() {
   const handleVote = async (pollId, optionId) => {
     try {
       await voteInPoll(pollId, optionId);
-      fetchPollData();
+      fetchPollData(true);
     } catch (err) {
       alert(err?.response?.data?.message || 'Failed to vote');
     }
@@ -174,7 +213,7 @@ export default function CommunityChat() {
     if (!window.confirm('Are you sure you want to close this poll?')) return;
     try {
       await closePoll(pollId);
-      fetchPollData();
+      fetchPollData(true);
     } catch (err) {
       alert(err?.response?.data?.message || 'Failed to close poll');
     }
@@ -237,7 +276,7 @@ export default function CommunityChat() {
                   <div className="flex justify-between items-start gap-2">
                     <p className="text-sm font-bold text-white leading-tight">{poll.question}</p>
                     {isStaff && (
-                      <button 
+                      <button
                         onClick={() => handleClosePoll(poll.id)}
                         className="text-xs text-red-400 hover:text-red-300 font-bold ml-auto"
                         title="Close Poll"
@@ -257,10 +296,9 @@ export default function CommunityChat() {
                           {userVoted ? (
                             <div className="w-full flex items-center justify-between text-xs rounded-lg border border-white/10 p-2.5 overflow-hidden">
                               {/* Progress bar */}
-                              <div 
-                                className={`absolute left-0 top-0 bottom-0 transition-all ${
-                                  isVotedOption ? 'bg-emerald-500/20' : 'bg-white/5'
-                                }`} 
+                              <div
+                                className={`absolute left-0 top-0 bottom-0 transition-all ${isVotedOption ? 'bg-emerald-500/20' : 'bg-white/5'
+                                  }`}
                                 style={{ width: `${percentage}%` }}
                               />
                               <span className="relative font-bold text-slate-200 truncate pr-2">
@@ -296,7 +334,7 @@ export default function CommunityChat() {
 
         {/* CHAT BOX CONTAINER (FLEX-FIT ABOVE BOTTOM BAR) */}
         <div className="flex-1 min-h-[300px] sm:min-h-[440px] panel border border-white/10 bg-[#101624] flex flex-col relative">
-          
+
           {/* Header containing title */}
           <div className="flex justify-between items-center pb-3 border-b border-white/10">
             <h2 className="font-black text-white flex items-center gap-2">
@@ -312,14 +350,13 @@ export default function CommunityChat() {
 
               return (
                 <div key={msg.id} className={`flex flex-col ${isMe ? 'items-end' : 'items-start'}`}>
-                  <div 
-                    className={`max-w-[85%] rounded-2xl px-3.5 py-2.5 text-sm border relative shadow-md ${
-                      isMe 
-                        ? 'bg-emerald-500/15 border-emerald-500/20 text-white rounded-tr-none' 
-                        : isMsgStaff 
-                          ? 'bg-gold/10 border-gold/25 text-white rounded-tl-none' 
-                          : 'bg-white/5 border-white/10 text-slate-200 rounded-tl-none'
-                    }`}
+                  <div
+                    className={`max-w-[85%] rounded-2xl px-3.5 py-2.5 text-sm border relative shadow-md ${isMe
+                      ? 'bg-emerald-500/15 border-emerald-500/20 text-white rounded-tr-none'
+                      : isMsgStaff
+                        ? 'bg-gold/10 border-gold/25 text-white rounded-tl-none'
+                        : 'bg-white/5 border-white/10 text-slate-200 rounded-tl-none'
+                      }`}
                   >
                     {/* Username (clickable) */}
                     {!isMe && (
@@ -332,9 +369,8 @@ export default function CommunityChat() {
                           winningPoints: msg.senderWinningPoints,
                           status: msg.senderStatus
                         })}
-                        className={`text-xs font-black block hover:underline text-left pb-1 mb-0.5 ${
-                          isMsgStaff ? 'text-gold' : 'text-primary'
-                        }`}
+                        className={`text-xs font-black block hover:underline text-left pb-1 mb-0.5 ${isMsgStaff ? 'text-gold' : 'text-primary'
+                          }`}
                       >
                         {msg.senderUsername}
                         {isMsgStaff && <span className="text-[9px] text-gold/80 ml-1 font-semibold uppercase">Staff</span>}
@@ -350,7 +386,11 @@ export default function CommunityChat() {
 
                     <div className="flex items-center justify-end gap-1.5 mt-1 text-[9px] text-slate-500">
                       <span>{new Date(msg.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
-                      {isMe && <span className="text-emerald-500 font-bold">✓</span>}
+                      {isMe && (
+                        <span className={msg.optimistic ? 'text-slate-400 font-bold' : 'text-emerald-500 font-bold'}>
+                          {msg.optimistic ? '•' : '✓'}
+                        </span>
+                      )}
                     </div>
                   </div>
                 </div>
@@ -367,14 +407,13 @@ export default function CommunityChat() {
               value={newMessage}
               onChange={(e) => setNewMessage(e.target.value)}
               maxLength={1000}
-              disabled={chatSending}
             />
             <button
               type="submit"
               className="btn-primary py-2 px-4 font-bold text-sm"
-              disabled={chatSending || !newMessage.trim()}
+              disabled={!newMessage.trim()}
             >
-              {chatSending ? '...' : 'Send'}
+              Send
             </button>
           </form>
         </div>
@@ -383,7 +422,7 @@ export default function CommunityChat() {
       {/* CREATE POLL MODAL */}
       {showCreatePoll && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 px-4 py-6 overflow-y-auto">
-          <form 
+          <form
             onSubmit={handleCreatePoll}
             className="panel w-full max-w-md space-y-5 bg-gradient-to-b from-card to-bg border border-white/10 shadow-2xl relative my-auto"
           >
@@ -520,12 +559,11 @@ export default function CommunityChat() {
               <div className="bg-white/5 p-3 rounded-xl border border-white/5">
                 <span className="text-xs text-secondary block">Status</span>
                 <span className="inline-flex items-center gap-1.5 font-bold mt-1 text-sm">
-                  <span className={`h-2.5 w-2.5 rounded-full ${
-                    selectedPlayer.status === 'ACTIVE' ? 'bg-green-500' :
+                  <span className={`h-2.5 w-2.5 rounded-full ${selectedPlayer.status === 'ACTIVE' ? 'bg-green-500' :
                     selectedPlayer.status === 'RECENT' ? 'bg-yellow-500' : 'bg-gray-500'
-                  }`} />
+                    }`} />
                   {selectedPlayer.status === 'ACTIVE' ? 'Active Now' :
-                   selectedPlayer.status === 'RECENT' ? 'Recently Active' : 'Inactive'}
+                    selectedPlayer.status === 'RECENT' ? 'Recently Active' : 'Inactive'}
                 </span>
               </div>
             </div>

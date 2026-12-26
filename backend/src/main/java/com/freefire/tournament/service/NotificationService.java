@@ -8,6 +8,7 @@ import com.freefire.tournament.entity.Role;
 import com.freefire.tournament.entity.User;
 import com.freefire.tournament.entity.UserNotification;
 import com.freefire.tournament.repository.UserNotificationRepository;
+import jakarta.annotation.PreDestroy;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.SqlParameterValue;
 import org.springframework.stereotype.Service;
@@ -22,6 +23,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicLong;
 
 @Service
@@ -33,6 +36,7 @@ public class NotificationService {
     private static final int MAX_POLL_BURST = 8;
     private static final long POLL_CACHE_TTL_MS = 30_000L;
     private static final int MAX_POLL_CACHE_ENTRIES = 3000;
+    private static final long PRUNE_COOLDOWN_MS = 60_000L;
 
     private record CachedPollState(long unreadCount, Long latestId, long globalEpoch, long userVersion,
             long expiresAtMs) {
@@ -42,8 +46,20 @@ public class NotificationService {
     private final PushNotificationService pushNotificationService;
     private final JdbcTemplate jdbc;
     private final AtomicLong globalPollEpoch = new AtomicLong(1L);
+    private final AtomicLong lastChatPruneAtMs = new AtomicLong(0L);
+    private final AtomicLong lastGeneralPruneAtMs = new AtomicLong(0L);
     private final Map<Long, Long> userPollVersions = new ConcurrentHashMap<>();
     private final Map<Long, CachedPollState> pollStateCache = new ConcurrentHashMap<>();
+    private final ExecutorService asyncExecutor = Executors.newSingleThreadExecutor(r -> {
+        Thread t = new Thread(r, "nexus-notif-async");
+        t.setDaemon(true);
+        return t;
+    });
+
+    @PreDestroy
+    public void shutdown() {
+        asyncExecutor.shutdownNow();
+    }
 
     public NotificationService(UserNotificationRepository notifications,
             PushNotificationService pushNotificationService, JdbcTemplate jdbc) {
@@ -123,8 +139,42 @@ public class NotificationService {
         String safeTitle = truncate(title, MAX_TITLE_LENGTH, "Notification");
         String safeMessage = truncate(message, MAX_MESSAGE_LENGTH, "");
         NotificationType resolvedType = type == null ? NotificationType.UPDATE : type;
-        String safeType = resolvedType.name();
+        if (resolvedType == NotificationType.MESSAGE) {
+            afterCommit(() -> asyncExecutor.execute(
+                    () -> dispatchBroadcast(excludeUserId, resolvedType, safeTitle, safeMessage, referenceId)));
+            return;
+        }
+        dispatchBroadcastNow(excludeUserId, resolvedType, safeTitle, safeMessage, referenceId);
+    }
 
+    private void dispatchBroadcast(Long excludeUserId, NotificationType resolvedType, String safeTitle,
+            String safeMessage, Long referenceId) {
+        try {
+            insertBroadcastNotifications(excludeUserId, resolvedType.name(), safeTitle, safeMessage, referenceId);
+            pollStateCache.clear();
+            globalPollEpoch.incrementAndGet();
+            pushNotificationService.sendToAllPlayersAsync(excludeUserId, resolvedType, safeTitle, safeMessage,
+                    referenceId);
+            schedulePruneBroadcastBucket(resolvedType);
+        } catch (Exception ignored) {
+            // Non-fatal background chat notification failure
+        }
+    }
+
+    private void dispatchBroadcastNow(Long excludeUserId, NotificationType resolvedType, String safeTitle,
+            String safeMessage, Long referenceId) {
+        insertBroadcastNotifications(excludeUserId, resolvedType.name(), safeTitle, safeMessage, referenceId);
+        pollStateCache.clear();
+        afterCommit(() -> {
+            globalPollEpoch.incrementAndGet();
+            pushNotificationService.sendToAllPlayersAsync(excludeUserId, resolvedType, safeTitle, safeMessage,
+                    referenceId);
+            schedulePruneBroadcastBucket(resolvedType);
+        });
+    }
+
+    private void insertBroadcastNotifications(Long excludeUserId, String safeType, String safeTitle,
+            String safeMessage, Long referenceId) {
         if (excludeUserId == null) {
             jdbc.update(
                     """
@@ -151,13 +201,21 @@ public class NotificationService {
                     new SqlParameterValue(Types.BIGINT, referenceId),
                     new SqlParameterValue(Types.BIGINT, excludeUserId));
         }
+    }
 
-        pruneBroadcastBucket(resolvedType);
-        pollStateCache.clear();
-        afterCommit(() -> {
-            globalPollEpoch.incrementAndGet();
-            pushNotificationService.sendToAllPlayersAsync(excludeUserId, resolvedType, safeTitle, safeMessage,
-                    referenceId);
+    private void schedulePruneBroadcastBucket(NotificationType type) {
+        long now = System.currentTimeMillis();
+        AtomicLong stamp = type == NotificationType.MESSAGE ? lastChatPruneAtMs : lastGeneralPruneAtMs;
+        long prev = stamp.get();
+        if (now - prev < PRUNE_COOLDOWN_MS || !stamp.compareAndSet(prev, now)) {
+            return;
+        }
+        asyncExecutor.execute(() -> {
+            try {
+                pruneBroadcastBucket(type);
+            } catch (Exception ignored) {
+                // Non-fatal cleanup error
+            }
         });
     }
 

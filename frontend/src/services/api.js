@@ -14,7 +14,7 @@ api.interceptors.request.use((config) => {
   return config;
 });
 
-const SILENT_TOAST_PATHS = ['/auth/refresh', '/notifications/read', '/notifications/poll', '/push/'];
+const SILENT_TOAST_PATHS = ['/auth/refresh', '/notifications/read', '/notifications/poll', '/push/', '/community/messages/send'];
 
 const actionMetaForRequest = (method, url, data) => {
   const path = url || '';

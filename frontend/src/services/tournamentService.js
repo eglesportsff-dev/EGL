@@ -204,12 +204,34 @@ export const getPlayerScreenshot = async (userId) => {
   return url;
 };
 
-export const getGlobalMessages = () => api.get('/community/messages').then((r) => r.data);
-export const sendGlobalMessage = (content) => api.post('/community/messages/send', content, { headers: { 'Content-Type': 'text/plain' } }).then((r) => r.data);
-export const getPolls = () => api.get('/community/polls').then((r) => r.data);
-export const createPoll = (payload) => api.post('/community/polls/create', payload).then((r) => r.data);
-export const voteInPoll = (pollId, optionId) => api.post(`/community/polls/${pollId}/vote?optionId=${optionId}`).then((r) => r.data);
-export const closePoll = (pollId) => api.post(`/community/polls/${pollId}/close`).then((r) => r.data);
+export const getGlobalMessages = (force = false) =>
+  fetchWithCache('community-messages', () => api.get('/community/messages').then((r) => r.data), { ttlMs: 3500, force, persist: true });
+
+export const sendGlobalMessage = (content) =>
+  api.post('/community/messages/send', content, { headers: { 'Content-Type': 'text/plain' } }).then((r) => {
+    invalidateCache('community-messages');
+    return r.data;
+  });
+
+export const getPolls = (force = false) =>
+  fetchWithCache('community-polls', () => api.get('/community/polls').then((r) => r.data), { ttlMs: 12000, force, persist: true });
+export const createPoll = (payload) =>
+  api.post('/community/polls/create', payload).then((r) => {
+    invalidateCache('community-polls');
+    return r.data;
+  });
+
+export const voteInPoll = (pollId, optionId) =>
+  api.post(`/community/polls/${pollId}/vote?optionId=${optionId}`).then((r) => {
+    invalidateCache('community-polls');
+    return r.data;
+  });
+
+export const closePoll = (pollId) =>
+  api.post(`/community/polls/${pollId}/close`).then((r) => {
+    invalidateCache('community-polls');
+    return r.data;
+  });
 
 export const createCollabInfluencer = (payload) => api.post('/master/collabs', payload).then((r) => r.data);
 export const getCollabInfluencers = () => api.get('/master/collabs').then((r) => r.data);
