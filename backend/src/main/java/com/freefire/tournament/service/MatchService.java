@@ -35,7 +35,7 @@ import java.util.stream.Collectors;
 @Service
 public class MatchService {
     private static final Logger log = LoggerFactory.getLogger(MatchService.class);
-    private static final long ACTIVE_MATCHES_CACHE_TTL_MS = 15_000L; // 15 seconds
+    private static final long ACTIVE_MATCHES_CACHE_TTL_MS = 30_000L; // 30 seconds
 
     private record CachedActiveMatches(int limit, List<MatchSummary> rows, long expiresAtMs) {
     }

@@ -1,19 +1,22 @@
+import ffBrMode from '../assets/ff-br-mode.jpg';
+import ffCsMode from '../assets/ff-cs-mode.jpg';
+import ff1vs1 from '../assets/ff-1vs1.jpg';
 import api from './api';
 import { fetchWithCache, invalidateCache } from '../utils/clientCache';
 
 export const getDashboard = (force = false) =>
-  fetchWithCache('dashboard', () => api.get('/dashboard/me').then((r) => r.data), { ttlMs: 15000, force });
+  fetchWithCache('dashboard', () => api.get('/dashboard/me').then((r) => r.data), { ttlMs: 15000, force, persist: true });
 
 export const getStats = () => api.get('/dashboard/stats').then((r) => r.data);
 
 export const getMatches = (force = false) =>
-  fetchWithCache('matches', () => api.get('/matches?limit=20').then((r) => r.data), { ttlMs: 15000, force });
+  fetchWithCache('matches', () => api.get('/matches?limit=20').then((r) => r.data), { ttlMs: 25000, force, persist: true });
 
 export const getUpcomingMatches = (force = false) =>
-  fetchWithCache('upcoming-matches', () => api.get('/matches/upcoming').then((r) => r.data), { ttlMs: 15000, force });
+  fetchWithCache('upcoming-matches', () => api.get('/matches/upcoming').then((r) => r.data), { ttlMs: 20000, force, persist: true });
 
 export const getControllerMatches = (force = false) =>
-  fetchWithCache('controller-matches', () => api.get('/controller/matches?limit=30').then((r) => r.data), { ttlMs: 15000, force });
+  fetchWithCache('controller-matches', () => api.get('/controller/matches?limit=30').then((r) => r.data), { ttlMs: 15000, force, persist: true });
 
 export const createMatch = (payload) =>
   api.post('/matches/create', payload).then((r) => {
@@ -56,7 +59,7 @@ export const withdraw = (payload) =>
   });
 
 export const getLeaderboard = (force = false) =>
-  fetchWithCache('leaderboard', () => api.get('/leaderboard?limit=50').then((r) => r.data), { ttlMs: 30000, force });
+  fetchWithCache('leaderboard', () => api.get('/leaderboard?limit=50').then((r) => r.data), { ttlMs: 45000, force, persist: true });
 
 export const getPointTable = (id = 1) => api.get(`/tournament/${id}/point-table`).then((r) => r.data);
 export const getUpdates = () => api.get('/tournaments/updates').then((r) => r.data);
@@ -65,7 +68,7 @@ export const getProfile = (force = false) =>
   fetchWithCache('profile', () => api.get('/profile').then((r) => r.data), { ttlMs: 60000, force });
 
 export const getWalletProfile = (force = false) =>
-  fetchWithCache('wallet-profile', () => api.get('/profile?includeScreenshot=false').then((r) => r.data), { ttlMs: 60000, force });
+  fetchWithCache('wallet-profile', () => api.get('/profile?includeScreenshot=false').then((r) => r.data), { ttlMs: 60000, force, persist: true });
 
 export const updateProfile = (payload) =>
   api.put('/profile', payload).then((r) => {
@@ -225,7 +228,7 @@ export const getCollabDashboard = ({ range = 'all', q = '', page = 0, size = 20 
 };
 
 export const getMyReferrals = (force = false) =>
-  fetchWithCache('referrals', () => api.get('/referrals/me').then((r) => r.data), { ttlMs: 20000, force });
+  fetchWithCache('referrals', () => api.get('/referrals/me').then((r) => r.data), { ttlMs: 45000, force, persist: true });
 
 export const claimWelcomeReferralBonus = () =>
   api.post('/referrals/claim-welcome').then((r) => {
@@ -300,7 +303,22 @@ export const cleanupMasterPendingSignups = () =>
   api.post('/master/players/cleanup-pending').then((r) => r.data);
 
 export const getLeaderboardState = (force = false) =>
-  fetchWithCache('leaderboard-state', () => api.get('/leaderboard/state').then((r) => r.data), { ttlMs: 25000, force });
+  fetchWithCache('leaderboard-state', () => api.get('/leaderboard/state').then((r) => r.data), { ttlMs: 45000, force, persist: true });
+
+let modeImagesPreloaded = false;
+export const prefetchPlayerCore = () => {
+  if (!modeImagesPreloaded && typeof Image !== 'undefined') {
+    modeImagesPreloaded = true;
+    [ffBrMode, ffCsMode, ff1vs1].forEach((src) => {
+      const img = new Image();
+      img.src = src;
+    });
+  }
+  getMatches().catch(() => { });
+  getLeaderboardState().catch(() => { });
+  getWalletProfile().catch(() => { });
+  getDepositQr().catch(() => { });
+};
 
 export const getLeaderboardPlayerProfile = (userId) =>
   fetchWithCache(`leaderboard-player:${userId}`, () => api.get(`/leaderboard/player/${userId}`).then((r) => r.data), { ttlMs: 60000 });

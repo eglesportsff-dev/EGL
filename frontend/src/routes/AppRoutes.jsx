@@ -21,17 +21,18 @@ const lazyRetry = (importer) =>
     })
   );
 
+import Dashboard from '../pages/Dashboard.jsx';
+import Matches from '../pages/Matches.jsx';
+import Wallet from '../pages/Wallet.jsx';
+import Leaderboard from '../pages/Leaderboard.jsx';
+import Profile from '../pages/Profile.jsx';
+
 const Login = lazyRetry(() => import('../pages/Login.jsx'));
 const Register = lazyRetry(() => import('../pages/Register.jsx'));
 const Landing = lazyRetry(() => import('../pages/Landing.jsx'));
-const Dashboard = lazyRetry(() => import('../pages/Dashboard.jsx'));
-const Matches = lazyRetry(() => import('../pages/Matches.jsx'));
 const UpcomingMatches = lazyRetry(() => import('../pages/UpcomingMatches.jsx'));
-const Wallet = lazyRetry(() => import('../pages/Wallet.jsx'));
 const Notifications = lazyRetry(() => import('../pages/Notifications.jsx'));
-const Leaderboard = lazyRetry(() => import('../pages/Leaderboard.jsx'));
 const PointTable = lazyRetry(() => import('../pages/PointTable.jsx'));
-const Profile = lazyRetry(() => import('../pages/Profile.jsx'));
 const HelpCenter = lazyRetry(() => import('../pages/HelpCenter.jsx'));
 const ControllerPanel = lazyRetry(() => import('../pages/ControllerPanel.jsx'));
 const ControllerPendingReview = lazyRetry(() => import('../pages/ControllerPendingReview.jsx'));

@@ -10,6 +10,7 @@ import {
 } from '../services/tournamentService';
 import { money, when } from '../utils/format';
 import { useAuth } from '../context/AuthContext';
+import { getCachedEntry } from '../utils/clientCache';
 import {
   Swords,
   Trophy,
@@ -31,8 +32,8 @@ const INSTAGRAM_URL = 'https://www.instagram.com/nexus.live_?avpt=MWRsbTFzdnNtMD
 
 export default function Dashboard() {
   const { user } = useAuth();
-  const { data, loading, error, refresh } = useAsync(getDashboard, [], { cacheKey: 'dashboard' });
-  const [referralInfo, setReferralInfo] = useState(null);
+  const { data, loading, error, refresh } = useAsync(getDashboard, [], { cacheKey: 'dashboard', persist: true });
+  const [referralInfo, setReferralInfo] = useState(() => getCachedEntry('referrals', { persist: true })?.data || null);
   const [claimingWelcome, setClaimingWelcome] = useState(false);
   const [collectingReferrals, setCollectingReferrals] = useState(false);
   const [referralNotice, setReferralNotice] = useState('');

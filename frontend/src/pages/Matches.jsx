@@ -146,7 +146,7 @@ export default function Matches() {
   const { data = [], loading, error, refresh } = useAsync(
     (force) => (isController ? getControllerMatches(force) : getMatches(force)),
     [isController],
-    { cacheKey: isController ? 'controller-matches' : 'matches' }
+    { cacheKey: isController ? 'controller-matches' : 'matches', persist: true }
   );
   const scheduledMatches = Array.isArray(data) ? data : [];
 
@@ -621,7 +621,21 @@ export default function Matches() {
         )}
 
         {loading ? (
-          <section className="panel text-center text-secondary">Loading scheduled matches...</section>
+          <section className="grid grid-cols-2 gap-2.5 sm:gap-4">
+            {[0, 1].map((idx) => (
+              <div key={idx} className="overflow-hidden rounded-2xl border border-white/10 bg-[#101624] animate-pulse">
+                <div className="h-24 sm:h-36 w-full bg-white/5" />
+                <div className="p-2.5 sm:p-3.5 space-y-2">
+                  <div className="h-4 w-3/4 rounded bg-white/10" />
+                  <div className="grid grid-cols-2 gap-1.5">
+                    <div className="h-10 rounded-xl bg-white/5" />
+                    <div className="h-10 rounded-xl bg-white/5" />
+                  </div>
+                  <div className="h-8 rounded-xl bg-[#D9651A]/30" />
+                </div>
+              </div>
+            ))}
+          </section>
         ) : matches.length > 0 ? (
           <div className="flex flex-col gap-2.5">
             <section className="grid grid-cols-2 gap-2.5 sm:gap-4">

@@ -18,9 +18,9 @@ import { money } from '../utils/format';
 
 export default function Wallet() {
   const { user } = useAuth();
-  const cachedProfile = getCachedEntry('wallet-profile')?.data || null;
+  const cachedProfile = getCachedEntry('wallet-profile', { persist: true })?.data || null;
   const cachedQr = getCachedEntry('deposit-qr')?.data?.qrCodeUrl || '';
-  const cachedReferrals = getCachedEntry('referrals')?.data || null;
+  const cachedReferrals = getCachedEntry('referrals', { persist: true })?.data || null;
 
   const [dep, setDep] = useState({ amount: '', utrNumber: '' });
   const [wd, setWd] = useState({

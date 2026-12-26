@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useNotifications } from '../context/NotificationContext';
+import { prefetchPlayerCore } from '../services/tournamentService';
 import { APK_DOWNLOAD_URL, getAuthStorage, isNativeApp, isOutdatedNativeApk } from '../utils/storage';
 import logo from '../assets/nexus-logo.jpg';
 import {
@@ -104,15 +105,9 @@ export default function AppLayout() {
   const [keyboardOpen, setKeyboardOpen] = useState(false);
 
   useEffect(() => {
-    if (user?.role !== 'USER') return undefined;
-    const timer = window.setTimeout(() => {
-      import('../pages/Matches.jsx').catch(() => {});
-      import('../pages/Wallet.jsx').catch(() => {});
-      import('../pages/Leaderboard.jsx').catch(() => {});
-      import('../pages/Profile.jsx').catch(() => {});
-      import('../pages/Dashboard.jsx').catch(() => {});
-    }, 250);
-    return () => window.clearTimeout(timer);
+    if (user?.role === 'USER') {
+      prefetchPlayerCore();
+    }
   }, [user?.role]);
 
   useEffect(() => {
@@ -389,10 +384,9 @@ export default function AppLayout() {
                   key={to}
                   to={to}
                   className={({ isActive }) =>
-                    `flex flex-col items-center justify-center gap-0.5 py-2 text-[10px] font-bold transition ${
-                      isActive
-                        ? 'border-t-2 border-[#EA7121] bg-white/5 text-[#EA7121]'
-                        : 'border-t-2 border-transparent text-slate-400 hover:text-slate-200'
+                    `flex flex-col items-center justify-center gap-0.5 py-2 text-[10px] font-bold transition ${isActive
+                      ? 'border-t-2 border-[#EA7121] bg-white/5 text-[#EA7121]'
+                      : 'border-t-2 border-transparent text-slate-400 hover:text-slate-200'
                     }`
                   }
                 >

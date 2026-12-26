@@ -3,7 +3,8 @@ import { getCachedEntry } from '../utils/clientCache';
 
 export default function useAsync(fn, deps = [], options = {}) {
   const cacheKey = typeof options === 'string' ? options : options?.cacheKey;
-  const cachedOnMount = cacheKey ? getCachedEntry(cacheKey)?.data : undefined;
+  const persist = typeof options === 'object' ? Boolean(options?.persist) : false;
+  const cachedOnMount = cacheKey ? getCachedEntry(cacheKey, { persist })?.data : undefined;
 
   const [data, setData] = useState(() => (cachedOnMount !== undefined ? cachedOnMount : []));
   const [loading, setLoading] = useState(() => cachedOnMount === undefined);

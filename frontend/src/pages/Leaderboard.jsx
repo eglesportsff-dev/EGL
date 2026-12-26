@@ -14,7 +14,7 @@ const pts = (value) => Number(value || 0).toFixed(0);
 
 export default function Leaderboard() {
   const { user } = useAuth();
-  const initialBoard = getCachedEntry('leaderboard-state')?.data || null;
+  const initialBoard = getCachedEntry('leaderboard-state', { persist: true })?.data || null;
   const [state, setState] = useState(initialBoard);
   const [loading, setLoading] = useState(!initialBoard);
   const [claiming, setClaiming] = useState(false);

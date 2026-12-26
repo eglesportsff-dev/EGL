@@ -5,7 +5,7 @@ import { getUpcomingMatches } from '../services/tournamentService';
 
 
 export default function UpcomingMatches() {
-  const { data, loading, error } = useAsync(getUpcomingMatches, [], { cacheKey: 'upcoming-matches' });
+  const { data, loading, error } = useAsync(getUpcomingMatches, [], { cacheKey: 'upcoming-matches', persist: true });
   const matches = Array.isArray(data) ? data : [];
 
   if (loading) return <div className="screen-center">Loading upcoming matches...</div>;
