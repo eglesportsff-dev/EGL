@@ -721,6 +721,19 @@ public class MatchService {
                 .toList();
     }
 
+    @Transactional(readOnly = true)
+    public List<MatchPlayerRow> publicPlayers(Long matchId) {
+        return participants.findByMatchIdOrderByJoinedAtAsc(matchId).stream()
+                .map(p -> {
+                    String teamName = p.getTeam() == null ? "Solo" : p.getTeam().getName();
+                    String gamingUid = p.getUser().getGameUid() == null || p.getUser().getGameUid().isBlank()
+                            ? p.getUser().getUid()
+                            : p.getUser().getGameUid();
+                    return new MatchPlayerRow(p.getUser().getUsername(), gamingUid, teamName);
+                })
+                .toList();
+    }
+
     @Transactional
     public void awardMatchResults(Long matchId, MatchResultRequest request, User controller) {
         GameMatch match = matches.findById(matchId)
@@ -899,7 +912,8 @@ public class MatchService {
                 .toList();
 
         if (candidateUids.isEmpty()) {
-            throw new ApiException(HttpStatus.BAD_REQUEST, "Select the Booyah winning team or player before submitting");
+            throw new ApiException(HttpStatus.BAD_REQUEST,
+                    "Select the Booyah winning team or player before submitting");
         }
         if (new java.util.HashSet<>(candidateUids).size() < candidateUids.size()) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "Selected Booyah winners must be distinct");

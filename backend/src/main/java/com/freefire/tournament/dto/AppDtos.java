@@ -98,6 +98,9 @@ public class AppDtos {
                         String teamName, BigDecimal walletBalance, BigDecimal winningPoints) {
         }
 
+        public record MatchPlayerRow(String username, String gameUid, String teamName) {
+        }
+
         public record AwardPointsRequest(@NotNull Long matchId, @NotBlank String userUid,
                         @DecimalMin("0.00") BigDecimal walletReward,
                         @DecimalMin("0.00") BigDecimal winningPoints,

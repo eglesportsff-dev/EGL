@@ -12,6 +12,9 @@ export const getStats = () => api.get('/dashboard/stats').then((r) => r.data);
 export const getMatches = (force = false) =>
   fetchWithCache('matches', () => api.get('/matches?limit=30').then((r) => r.data), { ttlMs: 25000, force, persist: true });
 
+export const getMatchPlayers = (matchId, force = false) =>
+  fetchWithCache(`match-players-${matchId}`, () => api.get(`/matches/${matchId}/players`).then((r) => r.data), { ttlMs: 15000, force });
+
 export const getUpcomingMatches = (force = false) =>
   fetchWithCache('upcoming-matches', () => api.get('/matches/upcoming').then((r) => r.data), { ttlMs: 20000, force, persist: true });
 
@@ -26,7 +29,7 @@ export const createMatch = (payload) =>
 
 export const joinMatch = (matchId) =>
   api.post('/matches/join', { matchId }).then((r) => {
-    invalidateCache('matches', 'upcoming-matches', 'dashboard');
+    invalidateCache('matches', 'upcoming-matches', 'dashboard', `match-players-${matchId}`);
     return r.data;
   });
 
@@ -34,13 +37,13 @@ export const validateTeamJoin = (payload) => api.post('/matches/team/validate', 
 
 export const joinTeam = (payload) =>
   api.post('/matches/join-team', payload).then((r) => {
-    invalidateCache('matches', 'upcoming-matches', 'dashboard');
+    invalidateCache('matches', 'upcoming-matches', 'dashboard', `match-players-${payload.matchId}`);
     return r.data;
   });
 
 export const acceptTeamInvite = (payload) =>
   api.post('/matches/invite/accept', payload).then((r) => {
-    invalidateCache('matches', 'upcoming-matches', 'dashboard', 'notifications');
+    invalidateCache('matches', 'upcoming-matches', 'dashboard', 'notifications', `match-players-${payload.matchId}`);
     return r.data;
   });
 

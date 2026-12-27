@@ -25,6 +25,11 @@ public class MatchController {
         return matchService.activeMatches(limit);
     }
 
+    @GetMapping("/{matchId}/players")
+    public List<MatchPlayerRow> players(@PathVariable Long matchId) {
+        return matchService.publicPlayers(matchId);
+    }
+
     @GetMapping("/upcoming")
     public List<RegisteredMatchSummary> upcoming() {
         return matchService.upcomingMatchesForUser(currentUser.get());
