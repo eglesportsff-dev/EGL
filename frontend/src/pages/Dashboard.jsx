@@ -5,6 +5,7 @@ import useAsync from '../hooks/useAsync';
 import {
   claimWelcomeReferralBonus,
   collectAllReferralRewards,
+  getDailyRewards,
   getDashboard,
   getMyReferrals,
 } from '../services/tournamentService';
@@ -34,6 +35,7 @@ export default function Dashboard() {
   const { user } = useAuth();
   const { data, loading, error, refresh } = useAsync(getDashboard, [], { cacheKey: 'dashboard', persist: true });
   const [referralInfo, setReferralInfo] = useState(() => getCachedEntry('referrals', { persist: true })?.data || null);
+  const [dailyInfo, setDailyInfo] = useState(() => getCachedEntry('daily-rewards', { persist: true })?.data || null);
   const [claimingWelcome, setClaimingWelcome] = useState(false);
   const [collectingReferrals, setCollectingReferrals] = useState(false);
   const [referralNotice, setReferralNotice] = useState('');
@@ -41,6 +43,7 @@ export default function Dashboard() {
   useEffect(() => {
     if (user?.role === 'USER') {
       getMyReferrals().then((res) => setReferralInfo(res)).catch(() => { });
+      getDailyRewards().then((res) => setDailyInfo(res)).catch(() => { });
     }
   }, [user?.role]);
 
@@ -266,6 +269,34 @@ export default function Dashboard() {
           )}
         </div>
       </section>
+
+      {/* DAILY ACTIVITY REWARDS ENTRY BANNER */}
+      <Link
+        to="/rewards"
+        className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-400/40 bg-gradient-to-r from-[#D9651A]/20 via-[#101624] to-[#0B0F19] p-4 transition hover:border-amber-400/70 active:scale-[0.99]"
+      >
+        <div className="flex items-center gap-3 min-w-0">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-amber-400/35 bg-amber-500/15 text-amber-300">
+            <Gift className="h-5 w-5" />
+          </div>
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <p className="text-sm font-black text-white">Daily Activity Rewards</p>
+              {Number(dailyInfo?.claimableCount || 0) > 0 && (
+                <span className="rounded-full bg-emerald-500 px-2 py-0.5 text-[10px] font-black text-slate-950">
+                  {dailyInfo.claimableCount} Ready to Claim
+                </span>
+              )}
+            </div>
+            <p className="mt-0.5 text-xs text-slate-300">
+              Complete daily match &amp; deposit targets to claim up to <strong className="text-amber-300">₹140/day</strong> directly into your wallet (resets 12:00 AM IST).
+            </p>
+          </div>
+        </div>
+        <span className="rounded-xl border border-amber-400/40 bg-amber-500/15 px-3.5 py-2 text-xs font-black text-amber-200 shrink-0">
+          Open Tasks →
+        </span>
+      </Link>
 
       {/* 3. HIGHLIGHTED MANDATORY WHATSAPP CHANNEL BANNER */}
       <section className="relative overflow-hidden rounded-3xl border-2 border-emerald-400/70 bg-gradient-to-br from-emerald-500/20 via-[#0E221D] to-[#091219] p-4 sm:p-5 shadow-[0_0_28px_rgba(16,185,129,0.22)]">

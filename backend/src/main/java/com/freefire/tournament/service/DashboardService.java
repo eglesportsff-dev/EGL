@@ -1,7 +1,7 @@
 package com.freefire.tournament.service;
 
 import com.freefire.tournament.dto.AppDtos.*;
-import com.freefire.tournament.entity.Role;
+import com.freefire.tournament.entity.RequestStatus;
 import com.freefire.tournament.entity.TransactionType;
 import com.freefire.tournament.entity.User;
 import com.freefire.tournament.repository.*;
@@ -9,6 +9,7 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.util.Comparator;
 import java.util.List;
 import java.util.stream.Stream;
@@ -23,11 +24,13 @@ public class DashboardService {
         private final MasterControllerProfileRepository masters;
         private final DepositRequestRepository deposits;
         private final WithdrawRequestRepository withdrawals;
+        private final LeaderboardClaimRepository leaderboardClaims;
 
         public DashboardService(MatchRepository matches, WalletTransactionRepository transactions,
                         TournamentUpdateRepository updates, UserRepository users,
                         ControllerProfileRepository controllers, MasterControllerProfileRepository masters,
-                        DepositRequestRepository deposits, WithdrawRequestRepository withdrawals) {
+                        DepositRequestRepository deposits, WithdrawRequestRepository withdrawals,
+                        LeaderboardClaimRepository leaderboardClaims) {
                 this.matches = matches;
                 this.transactions = transactions;
                 this.updates = updates;
@@ -36,6 +39,7 @@ public class DashboardService {
                 this.masters = masters;
                 this.deposits = deposits;
                 this.withdrawals = withdrawals;
+                this.leaderboardClaims = leaderboardClaims;
         }
 
         public UserDashboard user(User user) {
@@ -92,7 +96,28 @@ public class DashboardService {
                         rewards = BigDecimal.ZERO;
                 }
 
+                BigDecimal dailyClaims = safeSum(TransactionType.DAILY_TASK_REWARD);
+                BigDecimal referralBonus = safeSum(TransactionType.REFERRAL_BONUS);
+                BigDecimal referralReward = safeSum(TransactionType.REFERRAL_REWARD);
+                BigDecimal leaderboardApproved = leaderboardClaims.sumByStatusBetween(
+                                RequestStatus.APPROVED,
+                                Instant.EPOCH,
+                                Instant.now().plusSeconds(86400));
+                if (leaderboardApproved == null) {
+                        leaderboardApproved = BigDecimal.ZERO;
+                }
+                BigDecimal freeClaimsDistributed = dailyClaims
+                                .add(referralBonus)
+                                .add(referralReward)
+                                .add(leaderboardApproved);
+
                 return new DashboardStats(users.count(), controllers.countByActiveTrue(), masters.countByActiveTrue(),
-                                matches.countByActiveTrue(), deposits, withdrawals, fees.subtract(rewards), rewards);
+                                matches.countByActiveTrue(), deposits, withdrawals, fees.subtract(rewards), rewards,
+                                freeClaimsDistributed);
+        }
+
+        private BigDecimal safeSum(TransactionType type) {
+                BigDecimal sum = transactions.sumByType(type);
+                return sum == null ? BigDecimal.ZERO : sum;
         }
 }

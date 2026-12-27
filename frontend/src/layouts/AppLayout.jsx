@@ -28,6 +28,7 @@ import {
 const nav = [
   ['Dashboard', '/dashboard'],
   ['Matches', '/matches'],
+  ['Activity Rewards', '/rewards'],
   ['Upcoming Matches', '/upcoming-matches'],
   ['Community Chat', '/community-chat'],
   ['Active Players', '/active-players'],
@@ -46,6 +47,7 @@ const iconMap = {
   'Active Players': Radio,
   Wallet: Wallet,
   'Refer & Earn': Gift,
+  'Activity Rewards': Gift,
   Leaderboard: Trophy,
   Profile: UserIcon,
   'Help Centre': HelpCircle,

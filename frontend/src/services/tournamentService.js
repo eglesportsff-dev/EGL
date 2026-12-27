@@ -29,7 +29,7 @@ export const createMatch = (payload) =>
 
 export const joinMatch = (matchId) =>
   api.post('/matches/join', { matchId }).then((r) => {
-    invalidateCache('matches', 'upcoming-matches', 'dashboard', `match-players-${matchId}`);
+    invalidateCache('matches', 'upcoming-matches', 'dashboard', 'daily-rewards', `match-players-${matchId}`);
     return r.data;
   });
 
@@ -37,13 +37,13 @@ export const validateTeamJoin = (payload) => api.post('/matches/team/validate', 
 
 export const joinTeam = (payload) =>
   api.post('/matches/join-team', payload).then((r) => {
-    invalidateCache('matches', 'upcoming-matches', 'dashboard', `match-players-${payload.matchId}`);
+    invalidateCache('matches', 'upcoming-matches', 'dashboard', 'daily-rewards', `match-players-${payload.matchId}`);
     return r.data;
   });
 
 export const acceptTeamInvite = (payload) =>
   api.post('/matches/invite/accept', payload).then((r) => {
-    invalidateCache('matches', 'upcoming-matches', 'dashboard', 'notifications', `match-players-${payload.matchId}`);
+    invalidateCache('matches', 'upcoming-matches', 'dashboard', 'notifications', 'daily-rewards', `match-players-${payload.matchId}`);
     return r.data;
   });
 
@@ -362,3 +362,19 @@ export const approveMasterLeaderboardClaim = (id) =>
 
 export const rejectMasterLeaderboardClaim = (id, rejectionReason = '') =>
   api.post(`/master/leaderboard-claims/${id}/reject`, { requestId: id, rejectionReason }).then((r) => r.data);
+
+export const getDailyRewards = (force = false) =>
+  fetchWithCache('daily-rewards', () => api.get('/rewards/daily').then((r) => r.data), {
+    ttlMs: 12000,
+    force,
+    persist: true,
+  });
+
+export const claimDailyReward = (taskKey) =>
+  api.post('/rewards/daily/claim', { taskKey }).then((r) => {
+    invalidateCache('daily-rewards', 'dashboard', 'wallet-profile', 'profile', 'notifications');
+    return r.data;
+  });
+
+export const getMasterFreeClaims = (range = 'TODAY') =>
+  api.get('/master/free-claims', { params: { range } }).then((r) => r.data);

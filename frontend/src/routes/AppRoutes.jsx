@@ -54,6 +54,7 @@ const MasterPlayers = lazyRetry(() => import('../pages/MasterPlayers.jsx'));
 const MasterLeaderboardClaims = lazyRetry(() => import('../pages/MasterLeaderboardClaims.jsx'));
 const CollabPortal = lazyRetry(() => import('../pages/CollabPortal.jsx'));
 const ReferAndEarn = lazyRetry(() => import('../pages/ReferAndEarn.jsx'));
+const ActivityRewards = lazyRetry(() => import('../pages/ActivityRewards.jsx'));
 const ActivePlayers = lazyRetry(() => import('../pages/ActivePlayers.jsx'));
 const CommunityChat = lazyRetry(() => import('../pages/CommunityChat.jsx'));
 
@@ -71,6 +72,7 @@ export default function AppRoutes() {
           <Route path="/community-chat" element={<CommunityChat />} />
           <Route path="/wallet" element={<Wallet />} />
           <Route path="/refer" element={<ReferAndEarn />} />
+          <Route path="/rewards" element={<ActivityRewards />} />
           <Route path="/notifications" element={<Notifications />} />
           <Route path="/leaderboard" element={<Leaderboard />} />
           <Route path="/point-table" element={<PointTable />} />

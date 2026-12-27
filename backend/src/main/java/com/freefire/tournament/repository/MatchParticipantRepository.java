@@ -35,4 +35,13 @@ public interface MatchParticipantRepository extends JpaRepository<MatchParticipa
 
     @Query("SELECT COUNT(p) > 0 FROM MatchParticipant p WHERE p.user.id = :userId AND p.match.active = false")
     boolean existsByUserIdAndMatchActiveFalse(@Param("userId") Long userId);
+
+    @Query("""
+            SELECT COUNT(p) FROM MatchParticipant p
+            WHERE p.user.id = :userId
+              AND p.joinedAt >= :start
+              AND p.joinedAt < :end
+              AND p.match.entryFee > 0
+            """)
+    long countPaidMatchesJoinedBetween(@Param("userId") Long userId, @Param("start") Instant start, @Param("end") Instant end);
 }

@@ -5,6 +5,7 @@ import StatCard from '../components/StatCard';
 import api from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import {
+  getMasterFreeClaims,
   getMasterLeaderboardClaims,
   getMasterPlayers,
   getMasterReferrerGroups,
@@ -31,13 +32,29 @@ export default function MasterPanel() {
     pendingLeaderboardClaims: 0,
     inactivePlayers7d: 0,
     rewardDistribution: 0,
+    freeClaimsDistributed: 0,
   });
+  const [freeClaimRange, setFreeClaimRange] = useState('TODAY');
+  const [freeClaimsData, setFreeClaimsData] = useState(null);
+  const [freeClaimsLoading, setFreeClaimsLoading] = useState(false);
   const [pendingReferrers, setPendingReferrers] = useState([]);
   const [resetConfirm, setResetConfirm] = useState('');
   const [resetting, setResetting] = useState(false);
   const [manualPoints, setManualPoints] = useState({ playerUid: '', points: '' });
   const [pointsSaving, setPointsSaving] = useState(false);
   const [message, setMessage] = useState('');
+
+  const loadFreeClaims = async (range = freeClaimRange) => {
+    setFreeClaimsLoading(true);
+    try {
+      const res = await getMasterFreeClaims(range);
+      setFreeClaimsData(res);
+    } catch {
+      // Keep previous summary visible if temporary network error occurs
+    } finally {
+      setFreeClaimsLoading(false);
+    }
+  };
 
   const loadStats = async () => {
     const [dashboard, pendingDeposits, pendingWithdraws, referralGroups, masterPlayers, lbClaims] = await Promise.all([
@@ -58,12 +75,14 @@ export default function MasterPanel() {
       pendingLeaderboardClaims: lbClaims?.pendingCount || 0,
       inactivePlayers7d: masterPlayers?.inactive7dCount || 0,
       rewardDistribution: dashboard.rewardDistribution || 0,
+      freeClaimsDistributed: dashboard.freeClaimsDistributed || 0,
     });
     setPendingReferrers(referralGroups?.groups?.items || []);
   };
 
   useEffect(() => {
     loadStats().catch((err) => setMessage(err.message || 'Unable to load master stats'));
+    loadFreeClaims('TODAY');
   }, []);
 
   const createController = async (event) => {
@@ -141,7 +160,7 @@ export default function MasterPanel() {
         <p className="text-sm font-bold text-gold">Master Controller Console</p>
         <h1 className="mt-2 text-3xl font-black">Controllers, deposits, withdraws, and QR setup</h1>
       </section>
-      <section className="grid gap-3 sm:grid-cols-3 lg:grid-cols-8">
+      <section className="grid gap-3 sm:grid-cols-3 lg:grid-cols-9">
         <StatCard label="Active Controllers" value={stats.totalControllers} accent />
         <StatCard label="Total Deposits" value={money(stats.totalDeposits)} />
         <StatCard label="Total Withdrawals" value={money(stats.totalWithdrawals)} />
@@ -150,6 +169,105 @@ export default function MasterPanel() {
         <StatCard label="Pending Referrals" value={stats.pendingReferrals} accent={stats.pendingReferrals > 0} />
         <StatCard label="LB Claims" value={stats.pendingLeaderboardClaims} accent={stats.pendingLeaderboardClaims > 0} />
         <StatCard label="Reward Distribution" value={money(stats.rewardDistribution)} />
+        <StatCard label="Free Claims Total" value={money(stats.freeClaimsDistributed)} accent={Number(stats.freeClaimsDistributed || 0) > 0} />
+      </section>
+
+      {/* FREE CLAIM REWARDS DISTRIBUTED TRACKER WITH TIME FILTERS */}
+      <section className="panel space-y-4 border border-emerald-400/25 bg-gradient-to-br from-[#0F1E1A] via-card to-bg">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <p className="text-xs font-black uppercase tracking-wider text-emerald-300">
+              Free Claim Rewards Tracker
+            </p>
+            <h2 className="mt-1 text-xl font-black text-white">
+              Total Free Bonus &amp; Daily Task Claims Collected
+            </h2>
+          </div>
+
+          <div className="flex flex-wrap gap-1.5">
+            {[
+              ['TODAY', 'Today'],
+              ['YESTERDAY', 'Yesterday'],
+              ['WEEK', '1 Week'],
+              ['MONTH', '1 Month'],
+              ['ALL', 'All Time'],
+            ].map(([key, label]) => (
+              <button
+                key={key}
+                type="button"
+                disabled={freeClaimsLoading}
+                onClick={() => {
+                  setFreeClaimRange(key);
+                  loadFreeClaims(key);
+                }}
+                className={`rounded-full px-3.5 py-1.5 text-xs font-bold transition ${freeClaimRange === key
+                  ? 'bg-emerald-500 text-slate-950 shadow'
+                  : 'border border-white/15 bg-bg/70 text-slate-300 hover:border-white/30 hover:text-white'
+                  }`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="rounded-2xl border border-emerald-400/35 bg-emerald-500/10 p-4">
+            <p className="text-xs font-bold uppercase tracking-wider text-emerald-200">Total Free Claims</p>
+            <p className="mt-1 font-mono text-2xl font-black text-white">
+              {money(freeClaimsData?.totalFreeClaimsDistributed ?? 0)}
+            </p>
+            <p className="mt-1 text-xs text-emerald-200/80">
+              {freeClaimsData?.totalFreeClaimsCount ?? 0} total claims collected
+            </p>
+          </div>
+          <div className="rounded-2xl border border-white/10 bg-bg/80 p-4">
+            <p className="text-xs font-bold uppercase tracking-wider text-amber-300">Daily Activity Tasks</p>
+            <p className="mt-1 font-mono text-2xl font-black text-amber-300">
+              {money(freeClaimsData?.dailyTasksTotal ?? 0)}
+            </p>
+            <p className="mt-1 text-xs text-slate-400">
+              Matches: {money(freeClaimsData?.dailyMatchTasksTotal ?? 0)} ({freeClaimsData?.dailyMatchTasksCount ?? 0}) · Deposits: {money(freeClaimsData?.dailyDepositTasksTotal ?? 0)} ({freeClaimsData?.dailyDepositTasksCount ?? 0})
+            </p>
+          </div>
+          <div className="rounded-2xl border border-white/10 bg-bg/80 p-4">
+            <p className="text-xs font-bold uppercase tracking-wider text-sky-300">Referral Free Bonuses</p>
+            <p className="mt-1 font-mono text-2xl font-black text-white">
+              {money(freeClaimsData?.referralBonusTotal ?? 0)}
+            </p>
+            <p className="mt-1 text-xs text-slate-400">
+              {freeClaimsData?.referralBonusCount ?? 0} welcome ₹5 / share ₹8 claims
+            </p>
+          </div>
+          <div className="rounded-2xl border border-white/10 bg-bg/80 p-4">
+            <p className="text-xs font-bold uppercase tracking-wider text-slate-300">Leaderboard Claims</p>
+            <p className="mt-1 font-mono text-2xl font-black text-white">
+              {money(freeClaimsData?.leaderboardBonusTotal ?? 0)}
+            </p>
+            <p className="mt-1 text-xs text-slate-400">
+              {freeClaimsData?.leaderboardBonusCount ?? 0} cycle prize claims
+            </p>
+          </div>
+        </div>
+
+        <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+          {(freeClaimsData?.taskBreakdown || []).map((row) => (
+            <div
+              key={row.taskKey}
+              className="flex items-center justify-between gap-2 rounded-xl border border-white/10 bg-bg/75 px-3.5 py-2.5 text-xs"
+            >
+              <div className="min-w-0">
+                <p className="truncate font-bold text-white">{row.title}</p>
+                <p className="text-[11px] text-slate-400">
+                  {row.claimCount} claim{row.claimCount === 1 ? '' : 's'} × {money(row.rewardAmount)}
+                </p>
+              </div>
+              <span className="font-mono text-sm font-black text-emerald-300 shrink-0">
+                {money(row.totalAmount)}
+              </span>
+            </div>
+          ))}
+        </div>
       </section>
       <section className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
         <Link className="panel block hover:border-primary" to="/master/deposits">

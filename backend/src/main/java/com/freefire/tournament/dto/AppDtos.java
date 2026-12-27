@@ -227,7 +227,7 @@ public class AppDtos {
         public record DashboardStats(long totalUsers, long totalControllers, long totalMasterControllers,
                         long activeMatches,
                         BigDecimal totalDeposits, BigDecimal totalWithdrawals, BigDecimal platformRevenue,
-                        BigDecimal rewardDistribution) {
+                        BigDecimal rewardDistribution, BigDecimal freeClaimsDistributed) {
         }
 
         public record NotificationSummary(Long id, NotificationType type, String title, String message,
@@ -389,5 +389,36 @@ public class AppDtos {
         }
 
         public record MasterCleanupResponse(String message, long deletedCount) {
+        }
+
+        public record DailyTaskRow(String taskKey, String category, String title, String subtitle,
+                        String progressHint, long current, long target, long remaining, int percent,
+                        BigDecimal rewardAmount, boolean claimed, boolean claimable, String status) {
+        }
+
+        public record DailyRewardsSummary(String claimDate, Instant resetAt, long secondsUntilReset,
+                        long paidMatchesJoinedToday, BigDecimal approvedDepositsToday,
+                        BigDecimal claimedTodayAmount, int claimableCount, List<DailyTaskRow> tasks) {
+        }
+
+        public record DailyClaimRequest(@NotBlank String taskKey) {
+        }
+
+        public record DailyClaimResponse(String message, String taskKey, BigDecimal rewardAmount,
+                        BigDecimal walletBalance) {
+        }
+
+        public record MasterFreeClaimTaskStat(String taskKey, String title, BigDecimal rewardAmount,
+                        long claimCount, BigDecimal totalAmount) {
+        }
+
+        public record MasterFreeClaimsOverview(String range, Instant rangeStart, Instant rangeEnd,
+                        BigDecimal totalFreeClaimsDistributed, long totalFreeClaimsCount,
+                        BigDecimal dailyTasksTotal, long dailyTasksCount,
+                        BigDecimal dailyMatchTasksTotal, long dailyMatchTasksCount,
+                        BigDecimal dailyDepositTasksTotal, long dailyDepositTasksCount,
+                        BigDecimal referralBonusTotal, long referralBonusCount,
+                        BigDecimal leaderboardBonusTotal, long leaderboardBonusCount,
+                        List<MasterFreeClaimTaskStat> taskBreakdown) {
         }
 }

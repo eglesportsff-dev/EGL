@@ -60,6 +60,7 @@ public class SecurityConfig {
                         .hasRole("USER")
                         .requestMatchers("/api/help/**").hasRole("USER")
                         .requestMatchers("/api/referrals/**").hasRole("USER")
+                        .requestMatchers("/api/rewards/**").hasRole("USER")
                         .requestMatchers("/api/admin/**").hasRole("ADMIN")
                         .requestMatchers("/api/master/**").hasRole("MASTER_CONTROLLER")
                         .requestMatchers("/api/controller/**").hasRole("CONTROLLER")

@@ -7,6 +7,7 @@ import com.freefire.tournament.dto.AppDtos.CreateStaffRequest;
 import com.freefire.tournament.dto.AppDtos.ControllerOverviewRow;
 import com.freefire.tournament.dto.AppDtos.MasterBulkDeleteRequest;
 import com.freefire.tournament.dto.AppDtos.MasterCleanupResponse;
+import com.freefire.tournament.dto.AppDtos.MasterFreeClaimsOverview;
 import com.freefire.tournament.dto.AppDtos.MasterLeaderboardClaimOverview;
 import com.freefire.tournament.dto.AppDtos.MasterManagedPlayersOverview;
 import com.freefire.tournament.dto.AppDtos.MasterMatchRow;
@@ -127,6 +128,11 @@ public class MasterController {
     @GetMapping("/matches")
     public List<MasterMatchRow> matches(@RequestParam(defaultValue = "live") String status) {
         return matchService.masterMatches(status);
+    }
+
+    @GetMapping("/free-claims")
+    public MasterFreeClaimsOverview freeClaims(@RequestParam(defaultValue = "ALL") String range) {
+        return masterService.freeClaimsOverview(range);
     }
 
     @PostMapping("/reset-season")

@@ -74,16 +74,18 @@ public class DataInitializer implements CommandLineRunner {
                         alter type transaction_type add value if not exists 'REFUND';
                         alter type transaction_type add value if not exists 'REFERRAL_BONUS';
                         alter type transaction_type add value if not exists 'REFERRAL_REWARD';
+                        alter type transaction_type add value if not exists 'DAILY_TASK_REWARD';
                     end if;
                 end $$;
                 """);
         jdbc.execute(
                 "alter table if exists wallet_transactions drop constraint if exists wallet_transactions_type_check");
-        jdbc.execute("""
-                alter table if exists wallet_transactions
-                add constraint wallet_transactions_type_check
-                check (type in ('DEPOSIT', 'ENTRY_FEE', 'REFUND', 'REWARD', 'WITHDRAWAL', 'REFERRAL_BONUS', 'REFERRAL_REWARD'))
-                """);
+        jdbc.execute(
+                """
+                        alter table if exists wallet_transactions
+                        add constraint wallet_transactions_type_check
+                        check (type in ('DEPOSIT', 'ENTRY_FEE', 'REFUND', 'REWARD', 'WITHDRAWAL', 'REFERRAL_BONUS', 'REFERRAL_REWARD', 'DAILY_TASK_REWARD'))
+                        """);
         jdbc.execute("alter table if exists matches add column if not exists room_id varchar(80)");
         jdbc.execute("alter table if exists matches add column if not exists room_password varchar(80)");
         jdbc.execute(
@@ -112,9 +114,11 @@ public class DataInitializer implements CommandLineRunner {
         jdbc.execute("alter table if exists users drop column if exists referral_paid");
         jdbc.execute("alter table if exists users add column if not exists last_username_updated_at timestamptz");
         jdbc.execute("alter table if exists users add column if not exists referred_promo_code varchar(40)");
-        jdbc.execute("alter table if exists users add column if not exists logged_in_once boolean not null default false");
+        jdbc.execute(
+                "alter table if exists users add column if not exists logged_in_once boolean not null default false");
         jdbc.execute("alter table if exists users add column if not exists last_login_at timestamptz");
-        jdbc.execute("alter table if exists users add column if not exists cycle_winning_points numeric(12,2) not null default 0");
+        jdbc.execute(
+                "alter table if exists users add column if not exists cycle_winning_points numeric(12,2) not null default 0");
         jdbc.execute("alter table if exists users add column if not exists points_cycle_key varchar(20)");
         String activeCycleKey = com.freefire.tournament.util.LeaderboardCycleUtil.currentCycle().cycleKey();
         jdbc.update("""
@@ -157,11 +161,13 @@ public class DataInitializer implements CommandLineRunner {
                     end if;
                 end $$;
                 """);
-        jdbc.execute("""
-                alter table if exists player_referrals add column if not exists master_approved boolean not null default false
-                """);
+        jdbc.execute(
+                """
+                        alter table if exists player_referrals add column if not exists master_approved boolean not null default false
+                        """);
         jdbc.execute("alter table if exists player_referrals add column if not exists master_approved_at timestamptz");
-        jdbc.execute("alter table if exists player_referrals add column if not exists master_rejected boolean not null default false");
+        jdbc.execute(
+                "alter table if exists player_referrals add column if not exists master_rejected boolean not null default false");
         jdbc.execute("alter table if exists player_referrals add column if not exists master_rejected_at timestamptz");
         jdbc.execute("""
                 update player_referrals
@@ -174,7 +180,23 @@ public class DataInitializer implements CommandLineRunner {
                 set referrer_collect_available = false
                 where referrer_collected = false and master_approved = false and referrer_collect_available = true
                 """);
-        jdbc.execute("alter table if exists matches add column if not exists per_kill_reward numeric(12,2) not null default 0");
+        jdbc.execute(
+                "alter table if exists matches add column if not exists per_kill_reward numeric(12,2) not null default 0");
+        jdbc.execute("""
+                create table if not exists daily_task_claims (
+                    id bigserial primary key,
+                    user_id bigint not null references users(id),
+                    claim_date varchar(10) not null,
+                    task_key varchar(32) not null,
+                    reward_amount numeric(12,2) not null,
+                    claimed_at timestamptz not null default now()
+                )
+                """);
+        jdbc.execute(
+                "create unique index if not exists uk_daily_task_claim_user_date_key on daily_task_claims (user_id, claim_date, task_key)");
+        jdbc.execute("create index if not exists idx_daily_task_claims_claimed_at on daily_task_claims (claimed_at)");
+        jdbc.execute(
+                "create index if not exists idx_daily_task_claims_user_date on daily_task_claims (user_id, claim_date)");
         compressOversizedScreenshots();
     }
 

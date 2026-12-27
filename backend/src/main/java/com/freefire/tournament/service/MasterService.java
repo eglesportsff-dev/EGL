@@ -14,7 +14,9 @@ import com.freefire.tournament.entity.User;
 import com.freefire.tournament.exception.ApiException;
 import com.freefire.tournament.repository.ControllerProfileRepository;
 import com.freefire.tournament.repository.ControllerReviewRepository;
+import com.freefire.tournament.repository.DailyTaskClaimRepository;
 import com.freefire.tournament.repository.DepositRequestRepository;
+import com.freefire.tournament.repository.LeaderboardClaimRepository;
 import com.freefire.tournament.repository.MatchParticipantRepository;
 import com.freefire.tournament.repository.MatchRepository;
 import com.freefire.tournament.repository.MasterControllerProfileRepository;
@@ -29,7 +31,12 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 
 @Service
 public class MasterService {
@@ -43,6 +50,8 @@ public class MasterService {
         private final UserRepository users;
         private final TeamRepository teams;
         private final WalletTransactionRepository transactions;
+        private final DailyTaskClaimRepository dailyTaskClaims;
+        private final LeaderboardClaimRepository leaderboardClaims;
         private final NotificationService notifications;
         private final LeaderboardService leaderboardService;
         private volatile String cachedActiveQr;
@@ -52,6 +61,7 @@ public class MasterService {
                         ControllerReviewRepository controllerReviews, MatchRepository matches,
                         MatchParticipantRepository participants, UserRepository users,
                         TeamRepository teams, WalletTransactionRepository transactions,
+                        DailyTaskClaimRepository dailyTaskClaims, LeaderboardClaimRepository leaderboardClaims,
                         NotificationService notifications, LeaderboardService leaderboardService) {
                 this.deposits = deposits;
                 this.withdrawals = withdrawals;
@@ -63,6 +73,8 @@ public class MasterService {
                 this.users = users;
                 this.teams = teams;
                 this.transactions = transactions;
+                this.dailyTaskClaims = dailyTaskClaims;
+                this.leaderboardClaims = leaderboardClaims;
                 this.notifications = notifications;
                 this.leaderboardService = leaderboardService;
         }
@@ -236,5 +248,106 @@ public class MasterService {
                                 "Master Controller updated your current cycle leaderboard points to "
                                                 + request.points() + ".");
                 return new MessageResponse("Player cycle points updated successfully.");
+        }
+
+        @Transactional(readOnly = true)
+        public MasterFreeClaimsOverview freeClaimsOverview(String rawRange) {
+                Instant now = Instant.now();
+                LocalDate today = now.atZone(DailyRewardService.IST).toLocalDate();
+                String normalized = rawRange == null ? "ALL" : rawRange.trim().toUpperCase(Locale.ROOT);
+
+                String range;
+                Instant start;
+                Instant end;
+                switch (normalized) {
+                        case "TODAY" -> {
+                                range = "TODAY";
+                                start = today.atStartOfDay(DailyRewardService.IST).toInstant();
+                                end = now.plusSeconds(1);
+                        }
+                        case "YESTERDAY" -> {
+                                range = "YESTERDAY";
+                                start = today.minusDays(1L).atStartOfDay(DailyRewardService.IST).toInstant();
+                                end = today.atStartOfDay(DailyRewardService.IST).toInstant();
+                        }
+                        case "WEEK", "1W", "7D" -> {
+                                range = "WEEK";
+                                start = today.minusDays(6L).atStartOfDay(DailyRewardService.IST).toInstant();
+                                end = now.plusSeconds(1);
+                        }
+                        case "MONTH", "1M", "30D" -> {
+                                range = "MONTH";
+                                start = today.minusDays(29L).atStartOfDay(DailyRewardService.IST).toInstant();
+                                end = now.plusSeconds(1);
+                        }
+                        default -> {
+                                range = "ALL";
+                                start = Instant.EPOCH;
+                                end = now.plusSeconds(86400);
+                        }
+                }
+
+                Map<String, DailyTaskClaimRepository.TaskBreakdownView> grouped = new HashMap<>();
+                for (var row : dailyTaskClaims.summarizeByTaskBetween(start, end)) {
+                        grouped.put(row.getTaskKey(), row);
+                }
+
+                BigDecimal dailyMatchTotal = BigDecimal.ZERO;
+                long dailyMatchCount = 0L;
+                BigDecimal dailyDepositTotal = BigDecimal.ZERO;
+                long dailyDepositCount = 0L;
+
+                List<MasterFreeClaimTaskStat> breakdown = new java.util.ArrayList<>();
+                for (var def : DailyRewardService.TASK_DEFINITIONS) {
+                        var stat = grouped.get(def.taskKey());
+                        long count = stat == null ? 0L : stat.getClaimCount();
+                        BigDecimal amount = stat == null || stat.getTotalAmount() == null ? BigDecimal.ZERO : stat.getTotalAmount();
+                        breakdown.add(new MasterFreeClaimTaskStat(def.taskKey(), def.title(), def.rewardAmount(), count, amount));
+                        if ("MATCH".equals(def.category())) {
+                                dailyMatchTotal = dailyMatchTotal.add(amount);
+                                dailyMatchCount += count;
+                        } else {
+                                dailyDepositTotal = dailyDepositTotal.add(amount);
+                                dailyDepositCount += count;
+                        }
+                }
+
+                BigDecimal dailyTasksTotal = dailyMatchTotal.add(dailyDepositTotal);
+                long dailyTasksCount = dailyMatchCount + dailyDepositCount;
+
+                BigDecimal refWelcomeAmt = nonNull(transactions.sumByTypeBetween(TransactionType.REFERRAL_BONUS, start, end));
+                long refWelcomeCnt = transactions.countByTypeBetween(TransactionType.REFERRAL_BONUS, start, end);
+                BigDecimal refShareAmt = nonNull(transactions.sumByTypeBetween(TransactionType.REFERRAL_REWARD, start, end));
+                long refShareCnt = transactions.countByTypeBetween(TransactionType.REFERRAL_REWARD, start, end);
+                BigDecimal referralBonusTotal = refWelcomeAmt.add(refShareAmt);
+                long referralBonusCount = refWelcomeCnt + refShareCnt;
+
+                BigDecimal leaderboardBonusTotal = nonNull(leaderboardClaims.sumByStatusBetween(RequestStatus.APPROVED, start, end));
+                long leaderboardBonusCount = leaderboardClaims.countByStatusBetween(RequestStatus.APPROVED, start, end);
+
+                BigDecimal totalFreeClaimsDistributed = dailyTasksTotal.add(referralBonusTotal).add(leaderboardBonusTotal);
+                long totalFreeClaimsCount = dailyTasksCount + referralBonusCount + leaderboardBonusCount;
+
+                return new MasterFreeClaimsOverview(
+                                range,
+                                start,
+                                end,
+                                totalFreeClaimsDistributed,
+                                totalFreeClaimsCount,
+                                dailyTasksTotal,
+                                dailyTasksCount,
+                                dailyMatchTotal,
+                                dailyMatchCount,
+                                dailyDepositTotal,
+                                dailyDepositCount,
+                                referralBonusTotal,
+                                referralBonusCount,
+                                leaderboardBonusTotal,
+                                leaderboardBonusCount,
+                                breakdown);
+        }
+
+        private BigDecimal nonNull(BigDecimal value) {
+                return value == null ? BigDecimal.ZERO : value;
         }
 }
