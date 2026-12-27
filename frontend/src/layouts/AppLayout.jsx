@@ -380,22 +380,27 @@ export default function AppLayout() {
                 ['Matches', '/matches', Swords],
                 ['Wallet', '/wallet', Wallet],
                 ['Leaderboard', '/leaderboard', Trophy],
-                ['Profile', '/profile', UserIcon],
-              ].map(([label, to, TabIcon]) => (
-                <NavLink
-                  key={to}
-                  to={to}
-                  className={({ isActive }) =>
-                    `flex flex-col items-center justify-center gap-0.5 py-2 text-[10px] font-bold transition ${isActive
-                      ? 'border-t-2 border-[#EA7121] bg-white/5 text-[#EA7121]'
-                      : 'border-t-2 border-transparent text-slate-400 hover:text-slate-200'
-                    }`
-                  }
-                >
-                  <TabIcon className="h-4 w-4 shrink-0" />
-                  <span className="truncate">{label}</span>
-                </NavLink>
-              ))}
+                ['Rewards', '/rewards', Gift],
+              ].map(([label, to, TabIcon]) => {
+                const isRewardsTab = to === '/rewards';
+                return (
+                  <NavLink
+                    key={to}
+                    to={to}
+                    className={({ isActive }) =>
+                      `flex flex-col items-center justify-center gap-0.5 py-2 text-[10px] font-bold transition ${isActive
+                        ? 'border-t-2 border-[#EA7121] bg-white/5 text-[#EA7121]'
+                        : isRewardsTab
+                          ? 'border-t-2 border-transparent text-amber-300 hover:text-amber-200'
+                          : 'border-t-2 border-transparent text-slate-400 hover:text-slate-200'
+                      }`
+                    }
+                  >
+                    <TabIcon className={`h-4 w-4 shrink-0 ${isRewardsTab ? 'drop-shadow-[0_0_6px_rgba(251,191,36,0.5)]' : ''}`} />
+                    <span className="truncate">{label}</span>
+                  </NavLink>
+                );
+              })}
             </div>
           </nav>
         )}

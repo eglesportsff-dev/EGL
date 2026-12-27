@@ -26,6 +26,7 @@ import Matches from '../pages/Matches.jsx';
 import Wallet from '../pages/Wallet.jsx';
 import Leaderboard from '../pages/Leaderboard.jsx';
 import Profile from '../pages/Profile.jsx';
+import ActivityRewards from '../pages/ActivityRewards.jsx';
 
 const Login = lazyRetry(() => import('../pages/Login.jsx'));
 const Register = lazyRetry(() => import('../pages/Register.jsx'));
@@ -54,7 +55,6 @@ const MasterPlayers = lazyRetry(() => import('../pages/MasterPlayers.jsx'));
 const MasterLeaderboardClaims = lazyRetry(() => import('../pages/MasterLeaderboardClaims.jsx'));
 const CollabPortal = lazyRetry(() => import('../pages/CollabPortal.jsx'));
 const ReferAndEarn = lazyRetry(() => import('../pages/ReferAndEarn.jsx'));
-const ActivityRewards = lazyRetry(() => import('../pages/ActivityRewards.jsx'));
 const ActivePlayers = lazyRetry(() => import('../pages/ActivePlayers.jsx'));
 const CommunityChat = lazyRetry(() => import('../pages/CommunityChat.jsx'));
 
