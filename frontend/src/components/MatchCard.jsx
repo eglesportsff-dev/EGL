@@ -7,6 +7,7 @@ import { Trophy, Users, Clock } from 'lucide-react';
 export default function MatchCard({
   match,
   onJoin,
+  onDetails,
   actionLabel,
   onAction,
   actionDisabled,
@@ -23,6 +24,7 @@ export default function MatchCard({
   const seatsFull = Number(match.seatsLeft || 0) <= 0;
   const disabled = actionDisabled ?? (!registrationStillOpen || seatsFull);
   const usesWinnerOnly = match.gameType === 'CLASH_SQUAD' || match.gameType === 'LONE_WOLF';
+  const isBattleRoyale = match.gameType === 'BATTLE_ROYALE';
   const isLive = match.active && match.matchTime && new Date(match.matchTime) <= new Date();
 
   const matchImage = match.gameType === 'BATTLE_ROYALE'
@@ -79,24 +81,42 @@ export default function MatchCard({
             <span className="text-[9px] sm:text-[10px] uppercase font-semibold text-slate-400">Entry</span>
             <span className="font-mono font-bold text-xs sm:text-sm text-amber-300">{money(match.entryFee)}</span>
           </div>
-          <div className="rounded-xl bg-[#0B0F19] border border-white/10 px-2 py-1.5 sm:p-2.5 flex flex-col justify-between">
-            <span className="text-[9px] sm:text-[10px] uppercase font-semibold text-slate-300 flex items-center gap-1">
-              <Trophy className="h-2.5 w-2.5 sm:h-3 sm:w-3 text-amber-300 shrink-0" />
-              <span className="truncate">{usesWinnerOnly ? 'Prize' : '1st'}</span>
-            </span>
-            <span className="font-mono font-bold text-xs sm:text-sm text-white">{money(match.firstReward)}</span>
-          </div>
-          {!usesWinnerOnly && (
-            <div className="col-span-2 rounded-lg bg-[#0B0F19] border border-white/5 px-2 py-1.5 grid grid-cols-2 gap-x-2 gap-y-0.5 text-[9px] sm:text-[11px] text-slate-300">
-              <span className="truncate">2nd: <b className="font-mono text-white">{money(match.secondReward)}</b></span>
-              <span className="truncate">3rd: <b className="font-mono text-white">{money(match.thirdReward)}</b></span>
-              {(Number(match.fourthReward || 0) > 0 || Number(match.fifthReward || 0) > 0) && (
-                <>
-                  <span className="truncate">4th: <b className="font-mono text-white">{money(match.fourthReward)}</b></span>
-                  <span className="truncate">5th: <b className="font-mono text-white">{money(match.fifthReward)}</b></span>
-                </>
+          {isBattleRoyale ? (
+            <>
+              <div className="rounded-xl bg-[#0B0F19] border border-white/10 px-2 py-1.5 sm:p-2.5 flex flex-col justify-between">
+                <span className="text-[9px] sm:text-[10px] uppercase font-semibold text-slate-300 flex items-center gap-1">
+                  <Trophy className="h-2.5 w-2.5 sm:h-3 sm:w-3 text-amber-300 shrink-0" />
+                  <span className="truncate">Per Kill</span>
+                </span>
+                <span className="font-mono font-bold text-xs sm:text-sm text-emerald-300">{money(match.perKillReward)}</span>
+              </div>
+              <div className="col-span-2 rounded-lg bg-[#0B0F19] border border-white/5 px-2 py-1.5 flex items-center justify-between gap-2 text-[9px] sm:text-[11px] text-slate-300">
+                <span className="truncate">If Booyah:</span>
+                <b className="font-mono text-amber-300 shrink-0">+ {money(match.firstReward)}</b>
+              </div>
+            </>
+          ) : (
+            <>
+              <div className="rounded-xl bg-[#0B0F19] border border-white/10 px-2 py-1.5 sm:p-2.5 flex flex-col justify-between">
+                <span className="text-[9px] sm:text-[10px] uppercase font-semibold text-slate-300 flex items-center gap-1">
+                  <Trophy className="h-2.5 w-2.5 sm:h-3 sm:w-3 text-amber-300 shrink-0" />
+                  <span className="truncate">{usesWinnerOnly ? 'Prize' : '1st'}</span>
+                </span>
+                <span className="font-mono font-bold text-xs sm:text-sm text-white">{money(match.firstReward)}</span>
+              </div>
+              {!usesWinnerOnly && (
+                <div className="col-span-2 rounded-lg bg-[#0B0F19] border border-white/5 px-2 py-1.5 grid grid-cols-2 gap-x-2 gap-y-0.5 text-[9px] sm:text-[11px] text-slate-300">
+                  <span className="truncate">2nd: <b className="font-mono text-white">{money(match.secondReward)}</b></span>
+                  <span className="truncate">3rd: <b className="font-mono text-white">{money(match.thirdReward)}</b></span>
+                  {(Number(match.fourthReward || 0) > 0 || Number(match.fifthReward || 0) > 0) && (
+                    <>
+                      <span className="truncate">4th: <b className="font-mono text-white">{money(match.fourthReward)}</b></span>
+                      <span className="truncate">5th: <b className="font-mono text-white">{money(match.fifthReward)}</b></span>
+                    </>
+                  )}
+                </div>
               )}
-            </div>
+            </>
           )}
         </div>
 
@@ -141,16 +161,38 @@ export default function MatchCard({
 
         {footerContent || (
           <div className="pt-0.5">
-            <button
-              className={`w-full py-2 sm:py-2.5 text-[11px] sm:text-xs font-bold tracking-wide rounded-xl transition ${disabled
-                ? 'bg-white/10 text-slate-400 cursor-not-allowed'
-                : 'bg-[#D9651A] hover:bg-[#E56E22] active:bg-[#C25713] text-white active:scale-[0.98]'
-                }`}
-              disabled={disabled}
-              onClick={() => (onAction ? onAction(match) : onJoin?.(match.id))}
-            >
-              {seatsFull ? 'SEATS FULL' : actionText}
-            </button>
+            {isBattleRoyale && onDetails ? (
+              <div className="flex items-center gap-1.5">
+                <button
+                  className={`flex-1 min-w-0 truncate px-2 py-2 sm:py-2.5 text-[10px] sm:text-xs font-bold tracking-wide rounded-xl transition ${disabled
+                    ? 'bg-white/10 text-slate-400 cursor-not-allowed'
+                    : 'bg-[#D9651A] hover:bg-[#E56E22] active:bg-[#C25713] text-white active:scale-[0.98]'
+                    }`}
+                  disabled={disabled}
+                  onClick={() => (onAction ? onAction(match) : onJoin?.(match.id))}
+                >
+                  {seatsFull ? 'SEATS FULL' : actionText}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onDetails(match)}
+                  className="shrink-0 rounded-xl border border-amber-400/40 bg-amber-500/15 px-2.5 sm:px-3 py-2 sm:py-2.5 text-[10px] sm:text-xs font-bold text-amber-200 hover:bg-amber-500/25 active:scale-[0.98] transition"
+                >
+                  Details
+                </button>
+              </div>
+            ) : (
+              <button
+                className={`w-full py-2 sm:py-2.5 text-[11px] sm:text-xs font-bold tracking-wide rounded-xl transition ${disabled
+                  ? 'bg-white/10 text-slate-400 cursor-not-allowed'
+                  : 'bg-[#D9651A] hover:bg-[#E56E22] active:bg-[#C25713] text-white active:scale-[0.98]'
+                  }`}
+                disabled={disabled}
+                onClick={() => (onAction ? onAction(match) : onJoin?.(match.id))}
+              >
+                {seatsFull ? 'SEATS FULL' : actionText}
+              </button>
+            )}
             {secondaryActionLabel && (
               <button className="btn-ghost w-full mt-2 text-xs" disabled={secondaryActionDisabled} onClick={() => onSecondaryAction?.(match)}>
                 {secondaryActionLabel}

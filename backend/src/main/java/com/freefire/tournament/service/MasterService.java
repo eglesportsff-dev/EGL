@@ -166,16 +166,22 @@ public class MasterService {
                 long players = participants.countByMatchId(match.getId());
                 BigDecimal entryTotal = match.getEntryFee().multiply(BigDecimal.valueOf(players));
                 int size = teamSize(match.getVariant());
-                BigDecimal rewardTotal = usesWinnerOnlyResult(match)
+                BigDecimal perKill = match.getPerKillReward() != null ? match.getPerKillReward() : BigDecimal.ZERO;
+                BigDecimal rewardTotal = match.getGameType() == GameType.BATTLE_ROYALE
                                 ? match.getFirstReward().multiply(BigDecimal.valueOf(size))
-                                : match.getFirstReward()
-                                                .add(match.getSecondReward())
-                                                .add(match.getThirdReward())
-                                                .add(match.getFourthReward() != null ? match.getFourthReward()
-                                                                : BigDecimal.ZERO)
-                                                .add(match.getFifthReward() != null ? match.getFifthReward()
-                                                                : BigDecimal.ZERO)
-                                                .multiply(BigDecimal.valueOf(size));
+                                                .add(perKill.multiply(BigDecimal.valueOf(players)))
+                                : usesWinnerOnlyResult(match)
+                                                ? match.getFirstReward().multiply(BigDecimal.valueOf(size))
+                                                : match.getFirstReward()
+                                                                .add(match.getSecondReward())
+                                                                .add(match.getThirdReward())
+                                                                .add(match.getFourthReward() != null
+                                                                                ? match.getFourthReward()
+                                                                                : BigDecimal.ZERO)
+                                                                .add(match.getFifthReward() != null
+                                                                                ? match.getFifthReward()
+                                                                                : BigDecimal.ZERO)
+                                                                .multiply(BigDecimal.valueOf(size));
                 return new ControllerMatchRecord(match.getId(), match.getTitle(), match.getGameType(),
                                 match.getVariant(),
                                 match.getMatchTime(), match.getRegisterBefore(), players, entryTotal, rewardTotal,

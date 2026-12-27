@@ -126,11 +126,21 @@ public class MatchService {
         match.setVariant(request.variant());
         match.setEntryFee(safeAmount(request.entryFee()));
         match.setFirstReward(safeAmount(request.firstReward()));
+        boolean battleRoyale = isBattleRoyale(match);
         boolean winnerOnly = usesWinnerOnlyResult(match);
-        match.setSecondReward(winnerOnly ? BigDecimal.ZERO : safeAmount(request.secondReward()));
-        match.setThirdReward(winnerOnly ? BigDecimal.ZERO : safeAmount(request.thirdReward()));
-        match.setFourthReward(winnerOnly ? BigDecimal.ZERO : safeAmount(request.fourthReward()));
-        match.setFifthReward(winnerOnly ? BigDecimal.ZERO : safeAmount(request.fifthReward()));
+        if (battleRoyale) {
+            match.setPerKillReward(safeAmount(request.perKillReward()));
+            match.setSecondReward(BigDecimal.ZERO);
+            match.setThirdReward(BigDecimal.ZERO);
+            match.setFourthReward(BigDecimal.ZERO);
+            match.setFifthReward(BigDecimal.ZERO);
+        } else {
+            match.setPerKillReward(BigDecimal.ZERO);
+            match.setSecondReward(winnerOnly ? BigDecimal.ZERO : safeAmount(request.secondReward()));
+            match.setThirdReward(winnerOnly ? BigDecimal.ZERO : safeAmount(request.thirdReward()));
+            match.setFourthReward(winnerOnly ? BigDecimal.ZERO : safeAmount(request.fourthReward()));
+            match.setFifthReward(winnerOnly ? BigDecimal.ZERO : safeAmount(request.fifthReward()));
+        }
         match.setRoomSize(request.roomSize());
         match.setMatchTime(request.matchTime());
         evictActiveMatches();
@@ -140,9 +150,11 @@ public class MatchService {
         GameMatch saved = matches.save(match);
         evictActiveMatches();
         String whenText = saved.getMatchTime() != null ? " · Time: " + formatIst(saved.getMatchTime()) : "";
+        String rewardDetailsText = battleRoyale
+                ? " · Per Kill: Rs " + saved.getPerKillReward() + " · Booyah: +Rs " + saved.getFirstReward() + "."
+                : " · 1st Prize: Rs " + saved.getFirstReward() + ".";
         notifications.notifyAllPlayers(NotificationType.MATCH, "New match: " + saved.getTitle(),
-                "Open for registration" + whenText + " · Entry: Rs " + saved.getEntryFee() + " · 1st Prize: Rs "
-                        + saved.getFirstReward() + ".",
+                "Open for registration" + whenText + " · Entry: Rs " + saved.getEntryFee() + rewardDetailsText,
                 saved.getId());
         return summary(saved);
     }
@@ -633,12 +645,22 @@ public class MatchService {
             throw new ApiException(HttpStatus.BAD_REQUEST, "Cannot edit prize pool after match results are recorded");
         }
 
+        boolean battleRoyale = isBattleRoyale(match);
         boolean winnerOnly = usesWinnerOnlyResult(match);
         match.setFirstReward(safeAmount(request.firstReward()));
-        match.setSecondReward(winnerOnly ? BigDecimal.ZERO : safeAmount(request.secondReward()));
-        match.setThirdReward(winnerOnly ? BigDecimal.ZERO : safeAmount(request.thirdReward()));
-        match.setFourthReward(winnerOnly ? BigDecimal.ZERO : safeAmount(request.fourthReward()));
-        match.setFifthReward(winnerOnly ? BigDecimal.ZERO : safeAmount(request.fifthReward()));
+        if (battleRoyale) {
+            match.setPerKillReward(safeAmount(request.perKillReward()));
+            match.setSecondReward(BigDecimal.ZERO);
+            match.setThirdReward(BigDecimal.ZERO);
+            match.setFourthReward(BigDecimal.ZERO);
+            match.setFifthReward(BigDecimal.ZERO);
+        } else {
+            match.setPerKillReward(BigDecimal.ZERO);
+            match.setSecondReward(winnerOnly ? BigDecimal.ZERO : safeAmount(request.secondReward()));
+            match.setThirdReward(winnerOnly ? BigDecimal.ZERO : safeAmount(request.thirdReward()));
+            match.setFourthReward(winnerOnly ? BigDecimal.ZERO : safeAmount(request.fourthReward()));
+            match.setFifthReward(winnerOnly ? BigDecimal.ZERO : safeAmount(request.fifthReward()));
+        }
         matches.save(match);
         evictActiveMatches();
 
@@ -646,9 +668,11 @@ public class MatchService {
                 .map(MatchParticipant::getUser)
                 .toList();
         if (!registeredPlayers.isEmpty()) {
-            String prizeSummary = winnerOnly
-                    ? "Winner Prize: Rs " + match.getFirstReward()
-                    : formatRankedPrizeSummary(match);
+            String prizeSummary = battleRoyale
+                    ? "Per Kill: Rs " + match.getPerKillReward() + ", Booyah: +Rs " + match.getFirstReward()
+                    : winnerOnly
+                            ? "Winner Prize: Rs " + match.getFirstReward()
+                            : formatRankedPrizeSummary(match);
             notifications.notifyUsers(registeredPlayers, NotificationType.MATCH,
                     "Prize pool updated: " + match.getTitle(),
                     match.getTitle() + " rewards updated (" + prizeSummary + ").",
@@ -719,6 +743,11 @@ public class MatchService {
         BigDecimal pointsUpdated = BigDecimal.ZERO;
         int positionsUpdated = 0;
         String winnerSummary;
+
+        if (isBattleRoyale(match)) {
+            awardBattleRoyaleResults(match, enrollments, participantByUid, entryKeyByUid, request, controller);
+            return;
+        }
 
         if (usesWinnerOnlyResult(match)) {
             int maxWinners = Math.max(1, getWinnerCount(match));
@@ -854,6 +883,135 @@ public class MatchService {
         evictActiveMatches();
         leaderboardService.evict();
         recordReview(match, controller, winnerSummary, rewardsUpdated, pointsUpdated, positionsUpdated);
+    }
+
+    private void awardBattleRoyaleResults(
+            GameMatch match,
+            List<MatchParticipant> enrollments,
+            Map<String, MatchParticipant> participantByUid,
+            Map<String, String> entryKeyByUid,
+            MatchResultRequest request,
+            User controller) {
+        List<String> candidateUids = java.util.stream.Stream.of(
+                request.firstUid(), request.secondUid(), request.thirdUid(), request.fourthUid(), request.fifthUid())
+                .filter(uid -> uid != null && !uid.isBlank())
+                .map(String::trim)
+                .toList();
+
+        if (candidateUids.isEmpty()) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Select the Booyah winning team or player before submitting");
+        }
+        if (new java.util.HashSet<>(candidateUids).size() < candidateUids.size()) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Selected Booyah winners must be distinct");
+        }
+
+        Set<String> winningEntryKeys = new LinkedHashSet<>();
+        for (String uid : candidateUids) {
+            if (!participantByUid.containsKey(uid)) {
+                throw new ApiException(HttpStatus.BAD_REQUEST,
+                        "Selected Booyah winner is not registered in this match: " + uid);
+            }
+            winningEntryKeys.add(entryKeyByUid.get(uid));
+        }
+
+        int maxWinners = match.isTeamOnly() ? 1 : Math.max(1, teamSize(match.getVariant()));
+        if (match.isTeamOnly() && winningEntryKeys.size() > 1) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Select only one winning team for Booyah");
+        }
+        if (!match.isTeamOnly() && candidateUids.size() > maxWinners) {
+            throw new ApiException(HttpStatus.BAD_REQUEST,
+                    "You can select at most " + maxWinners + " Booyah winner" + (maxWinners == 1 ? "" : "s"));
+        }
+
+        Map<String, Integer> rawKills = request.killsByUid() != null ? request.killsByUid() : Collections.emptyMap();
+        BigDecimal perKillReward = safeAmount(match.getPerKillReward());
+        BigDecimal booyahBonus = safeAmount(match.getFirstReward());
+        BigDecimal rewardsUpdated = BigDecimal.ZERO;
+        BigDecimal pointsUpdated = BigDecimal.ZERO;
+        int positionsUpdated = 0;
+        int totalKillsCount = 0;
+        List<String> booyahLabels = new java.util.ArrayList<>();
+
+        for (MatchParticipant participant : enrollments) {
+            String uid = participantResultUid(participant);
+            Integer killsObj = rawKills.get(uid);
+            int kills = killsObj == null ? 0 : killsObj;
+            if (kills < 0) {
+                throw new ApiException(HttpStatus.BAD_REQUEST, "Kills cannot be negative for player: " + uid);
+            }
+            totalKillsCount += kills;
+
+            boolean isBooyahWinner = winningEntryKeys.contains(resultEntryKey(participant));
+            if (isBooyahWinner) {
+                booyahLabels.add(participantLabel(participant));
+            }
+
+            BigDecimal killPayout = perKillReward.multiply(BigDecimal.valueOf(kills));
+            BigDecimal winPayout = isBooyahWinner ? booyahBonus : BigDecimal.ZERO;
+            BigDecimal totalPayout = killPayout.add(winPayout);
+
+            User recipient = participant.getUser();
+            if (totalPayout.signum() > 0) {
+                recipient.setWalletBalance(recipient.getWalletBalance().add(totalPayout));
+                LeaderboardCycleUtilCheck: {
+                    com.freefire.tournament.util.LeaderboardCycleUtil.awardPoints(recipient, totalPayout);
+                }
+                users.save(recipient);
+
+                if (participant.getTeam() != null) {
+                    participant.getTeam().setTotalWinningPoints(
+                            participant.getTeam().getTotalWinningPoints().add(totalPayout));
+                } else {
+                    teamMembers.findFirstByUserId(recipient.getId()).ifPresent(member -> member.getTeam()
+                            .setTotalWinningPoints(member.getTeam().getTotalWinningPoints().add(totalPayout)));
+                }
+
+                String note = "BR Result (" + match.getTitle() + "): " + kills + " kill" + (kills == 1 ? "" : "s")
+                        + " (Rs " + killPayout + ")" + (isBooyahWinner ? " + Booyah Rs " + winPayout : "");
+                WalletTransaction tx = new WalletTransaction();
+                tx.setUser(recipient);
+                tx.setType(TransactionType.REWARD);
+                tx.setAmount(totalPayout);
+                tx.setNote(note);
+                transactions.save(tx);
+
+                notifications.notifyUser(recipient, NotificationType.MATCH,
+                        isBooyahWinner ? "BOOYAH! Match Reward Credited" : "Match Reward Credited",
+                        (isBooyahWinner ? "Congratulations on Booyah! " : "")
+                                + "You got " + kills + " kill" + (kills == 1 ? "" : "s")
+                                + " (Rs " + killPayout + ")"
+                                + (isBooyahWinner && winPayout.signum() > 0 ? " + Booyah Rs " + winPayout : "")
+                                + ". Total Rs " + totalPayout + " added to your wallet.",
+                        match.getId());
+
+                rewardsUpdated = rewardsUpdated.add(totalPayout);
+                pointsUpdated = pointsUpdated.add(totalPayout);
+                positionsUpdated += 1;
+            } else if (isBooyahWinner) {
+                notifications.notifyUser(recipient, NotificationType.MATCH,
+                        "BOOYAH! Match Won",
+                        "Congratulations! You won " + match.getTitle() + " with " + kills + " kill"
+                                + (kills == 1 ? "" : "s") + ".",
+                        match.getId());
+                positionsUpdated += 1;
+            } else {
+                notifications.notifyUser(recipient, NotificationType.MATCH,
+                        "Match completed",
+                        "You finished with " + kills + " kill" + (kills == 1 ? "" : "s")
+                                + ". You can be better next time.");
+            }
+        }
+
+        String winnerSummary = "Booyah: " + String.join(" | ", booyahLabels) + " | Total Kills: " + totalKillsCount;
+        match.setActive(false);
+        matches.saveAndFlush(match);
+        evictActiveMatches();
+        leaderboardService.evict();
+        recordReview(match, controller, winnerSummary, rewardsUpdated, pointsUpdated, positionsUpdated);
+    }
+
+    private boolean isBattleRoyale(GameMatch match) {
+        return match.getGameType() == GameType.BATTLE_ROYALE;
     }
 
     private boolean usesWinnerOnlyResult(GameMatch match) {
@@ -1029,6 +1187,7 @@ public class MatchService {
                     return new RegisteredMatchSummary(summary.id(), summary.title(), summary.gameType(),
                             summary.variant(), summary.entryFee(), summary.firstReward(), summary.secondReward(),
                             summary.thirdReward(), summary.fourthReward(), summary.fifthReward(),
+                            summary.perKillReward(),
                             summary.roomSize(), summary.matchTime(), summary.registerBefore(),
                             summary.registrationOpen(), summary.active(), summary.teamOnly(),
                             summary.currentParticipants(), summary.seatsLeft(), summary.pendingInvites(),
@@ -1072,7 +1231,7 @@ public class MatchService {
                 safeAmount(match.getEntryFee()), safeAmount(match.getFirstReward()),
                 safeAmount(match.getSecondReward()),
                 safeAmount(match.getThirdReward()), safeAmount(match.getFourthReward()),
-                safeAmount(match.getFifthReward()),
+                safeAmount(match.getFifthReward()), safeAmount(match.getPerKillReward()),
                 match.getRoomSize(), match.getMatchTime(), match.getRegisterBefore(),
                 match.isActive() && Instant.now().isBefore(match.getRegisterBefore()), match.isActive(),
                 match.isTeamOnly(),
@@ -1083,7 +1242,7 @@ public class MatchService {
         MatchSummary summary = summary(match);
         return new RegisteredMatchSummary(summary.id(), summary.title(), summary.gameType(), summary.variant(),
                 summary.entryFee(), summary.firstReward(), summary.secondReward(), summary.thirdReward(),
-                summary.fourthReward(), summary.fifthReward(),
+                summary.fourthReward(), summary.fifthReward(), summary.perKillReward(),
                 summary.roomSize(), summary.matchTime(), summary.registerBefore(), summary.registrationOpen(),
                 summary.active(), summary.teamOnly(), summary.currentParticipants(), summary.seatsLeft(),
                 summary.pendingInvites(), match.getRoomId(), match.getRoomPassword());
@@ -1092,14 +1251,20 @@ public class MatchService {
     private MasterMatchRow masterRowWithCount(GameMatch match, long players) {
         BigDecimal entryTotal = safeAmount(match.getEntryFee()).multiply(BigDecimal.valueOf(players));
         int size = teamSize(match.getVariant());
-        BigDecimal rewardTotal = usesWinnerOnlyResult(match)
-                ? safeAmount(match.getFirstReward()).multiply(BigDecimal.valueOf(size))
-                : safeAmount(match.getFirstReward())
-                        .add(safeAmount(match.getSecondReward()))
-                        .add(safeAmount(match.getThirdReward()))
-                        .add(safeAmount(match.getFourthReward()))
-                        .add(safeAmount(match.getFifthReward()))
-                        .multiply(BigDecimal.valueOf(size));
+        BigDecimal rewardTotal;
+        if (isBattleRoyale(match)) {
+            rewardTotal = safeAmount(match.getFirstReward()).multiply(BigDecimal.valueOf(size))
+                    .add(safeAmount(match.getPerKillReward()).multiply(BigDecimal.valueOf(players)));
+        } else if (usesWinnerOnlyResult(match)) {
+            rewardTotal = safeAmount(match.getFirstReward()).multiply(BigDecimal.valueOf(size));
+        } else {
+            rewardTotal = safeAmount(match.getFirstReward())
+                    .add(safeAmount(match.getSecondReward()))
+                    .add(safeAmount(match.getThirdReward()))
+                    .add(safeAmount(match.getFourthReward()))
+                    .add(safeAmount(match.getFifthReward()))
+                    .multiply(BigDecimal.valueOf(size));
+        }
         return new MasterMatchRow(match.getId(), match.getTitle(), match.getGameType(), match.getVariant(),
                 match.getMatchTime(), match.getRegisterBefore(), players, entryTotal, rewardTotal,
                 entryTotal.subtract(rewardTotal), match.isActive());

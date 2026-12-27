@@ -76,6 +76,7 @@ export default function ControllerPanel() {
     title: '',
     entryFee: 0,
     firstReward: 0,
+    perKillReward: 0,
     secondReward: 0,
     thirdReward: 0,
     fourthReward: 0,
@@ -139,16 +140,18 @@ export default function ControllerPanel() {
 
   const chooseVariant = (value) => {
     const usesWinnerOnly = winnerOnlyVariants.has(value);
+    const isBattleRoyale = gameMode === 'BATTLE_ROYALE';
     setVariant(value);
     setStage('details');
     setMatch((current) => ({
       ...current,
       entryFee: current.entryFee || 0,
       firstReward: current.firstReward || 0,
-      secondReward: usesWinnerOnly ? 0 : current.secondReward || 0,
-      thirdReward: usesWinnerOnly ? 0 : current.thirdReward || 0,
-      fourthReward: usesWinnerOnly ? 0 : current.fourthReward || 0,
-      fifthReward: usesWinnerOnly ? 0 : current.fifthReward || 0,
+      perKillReward: isBattleRoyale ? current.perKillReward || 0 : 0,
+      secondReward: usesWinnerOnly || isBattleRoyale ? 0 : current.secondReward || 0,
+      thirdReward: usesWinnerOnly || isBattleRoyale ? 0 : current.thirdReward || 0,
+      fourthReward: usesWinnerOnly || isBattleRoyale ? 0 : current.fourthReward || 0,
+      fifthReward: usesWinnerOnly || isBattleRoyale ? 0 : current.fifthReward || 0,
       roomSize: defaultRoomSizeForVariant(value),
     }));
   };
@@ -156,6 +159,7 @@ export default function ControllerPanel() {
   const saveMatch = async (event) => {
     event.preventDefault();
     const usesWinnerOnly = winnerOnlyVariants.has(variant);
+    const isBattleRoyale = gameMode === 'BATTLE_ROYALE';
     const fixedRoomSize = fixedRoomSizeForVariant(variant);
     try {
       await createMatch({
@@ -164,10 +168,11 @@ export default function ControllerPanel() {
         variant,
         entryFee: Number(match.entryFee),
         firstReward: Number(match.firstReward),
-        secondReward: usesWinnerOnly ? 0 : Number(match.secondReward),
-        thirdReward: usesWinnerOnly ? 0 : Number(match.thirdReward),
-        fourthReward: usesWinnerOnly ? 0 : Number(match.fourthReward || 0),
-        fifthReward: usesWinnerOnly ? 0 : Number(match.fifthReward || 0),
+        perKillReward: isBattleRoyale ? Number(match.perKillReward || 0) : 0,
+        secondReward: usesWinnerOnly || isBattleRoyale ? 0 : Number(match.secondReward),
+        thirdReward: usesWinnerOnly || isBattleRoyale ? 0 : Number(match.thirdReward),
+        fourthReward: usesWinnerOnly || isBattleRoyale ? 0 : Number(match.fourthReward || 0),
+        fifthReward: usesWinnerOnly || isBattleRoyale ? 0 : Number(match.fifthReward || 0),
         roomSize: fixedRoomSize || Number(match.roomSize),
         matchTime: match.matchTime ? new Date(match.matchTime).toISOString() : null,
         registerBefore: new Date(match.registerBefore).toISOString(),
@@ -300,62 +305,107 @@ export default function ControllerPanel() {
                   onChange={(e) => setMatch({ ...match, entryFee: e.target.value })}
                   required
                 />
-                <input
-                  className="input"
-                  type="number"
-                  placeholder={usesWinnerOnly ? 'Winner prize amount' : '1st prize amount'}
-                  min="0"
-                  value={match.firstReward}
-                  onChange={(e) => setMatch({ ...match, firstReward: e.target.value })}
-                  required
-                />
-                {!usesWinnerOnly && (
+                {gameMode === 'BATTLE_ROYALE' ? (
+                  <>
+                    <div>
+                      <label className="mb-1 block text-xs text-slate-300">Per Kill Reward (₹)</label>
+                      <input
+                        className="input"
+                        type="number"
+                        step="0.01"
+                        placeholder="Per Kill Reward (₹)"
+                        min="0"
+                        value={match.perKillReward}
+                        onChange={(e) => setMatch({ ...match, perKillReward: e.target.value })}
+                        required
+                      />
+                    </div>
+                    <div>
+                      <label className="mb-1 block text-xs text-slate-300">Booyah / Winning Reward (₹)</label>
+                      <input
+                        className="input"
+                        type="number"
+                        step="0.01"
+                        placeholder="Booyah / Winning Reward (₹)"
+                        min="0"
+                        value={match.firstReward}
+                        onChange={(e) => setMatch({ ...match, firstReward: e.target.value })}
+                        required
+                      />
+                    </div>
+                    <div>
+                      <label className="mb-1 block text-xs text-slate-300">Room size</label>
+                      <input
+                        className="input"
+                        type="number"
+                        placeholder="Room size"
+                        min="2"
+                        value={match.roomSize}
+                        onChange={(e) => setMatch({ ...match, roomSize: e.target.value })}
+                        required
+                      />
+                    </div>
+                  </>
+                ) : (
                   <>
                     <input
                       className="input"
                       type="number"
-                      placeholder="2nd prize amount"
+                      placeholder={usesWinnerOnly ? 'Winner prize amount' : '1st prize amount'}
                       min="0"
-                      value={match.secondReward}
-                      onChange={(e) => setMatch({ ...match, secondReward: e.target.value })}
+                      value={match.firstReward}
+                      onChange={(e) => setMatch({ ...match, firstReward: e.target.value })}
                       required
                     />
-                    <input
-                      className="input"
-                      type="number"
-                      placeholder="3rd prize amount"
-                      min="0"
-                      value={match.thirdReward}
-                      onChange={(e) => setMatch({ ...match, thirdReward: e.target.value })}
-                      required
-                    />
-                    <input
-                      className="input"
-                      type="number"
-                      placeholder="4th prize amount"
-                      min="0"
-                      value={match.fourthReward}
-                      onChange={(e) => setMatch({ ...match, fourthReward: e.target.value })}
-                      required
-                    />
-                    <input
-                      className="input"
-                      type="number"
-                      placeholder="5th prize amount"
-                      min="0"
-                      value={match.fifthReward}
-                      onChange={(e) => setMatch({ ...match, fifthReward: e.target.value })}
-                      required
-                    />
-                    <input
-                      className="input"
-                      type="number"
-                      placeholder="Room size"
-                      min="2"
-                      value={match.roomSize}
-                      onChange={(e) => setMatch({ ...match, roomSize: e.target.value })}
-                      required
-                    />
+                    {!usesWinnerOnly && (
+                      <>
+                        <input
+                          className="input"
+                          type="number"
+                          placeholder="2nd prize amount"
+                          min="0"
+                          value={match.secondReward}
+                          onChange={(e) => setMatch({ ...match, secondReward: e.target.value })}
+                          required
+                        />
+                        <input
+                          className="input"
+                          type="number"
+                          placeholder="3rd prize amount"
+                          min="0"
+                          value={match.thirdReward}
+                          onChange={(e) => setMatch({ ...match, thirdReward: e.target.value })}
+                          required
+                        />
+                        <input
+                          className="input"
+                          type="number"
+                          placeholder="4th prize amount"
+                          min="0"
+                          value={match.fourthReward}
+                          onChange={(e) => setMatch({ ...match, fourthReward: e.target.value })}
+                          required
+                        />
+                        <input
+                          className="input"
+                          type="number"
+                          placeholder="5th prize amount"
+                          min="0"
+                          value={match.fifthReward}
+                          onChange={(e) => setMatch({ ...match, fifthReward: e.target.value })}
+                          required
+                        />
+                        <input
+                          className="input"
+                          type="number"
+                          placeholder="Room size"
+                          min="2"
+                          value={match.roomSize}
+                          onChange={(e) => setMatch({ ...match, roomSize: e.target.value })}
+                          required
+                        />
+                      </>
+                    )}
                   </>
                 )}
                 <input

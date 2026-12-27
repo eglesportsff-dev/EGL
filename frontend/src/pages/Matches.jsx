@@ -5,7 +5,7 @@ import MatchCard from '../components/MatchCard';
 import { useAuth } from '../context/AuthContext';
 import useAsync from '../hooks/useAsync';
 import { getMatches, getControllerMatches, joinMatch, validateTeamJoin, joinTeam, getMatchParticipants, saveMatchRoomDetails, saveMatchTiming, saveMatchPrizePool, submitMatchResults, deleteControllerMatch } from '../services/tournamentService';
-import { when } from '../utils/format';
+import { money, when } from '../utils/format';
 
 
 const modeTabs = [
@@ -51,6 +51,7 @@ const getTeamSize = (variant) => {
 };
 
 const usesWinnerOnlyResult = (match) => match?.gameType === 'CLASH_SQUAD' || match?.gameType === 'LONE_WOLF';
+const isBattleRoyale = (match) => match?.gameType === 'BATTLE_ROYALE';
 
 const getWinnerOnlyPositions = (match) => {
   if (!match) return [];
@@ -117,6 +118,7 @@ export default function Matches() {
   const [notice, setNotice] = useState('');
   const [joinNotice, setJoinNotice] = useState('');
   const [selectedJoinMatch, setSelectedJoinMatch] = useState(null);
+  const [selectedDetailsMatch, setSelectedDetailsMatch] = useState(null);
   const [selectedRoomMatch, setSelectedRoomMatch] = useState(null);
   const [selectedPrizeMatch, setSelectedPrizeMatch] = useState(null);
   const [selectedResultMatch, setSelectedResultMatch] = useState(null);
@@ -129,7 +131,9 @@ export default function Matches() {
   const [teamValidation, setTeamValidation] = useState(null);
   const [participants, setParticipants] = useState([]);
   const [selectedPositions, setSelectedPositions] = useState({ firstUid: '', secondUid: '', thirdUid: '', fourthUid: '', fifthUid: '' });
-  const [prizeForm, setPrizeForm] = useState({ firstReward: 0, secondReward: 0, thirdReward: 0, fourthReward: 0, fifthReward: 0 });
+  const [killsByUid, setKillsByUid] = useState({});
+  const [brWinnerUids, setBrWinnerUids] = useState([]);
+  const [prizeForm, setPrizeForm] = useState({ firstReward: 0, secondReward: 0, thirdReward: 0, fourthReward: 0, fifthReward: 0, perKillReward: 0 });
   const [prizeNotice, setPrizeNotice] = useState('');
   const [prizeSaving, setPrizeSaving] = useState(false);
   const [roomDetails, setRoomDetails] = useState({ roomId: '', roomPassword: '' });
@@ -220,6 +224,7 @@ export default function Matches() {
     setSelectedPrizeMatch(match);
     setPrizeForm({
       firstReward: match.firstReward ?? 0,
+      perKillReward: match.perKillReward ?? 0,
       secondReward: match.secondReward ?? 0,
       thirdReward: match.thirdReward ?? 0,
       fourthReward: match.fourthReward ?? 0,
@@ -231,21 +236,23 @@ export default function Matches() {
 
   const closePrizeEditor = () => {
     setSelectedPrizeMatch(null);
-    setPrizeForm({ firstReward: 0, secondReward: 0, thirdReward: 0, fourthReward: 0, fifthReward: 0 });
+    setPrizeForm({ firstReward: 0, perKillReward: 0, secondReward: 0, thirdReward: 0, fourthReward: 0, fifthReward: 0 });
     setPrizeNotice('');
     setPrizeSaving(false);
   };
 
   const submitPrizePool = async () => {
     if (!selectedPrizeMatch) return;
+    const brMode = isBattleRoyale(selectedPrizeMatch);
     const winnerOnly = usesWinnerOnlyResult(selectedPrizeMatch);
     const firstReward = Number(prizeForm.firstReward || 0);
-    const secondReward = winnerOnly ? 0 : Number(prizeForm.secondReward || 0);
-    const thirdReward = winnerOnly ? 0 : Number(prizeForm.thirdReward || 0);
-    const fourthReward = winnerOnly ? 0 : Number(prizeForm.fourthReward || 0);
-    const fifthReward = winnerOnly ? 0 : Number(prizeForm.fifthReward || 0);
+    const perKillReward = brMode ? Number(prizeForm.perKillReward || 0) : 0;
+    const secondReward = winnerOnly || brMode ? 0 : Number(prizeForm.secondReward || 0);
+    const thirdReward = winnerOnly || brMode ? 0 : Number(prizeForm.thirdReward || 0);
+    const fourthReward = winnerOnly || brMode ? 0 : Number(prizeForm.fourthReward || 0);
+    const fifthReward = winnerOnly || brMode ? 0 : Number(prizeForm.fifthReward || 0);
 
-    if ([firstReward, secondReward, thirdReward, fourthReward, fifthReward].some((val) => Number.isNaN(val) || val < 0)) {
+    if ([firstReward, perKillReward, secondReward, thirdReward, fourthReward, fifthReward].some((val) => Number.isNaN(val) || val < 0)) {
       setPrizeNotice('Prize amounts must be 0 or greater.');
       return;
     }
@@ -255,6 +262,7 @@ export default function Matches() {
     try {
       await saveMatchPrizePool(selectedPrizeMatch.id, {
         firstReward,
+        perKillReward,
         secondReward,
         thirdReward,
         fourthReward,
@@ -394,10 +402,14 @@ export default function Matches() {
     setSelectedResultMatch(match);
     setResultNotice('');
     setSelectedPositions({ firstUid: '', secondUid: '', thirdUid: '', fourthUid: '', fifthUid: '' });
+    setBrWinnerUids([]);
+    setKillsByUid({});
     setLoadingParticipants(true);
     try {
       const data = await getMatchParticipants(match.id);
-      setParticipants(data);
+      const list = Array.isArray(data) ? data : [];
+      setParticipants(list);
+      setKillsByUid(Object.fromEntries(list.map((participant) => [participant.uid, 0])));
     } catch (err) {
       setResultNotice(err.message);
     } finally {
@@ -432,6 +444,8 @@ export default function Matches() {
     setSelectedResultMatch(null);
     setParticipants([]);
     setSelectedPositions({ firstUid: '', secondUid: '', thirdUid: '', fourthUid: '', fifthUid: '' });
+    setKillsByUid({});
+    setBrWinnerUids([]);
     setResultNotice('');
   };
 
@@ -480,8 +494,91 @@ export default function Matches() {
     });
   };
 
+  const setPlayerKills = (uid, value) => {
+    setKillsByUid((current) => ({ ...current, [uid]: value }));
+  };
+
+  const toggleBrWinner = (player) => {
+    if (!selectedResultMatch) return;
+    const entryKey = resultEntryKey(player);
+    if (selectedResultMatch.teamOnly) {
+      setResultNotice('');
+      setBrWinnerUids((current) => {
+        const currentPlayer = current.length ? participantByUid.get(current[0]) : null;
+        if (currentPlayer && resultEntryKey(currentPlayer) === entryKey) {
+          return [];
+        }
+        return [player.uid];
+      });
+      return;
+    }
+
+    const maxWinners = Math.max(1, getTeamSize(selectedResultMatch.variant));
+    setBrWinnerUids((current) => {
+      const currentWinningKeys = new Set(
+        current
+          .map((uid) => participantByUid.get(uid))
+          .filter(Boolean)
+          .map(resultEntryKey)
+      );
+      if (currentWinningKeys.has(entryKey)) {
+        setResultNotice('');
+        return current.filter((uid) => {
+          const existing = participantByUid.get(uid);
+          return !existing || resultEntryKey(existing) !== entryKey;
+        });
+      }
+      if (maxWinners === 1) {
+        setResultNotice('');
+        return [player.uid];
+      }
+      const nextKeys = new Set(currentWinningKeys);
+      nextKeys.add(entryKey);
+      const coveredWinnerCount = participants.filter((p) => nextKeys.has(resultEntryKey(p))).length;
+      if (coveredWinnerCount > maxWinners) {
+        setResultNotice(`You can mark at most ${maxWinners} Booyah winner${maxWinners === 1 ? '' : 's'} for this match.`);
+        return current;
+      }
+      setResultNotice('');
+      return [...current, player.uid];
+    });
+  };
+
   const submitResults = async () => {
     if (!selectedResultMatch) return;
+    if (isBattleRoyale(selectedResultMatch)) {
+      if (!brWinnerUids.length) {
+        setResultNotice('Please select the Booyah winning team or player before submitting.');
+        return;
+      }
+      const normalizedKills = {};
+      for (const participant of participants) {
+        const raw = killsByUid[participant.uid] ?? 0;
+        const parsed = Number(raw);
+        if (Number.isNaN(parsed) || parsed < 0 || !Number.isInteger(parsed)) {
+          setResultNotice(`Kills must be a whole number (0 or more) for ${participant.username}.`);
+          return;
+        }
+        normalizedKills[participant.uid] = parsed;
+      }
+      try {
+        await submitMatchResults({
+          matchId: selectedResultMatch.id,
+          firstUid: brWinnerUids[0] || '',
+          secondUid: brWinnerUids[1] || '',
+          thirdUid: brWinnerUids[2] || '',
+          fourthUid: brWinnerUids[3] || '',
+          fifthUid: '',
+          killsByUid: normalizedKills,
+        });
+        setResultNotice('BR match results recorded successfully. Kill & Booyah rewards and points credited.');
+        refresh();
+        setTimeout(closeResultEditor, 1200);
+      } catch (err) {
+        setResultNotice(err.message);
+      }
+      return;
+    }
     const winnerOnly = usesWinnerOnlyResult(selectedResultMatch);
 
     let resultPayload;
@@ -553,6 +650,12 @@ export default function Matches() {
     ? selectedMatchTeamSize
     : queueFilled;
   const activeResultPositions = usesWinnerOnlyResult(selectedResultMatch) ? getWinnerOnlyPositions(selectedResultMatch) : resultPositions;
+  const brWinningEntryKeys = new Set(
+    brWinnerUids
+      .map((uid) => participantByUid.get(uid))
+      .filter(Boolean)
+      .map(resultEntryKey)
+  );
   const registeredRows = selectedParticipantsMatch ? participants.slice(participantsPage * 8, participantsPage * 8 + 8) : [];
   const registeredTotalPages = selectedParticipantsMatch ? Math.ceil(participants.length / 8) : 0;
 
@@ -643,6 +746,7 @@ export default function Matches() {
                   key={match.id}
                   match={match}
                   onJoin={() => openJoinModal(match)}
+                  onDetails={!isController ? (selected) => setSelectedDetailsMatch(selected) : undefined}
                   onProgressClick={isController ? openParticipantsViewer : undefined}
                   detailsContent={isController ? <ControllerRoomDetails match={match} /> : undefined}
                   footerContent={isController ? (
@@ -911,65 +1015,94 @@ export default function Matches() {
             </div>
 
             <div className="mt-5 space-y-4">
-              <label className="block text-sm text-slate-300">
-                {usesWinnerOnlyResult(selectedPrizeMatch) ? 'Winner Prize (₹)' : '1st Prize (₹)'}
-                <input
-                  className="input mt-2"
-                  type="number"
-                  min="0"
-                  step="1"
-                  value={prizeForm.firstReward}
-                  onChange={(e) => setPrizeForm({ ...prizeForm, firstReward: e.target.value })}
-                />
-              </label>
-
-              {!usesWinnerOnlyResult(selectedPrizeMatch) && (
+              {isBattleRoyale(selectedPrizeMatch) ? (
                 <div className="grid gap-3 sm:grid-cols-2">
                   <label className="block text-sm text-slate-300">
-                    2nd Prize (₹)
+                    Per Kill Reward (₹)
                     <input
                       className="input mt-2"
                       type="number"
                       min="0"
-                      step="1"
-                      value={prizeForm.secondReward}
-                      onChange={(e) => setPrizeForm({ ...prizeForm, secondReward: e.target.value })}
+                      step="0.01"
+                      value={prizeForm.perKillReward}
+                      onChange={(e) => setPrizeForm({ ...prizeForm, perKillReward: e.target.value })}
                     />
                   </label>
                   <label className="block text-sm text-slate-300">
-                    3rd Prize (₹)
+                    Booyah / Winning Reward (₹)
                     <input
                       className="input mt-2"
                       type="number"
                       min="0"
-                      step="1"
-                      value={prizeForm.thirdReward}
-                      onChange={(e) => setPrizeForm({ ...prizeForm, thirdReward: e.target.value })}
-                    />
-                  </label>
-                  <label className="block text-sm text-slate-300">
-                    4th Prize (₹)
-                    <input
-                      className="input mt-2"
-                      type="number"
-                      min="0"
-                      step="1"
-                      value={prizeForm.fourthReward}
-                      onChange={(e) => setPrizeForm({ ...prizeForm, fourthReward: e.target.value })}
-                    />
-                  </label>
-                  <label className="block text-sm text-slate-300">
-                    5th Prize (₹)
-                    <input
-                      className="input mt-2"
-                      type="number"
-                      min="0"
-                      step="1"
-                      value={prizeForm.fifthReward}
-                      onChange={(e) => setPrizeForm({ ...prizeForm, fifthReward: e.target.value })}
+                      step="0.01"
+                      value={prizeForm.firstReward}
+                      onChange={(e) => setPrizeForm({ ...prizeForm, firstReward: e.target.value })}
                     />
                   </label>
                 </div>
+              ) : (
+                <>
+                  <label className="block text-sm text-slate-300">
+                    {usesWinnerOnlyResult(selectedPrizeMatch) ? 'Winner Prize (₹)' : '1st Prize (₹)'}
+                    <input
+                      className="input mt-2"
+                      type="number"
+                      min="0"
+                      step="1"
+                      value={prizeForm.firstReward}
+                      onChange={(e) => setPrizeForm({ ...prizeForm, firstReward: e.target.value })}
+                    />
+                  </label>
+
+                  {!usesWinnerOnlyResult(selectedPrizeMatch) && (
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      <label className="block text-sm text-slate-300">
+                        2nd Prize (₹)
+                        <input
+                          className="input mt-2"
+                          type="number"
+                          min="0"
+                          step="1"
+                          value={prizeForm.secondReward}
+                          onChange={(e) => setPrizeForm({ ...prizeForm, secondReward: e.target.value })}
+                        />
+                      </label>
+                      <label className="block text-sm text-slate-300">
+                        3rd Prize (₹)
+                        <input
+                          className="input mt-2"
+                          type="number"
+                          min="0"
+                          step="1"
+                          value={prizeForm.thirdReward}
+                          onChange={(e) => setPrizeForm({ ...prizeForm, thirdReward: e.target.value })}
+                        />
+                      </label>
+                      <label className="block text-sm text-slate-300">
+                        4th Prize (₹)
+                        <input
+                          className="input mt-2"
+                          type="number"
+                          min="0"
+                          step="1"
+                          value={prizeForm.fourthReward}
+                          onChange={(e) => setPrizeForm({ ...prizeForm, fourthReward: e.target.value })}
+                        />
+                      </label>
+                      <label className="block text-sm text-slate-300">
+                        5th Prize (₹)
+                        <input
+                          className="input mt-2"
+                          type="number"
+                          min="0"
+                          step="1"
+                          value={prizeForm.fifthReward}
+                          onChange={(e) => setPrizeForm({ ...prizeForm, fifthReward: e.target.value })}
+                        />
+                      </label>
+                    </div>
+                  )}
+                </>
               )}
 
               <div className="rounded-2xl bg-bg/80 p-4 text-sm text-secondary">
@@ -1089,38 +1222,61 @@ export default function Matches() {
             </div>
 
             <div className="mt-5 space-y-4">
-              <div className={`grid gap-3 ${usesWinnerOnlyResult(selectedResultMatch) ? '' : 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-5'}`}>
-                <div className="rounded-2xl bg-bg/80 p-4 text-sm">
-                  <p className="text-slate-400">{usesWinnerOnlyResult(selectedResultMatch) ? 'Winner prize' : '1st prize'}</p>
-                  <p className="mt-2 text-lg font-black">₹{selectedResultMatch.firstReward}</p>
-                </div>
-                {!usesWinnerOnlyResult(selectedResultMatch) && (
-                  <>
+              {isBattleRoyale(selectedResultMatch) ? (
+                <>
+                  <div className="grid grid-cols-2 gap-3">
                     <div className="rounded-2xl bg-bg/80 p-4 text-sm">
-                      <p className="text-slate-400">2nd prize</p>
-                      <p className="mt-2 text-lg font-black">₹{selectedResultMatch.secondReward}</p>
+                      <p className="text-slate-400">Per Kill Reward</p>
+                      <p className="mt-2 text-lg font-black text-emerald-300">{money(selectedResultMatch.perKillReward ?? 0)}</p>
                     </div>
                     <div className="rounded-2xl bg-bg/80 p-4 text-sm">
-                      <p className="text-slate-400">3rd prize</p>
-                      <p className="mt-2 text-lg font-black">₹{selectedResultMatch.thirdReward}</p>
+                      <p className="text-slate-400">If Booyah Bonus</p>
+                      <p className="mt-2 text-lg font-black text-amber-300">+ {money(selectedResultMatch.firstReward ?? 0)}</p>
                     </div>
-                    <div className="rounded-2xl bg-bg/80 p-4 text-sm">
-                      <p className="text-slate-400">4th prize</p>
-                      <p className="mt-2 text-lg font-black">₹{selectedResultMatch.fourthReward ?? 0}</p>
-                    </div>
-                    <div className="rounded-2xl bg-bg/80 p-4 text-sm">
-                      <p className="text-slate-400">5th prize</p>
-                      <p className="mt-2 text-lg font-black">₹{selectedResultMatch.fifthReward ?? 0}</p>
-                    </div>
-                  </>
-                )}
-              </div>
+                  </div>
 
-              <div className="rounded-2xl bg-bg/80 px-4 py-3 text-xs text-slate-300">
-                {usesWinnerOnlyResult(selectedResultMatch)
-                  ? 'Select 1 or more winners and submit anytime — works even if match slots are not full.'
-                  : 'Select 1st winner (2nd–5th are optional) and submit anytime — works even if match slots are not full.'}
-              </div>
+                  <div className="rounded-2xl bg-bg/80 px-4 py-3 text-xs text-slate-300">
+                    {selectedResultMatch.teamOnly
+                      ? 'Enter kills for each player and mark only 1 team as Booyah winner (all members of that team receive the Booyah bonus + their own kill rewards).'
+                      : `Enter kills for each player and mark Booyah winner${getTeamSize(selectedResultMatch.variant) > 1 ? `s (up to ${getTeamSize(selectedResultMatch.variant)} players)` : ' (1 player)'}.`}
+                  </div>
+                </>
+              ) : (
+                <>
+                  <div className={`grid gap-3 ${usesWinnerOnlyResult(selectedResultMatch) ? '' : 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-5'}`}>
+                    <div className="rounded-2xl bg-bg/80 p-4 text-sm">
+                      <p className="text-slate-400">{usesWinnerOnlyResult(selectedResultMatch) ? 'Winner prize' : '1st prize'}</p>
+                      <p className="mt-2 text-lg font-black">₹{selectedResultMatch.firstReward}</p>
+                    </div>
+                    {!usesWinnerOnlyResult(selectedResultMatch) && (
+                      <>
+                        <div className="rounded-2xl bg-bg/80 p-4 text-sm">
+                          <p className="text-slate-400">2nd prize</p>
+                          <p className="mt-2 text-lg font-black">₹{selectedResultMatch.secondReward}</p>
+                        </div>
+                        <div className="rounded-2xl bg-bg/80 p-4 text-sm">
+                          <p className="text-slate-400">3rd prize</p>
+                          <p className="mt-2 text-lg font-black">₹{selectedResultMatch.thirdReward}</p>
+                        </div>
+                        <div className="rounded-2xl bg-bg/80 p-4 text-sm">
+                          <p className="text-slate-400">4th prize</p>
+                          <p className="mt-2 text-lg font-black">₹{selectedResultMatch.fourthReward ?? 0}</p>
+                        </div>
+                        <div className="rounded-2xl bg-bg/80 p-4 text-sm">
+                          <p className="text-slate-400">5th prize</p>
+                          <p className="mt-2 text-lg font-black">₹{selectedResultMatch.fifthReward ?? 0}</p>
+                        </div>
+                      </>
+                    )}
+                  </div>
+
+                  <div className="rounded-2xl bg-bg/80 px-4 py-3 text-xs text-slate-300">
+                    {usesWinnerOnlyResult(selectedResultMatch)
+                      ? 'Select 1 or more winners and submit anytime — works even if match slots are not full.'
+                      : 'Select 1st winner (2nd–5th are optional) and submit anytime — works even if match slots are not full.'}
+                  </div>
+                </>
+              )}
 
               <div className="grid gap-3 md:grid-cols-2">
                 <div className="rounded-2xl bg-bg/80 p-4 text-sm">
@@ -1142,36 +1298,83 @@ export default function Matches() {
                       <div key={teamName} className="rounded-3xl border border-white/10 bg-bg/70 p-4">
                         <p className="text-sm font-bold text-white">Team: {teamName}</p>
                         <div className="mt-4 space-y-3">
-                          {players.map((player) => (
-                            <div key={player.uid} className="grid gap-3 rounded-2xl bg-card p-3 md:grid-cols-[minmax(0,1fr)_auto] md:items-center">
-                              <div>
-                                <p className="font-semibold">{player.username}</p>
-                                <p className="text-sm text-slate-400">Gaming UID: {player.uid}</p>
-                              </div>
-                              <div className="flex flex-wrap gap-2 text-sm">
-                                {activeResultPositions.map(({ key, label }) => {
-                                  const entryKey = resultEntryKey(player);
-                                  const selectedEntryPosition = activeResultPositions.find(({ key: selectedKey }) => {
-                                    const selectedPlayer = participantByUid.get(selectedPositions[selectedKey]);
-                                    return selectedPlayer && resultEntryKey(selectedPlayer) === entryKey;
-                                  })?.key;
-                                  const selectedHere = selectedEntryPosition === key;
-                                  const selectedElsewhere = selectedEntryPosition && selectedEntryPosition !== key;
-                                  return (
+                          {players.map((player) => {
+                            if (isBattleRoyale(selectedResultMatch)) {
+                              const killCount = Number(killsByUid[player.uid] ?? 0);
+                              const validKills = Number.isNaN(killCount) || killCount < 0 ? 0 : killCount;
+                              const isBooyah = brWinningEntryKeys.has(resultEntryKey(player));
+                              const estimatedPayout =
+                                validKills * Number(selectedResultMatch.perKillReward || 0)
+                                + (isBooyah ? Number(selectedResultMatch.firstReward || 0) : 0);
+                              return (
+                                <div key={player.uid} className={`grid gap-3 rounded-2xl p-3 md:grid-cols-[minmax(0,1fr)_auto] md:items-center ${isBooyah ? 'border border-amber-400/50 bg-amber-500/10' : 'bg-card'}`}>
+                                  <div>
+                                    <div className="flex flex-wrap items-center gap-2">
+                                      <p className="font-semibold">{player.username}</p>
+                                      {isBooyah && (
+                                        <span className="rounded-full bg-amber-400/20 px-2 py-0.5 text-[10px] font-black uppercase tracking-wider text-amber-300">
+                                          Booyah Winner
+                                        </span>
+                                      )}
+                                    </div>
+                                    <p className="text-sm text-slate-400">Gaming UID: {player.uid}</p>
+                                    <p className="mt-1 text-xs font-semibold text-emerald-300">Payout & Points: {money(estimatedPayout)}</p>
+                                  </div>
+                                  <div className="flex flex-wrap items-center gap-2">
+                                    <label className="flex items-center gap-2 text-xs text-slate-300">
+                                      <span>Kills</span>
+                                      <input
+                                        type="number"
+                                        min="0"
+                                        step="1"
+                                        className="input w-20 py-1.5 text-center text-sm"
+                                        value={killsByUid[player.uid] ?? 0}
+                                        onChange={(e) => setPlayerKills(player.uid, e.target.value)}
+                                      />
+                                    </label>
                                     <button
-                                      key={key}
                                       type="button"
-                                      className={`rounded-full px-3 py-2 text-xs ${selectedHere ? 'bg-primary text-white' : selectedElsewhere ? 'bg-white/10 text-slate-500' : 'bg-white/5 text-slate-300'}`}
-                                      onClick={() => setPosition(key, player)}
-                                      title={selectedElsewhere ? 'Move this team/player to this position' : undefined}
+                                      onClick={() => toggleBrWinner(player)}
+                                      className={`rounded-full px-3 py-2 text-xs font-bold transition ${isBooyah ? 'bg-amber-400 text-bg' : 'bg-white/5 text-slate-200 hover:bg-white/10'}`}
                                     >
-                                      {label}
+                                      {isBooyah ? 'Booyah Winner ✓' : 'Select Booyah'}
                                     </button>
-                                  );
-                                })}
+                                  </div>
+                                </div>
+                              );
+                            }
+
+                            return (
+                              <div key={player.uid} className="grid gap-3 rounded-2xl bg-card p-3 md:grid-cols-[minmax(0,1fr)_auto] md:items-center">
+                                <div>
+                                  <p className="font-semibold">{player.username}</p>
+                                  <p className="text-sm text-slate-400">Gaming UID: {player.uid}</p>
+                                </div>
+                                <div className="flex flex-wrap gap-2 text-sm">
+                                  {activeResultPositions.map(({ key, label }) => {
+                                    const entryKey = resultEntryKey(player);
+                                    const selectedEntryPosition = activeResultPositions.find(({ key: selectedKey }) => {
+                                      const selectedPlayer = participantByUid.get(selectedPositions[selectedKey]);
+                                      return selectedPlayer && resultEntryKey(selectedPlayer) === entryKey;
+                                    })?.key;
+                                    const selectedHere = selectedEntryPosition === key;
+                                    const selectedElsewhere = selectedEntryPosition && selectedEntryPosition !== key;
+                                    return (
+                                      <button
+                                        key={key}
+                                        type="button"
+                                        className={`rounded-full px-3 py-2 text-xs ${selectedHere ? 'bg-primary text-white' : selectedElsewhere ? 'bg-white/10 text-slate-500' : 'bg-white/5 text-slate-300'}`}
+                                        onClick={() => setPosition(key, player)}
+                                        title={selectedElsewhere ? 'Move this team/player to this position' : undefined}
+                                      >
+                                        {label}
+                                      </button>
+                                    );
+                                  })}
+                                </div>
                               </div>
-                            </div>
-                          ))}
+                            );
+                          })}
                         </div>
                       </div>
                     ))
@@ -1185,6 +1388,72 @@ export default function Matches() {
                 <button className="btn-primary" type="button" onClick={submitResults}>Submit Results</button>
                 {resultNotice && <p className="text-sm text-slate-300">{resultNotice}</p>}
               </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {selectedDetailsMatch && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/75 px-3 py-4 sm:px-4">
+          <div className="max-h-[calc(100vh-2rem)] w-full max-w-md overflow-y-auto rounded-3xl border border-white/10 bg-card p-5 text-white shadow-2xl">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <p className="text-xs font-bold uppercase tracking-[0.18em] text-amber-300">BR Full Map Details</p>
+                <h2 className="mt-1 text-xl font-black text-white">{selectedDetailsMatch.title}</h2>
+                <p className="text-xs text-slate-400">
+                  {String(selectedDetailsMatch.variant || '').replace(/_/g, ' ')} · {when(selectedDetailsMatch.matchTime)}
+                </p>
+              </div>
+              <button className="btn-ghost px-3 py-1.5 text-xs" type="button" onClick={() => setSelectedDetailsMatch(null)}>Close</button>
+            </div>
+
+            <div className="mt-4 grid grid-cols-3 gap-2 text-center">
+              <div className="rounded-2xl border border-white/10 bg-bg/80 p-3">
+                <p className="text-[10px] uppercase tracking-wider text-slate-400">Entry Fee</p>
+                <p className="mt-1 font-mono text-sm font-black text-amber-300">{money(selectedDetailsMatch.entryFee ?? 0)}</p>
+              </div>
+              <div className="rounded-2xl border border-emerald-500/20 bg-emerald-500/10 p-3">
+                <p className="text-[10px] uppercase tracking-wider text-emerald-200">Per Kill</p>
+                <p className="mt-1 font-mono text-sm font-black text-emerald-300">{money(selectedDetailsMatch.perKillReward ?? 0)}</p>
+              </div>
+              <div className="rounded-2xl border border-amber-500/20 bg-amber-500/10 p-3">
+                <p className="text-[10px] uppercase tracking-wider text-amber-200">If You Win</p>
+                <p className="mt-1 font-mono text-sm font-black text-amber-300">+ {money(selectedDetailsMatch.firstReward ?? 0)}</p>
+              </div>
+            </div>
+
+            <div className="mt-4 rounded-2xl border border-white/10 bg-bg/80 p-3.5 text-xs leading-5 text-slate-200">
+              <p className="font-bold text-white">Reward Calculation</p>
+              <p className="mt-1 text-slate-300">
+                Earn <span className="font-bold text-emerald-300">{money(selectedDetailsMatch.perKillReward ?? 0)}</span> for every kill in the match, plus{' '}
+                <span className="font-bold text-amber-300">+ {money(selectedDetailsMatch.firstReward ?? 0)}</span> if you win the game (Booyah!).
+              </p>
+            </div>
+
+            <div className="mt-3 rounded-2xl border border-red-500/25 bg-red-950/20 p-3.5 text-xs leading-5 text-red-100 space-y-1.5">
+              <p className="font-bold text-red-200">Important Match Rules</p>
+              <ul className="list-disc pl-4 space-y-1">
+                <li>You will get no revival chances into the match.</li>
+                <li>No unlimited ammo in the match.</li>
+                <li>No unlimited gloo wall in the match.</li>
+              </ul>
+            </div>
+
+            <div className="mt-4 flex items-center justify-end gap-2">
+              <button className="btn-ghost px-4 py-2 text-xs" type="button" onClick={() => setSelectedDetailsMatch(null)}>Close</button>
+              {isMatchOpen(selectedDetailsMatch) && (
+                <button
+                  type="button"
+                  className="btn-primary px-4 py-2 text-xs"
+                  onClick={() => {
+                    const target = selectedDetailsMatch;
+                    setSelectedDetailsMatch(null);
+                    openJoinModal(target);
+                  }}
+                >
+                  {selectedDetailsMatch.teamOnly ? 'JOIN WITH TEAM' : 'JOIN MATCH'}
+                </button>
+              )}
             </div>
           </div>
         </div>

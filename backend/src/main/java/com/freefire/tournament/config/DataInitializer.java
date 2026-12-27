@@ -174,6 +174,7 @@ public class DataInitializer implements CommandLineRunner {
                 set referrer_collect_available = false
                 where referrer_collected = false and master_approved = false and referrer_collect_available = true
                 """);
+        jdbc.execute("alter table if exists matches add column if not exists per_kill_reward numeric(12,2) not null default 0");
         compressOversizedScreenshots();
     }
 
