@@ -49,22 +49,22 @@ public class DailyRewardService {
             new DailyTaskDefinition(
                     "JOIN_3",
                     "MATCH",
-                    "Join 3 Paid Matches Today",
-                    "Join 3 non-cancelled matches with entry fee",
+                    "Complete 3 Paid Matches Today",
+                    "3 paid matches completed with results (cancelled excluded)",
                     3L,
                     new BigDecimal("8.00")),
             new DailyTaskDefinition(
                     "JOIN_5",
                     "MATCH",
-                    "Join 5 Paid Matches Today",
-                    "Join 5 non-cancelled matches with entry fee",
+                    "Complete 5 Paid Matches Today",
+                    "5 paid matches completed with results (cancelled excluded)",
                     5L,
                     new BigDecimal("12.00")),
             new DailyTaskDefinition(
                     "JOIN_8",
                     "MATCH",
-                    "Join 8 Paid Matches Today",
-                    "Join 8 non-cancelled matches with entry fee",
+                    "Complete 8 Paid Matches Today",
+                    "8 paid matches completed with results (cancelled excluded)",
                     8L,
                     new BigDecimal("20.00")),
             new DailyTaskDefinition(
@@ -120,7 +120,9 @@ public class DailyRewardService {
         Instant startOfTomorrow = today.plusDays(1L).atStartOfDay(IST).toInstant();
         long secondsUntilReset = Math.max(0L, Duration.between(now, startOfTomorrow).getSeconds());
 
-        long paidMatchesJoinedToday = participants.countPaidMatchesJoinedBetween(
+        long completedPaidMatchesToday = participants.countCompletedPaidMatchesBetween(
+                authUser.getId(), startOfToday, startOfTomorrow);
+        long pendingPaidMatchesToday = participants.countPendingPaidMatchesBetween(
                 authUser.getId(), startOfToday, startOfTomorrow);
         BigDecimal approvedDepositsToday = safeAmount(transactions.sumByUserIdAndTypeBetween(
                 authUser.getId(), TransactionType.DEPOSIT, startOfToday, startOfTomorrow));
@@ -135,7 +137,8 @@ public class DailyRewardService {
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
 
         List<DailyTaskRow> rows = TASK_DEFINITIONS.stream()
-                .map(def -> buildTaskRow(def, paidMatchesJoinedToday, approvedDepositsToday, claimedKeys.contains(def.taskKey())))
+                .map(def -> buildTaskRow(def, completedPaidMatchesToday, pendingPaidMatchesToday,
+                        approvedDepositsToday, claimedKeys.contains(def.taskKey())))
                 .toList();
 
         int claimableCount = (int) rows.stream().filter(DailyTaskRow::claimable).count();
@@ -144,7 +147,8 @@ public class DailyRewardService {
                 todayKey,
                 startOfTomorrow,
                 secondsUntilReset,
-                paidMatchesJoinedToday,
+                completedPaidMatchesToday,
+                pendingPaidMatchesToday,
                 approvedDepositsToday,
                 claimedTodayAmount,
                 claimableCount,
@@ -176,11 +180,13 @@ public class DailyRewardService {
         }
 
         if ("MATCH".equals(def.category())) {
-            long paidMatches = participants.countPaidMatchesJoinedBetween(user.getId(), startOfToday, startOfTomorrow);
-            if (paidMatches < def.target()) {
-                long remaining = def.target() - paidMatches;
+            long completedPaidMatches = participants.countCompletedPaidMatchesBetween(
+                    user.getId(), startOfToday, startOfTomorrow);
+            if (completedPaidMatches < def.target()) {
+                long remaining = def.target() - completedPaidMatches;
                 throw new ApiException(HttpStatus.BAD_REQUEST,
-                        remaining + " more paid match" + (remaining == 1 ? "" : "es") + " required to claim Rs "
+                        remaining + " more completed paid match" + (remaining == 1 ? "" : "es")
+                                + " (with result declared) required to claim Rs "
                                 + def.rewardAmount().intValue());
             }
         } else {
@@ -232,7 +238,8 @@ public class DailyRewardService {
 
     private DailyTaskRow buildTaskRow(
             DailyTaskDefinition def,
-            long paidMatchesJoinedToday,
+            long completedPaidMatchesToday,
+            long pendingPaidMatchesToday,
             BigDecimal approvedDepositsToday,
             boolean claimed) {
         int rewardInt = def.rewardAmount().intValue();
@@ -242,7 +249,7 @@ public class DailyRewardService {
         long remaining;
         boolean met;
         if (isMatch) {
-            currentRaw = Math.max(0L, paidMatchesJoinedToday);
+            currentRaw = Math.max(0L, completedPaidMatchesToday);
             remaining = Math.max(0L, def.target() - currentRaw);
             met = currentRaw >= def.target();
         } else {
@@ -265,7 +272,10 @@ public class DailyRewardService {
         } else if (claimable) {
             progressHint = "Target reached! Tap Claim ₹" + rewardInt + " to credit your wallet";
         } else if (isMatch) {
-            progressHint = remaining + " match" + (remaining == 1 ? "" : "es") + " remaining to claim ₹" + rewardInt;
+            String base = remaining + " completed match" + (remaining == 1 ? "" : "es") + " remaining to claim ₹" + rewardInt;
+            progressHint = pendingPaidMatchesToday > 0
+                    ? base + " (" + pendingPaidMatchesToday + " awaiting result)"
+                    : base;
         } else {
             progressHint = "Deposit ₹" + remaining + " more today to claim ₹" + rewardInt;
         }

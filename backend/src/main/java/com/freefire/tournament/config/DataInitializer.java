@@ -197,6 +197,8 @@ public class DataInitializer implements CommandLineRunner {
         jdbc.execute("create index if not exists idx_daily_task_claims_claimed_at on daily_task_claims (claimed_at)");
         jdbc.execute(
                 "create index if not exists idx_daily_task_claims_user_date on daily_task_claims (user_id, claim_date)");
+        jdbc.execute(
+                "create index if not exists idx_controller_reviews_match_reviewed on controller_reviews (match_id, reviewed_at)");
         compressOversizedScreenshots();
     }
 

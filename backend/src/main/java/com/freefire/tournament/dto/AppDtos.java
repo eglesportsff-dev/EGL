@@ -397,7 +397,7 @@ public class AppDtos {
         }
 
         public record DailyRewardsSummary(String claimDate, Instant resetAt, long secondsUntilReset,
-                        long paidMatchesJoinedToday, BigDecimal approvedDepositsToday,
+                        long paidMatchesJoinedToday, long pendingPaidMatchesToday, BigDecimal approvedDepositsToday,
                         BigDecimal claimedTodayAmount, int claimableCount, List<DailyTaskRow> tasks) {
         }
 

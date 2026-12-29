@@ -167,7 +167,7 @@ export const getMatchParticipants = (matchId) => api.get(`/controller/matches/${
 
 export const submitMatchResults = (payload) =>
   api.post('/controller/matches/' + payload.matchId + '/results', payload).then((r) => {
-    invalidateCache('matches', 'controller-matches', 'upcoming-matches', 'leaderboard', 'leaderboard-state', 'dashboard');
+    invalidateCache('matches', 'controller-matches', 'upcoming-matches', 'leaderboard', 'leaderboard-state', 'dashboard', 'daily-rewards');
     return r.data;
   });
 
@@ -365,7 +365,7 @@ export const rejectMasterLeaderboardClaim = (id, rejectionReason = '') =>
 
 export const getDailyRewards = (force = false) =>
   fetchWithCache('daily-rewards', () => api.get('/rewards/daily').then((r) => r.data), {
-    ttlMs: 12000,
+    ttlMs: 5000,
     force,
     persist: true,
   });

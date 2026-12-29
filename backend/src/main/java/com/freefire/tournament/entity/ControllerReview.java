@@ -7,7 +7,8 @@ import java.time.Instant;
 @Entity
 @Table(name = "controller_reviews", indexes = {
         @Index(name = "idx_controller_reviews_reviewed_at", columnList = "reviewed_at"),
-        @Index(name = "idx_controller_reviews_controller", columnList = "controller_id")
+        @Index(name = "idx_controller_reviews_controller", columnList = "controller_id"),
+        @Index(name = "idx_controller_reviews_match_reviewed", columnList = "match_id,reviewed_at")
 })
 public class ControllerReview {
     @Id

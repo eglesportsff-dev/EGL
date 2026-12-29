@@ -120,7 +120,7 @@ export default function ActivityRewards() {
                 Tasks reset daily at <span className="text-amber-300">12:00 AM IST</span>
               </p>
               <p className="mt-0.5 text-[11px] sm:text-xs text-slate-300">
-                Complete matches &amp; deposits to claim up to <strong className="text-amber-300">₹140</strong> everyday with zero approval wait.
+                Complete matches (with results declared) &amp; deposits to claim up to <strong className="text-amber-300">₹140</strong> everyday.
               </p>
             </div>
           </div>
@@ -137,10 +137,15 @@ export default function ActivityRewards() {
         {/* Today's Live Progress Summary */}
         <div className="mt-3.5 grid grid-cols-3 gap-2 pt-3 border-t border-white/10">
           <div className="rounded-xl border border-white/10 bg-[#0B0F19]/80 px-2.5 py-2 text-center">
-            <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Paid Matches</p>
+            <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Completed Today</p>
             <p className="mt-0.5 font-mono text-base sm:text-lg font-black text-white">
               {data?.paidMatchesJoinedToday ?? 0}
             </p>
+            {Number(data?.pendingPaidMatchesToday || 0) > 0 && (
+              <p className="mt-0.5 text-[9px] font-semibold text-amber-300">
+                {data.pendingPaidMatchesToday} awaiting result
+              </p>
+            )}
           </div>
           <div className="rounded-xl border border-white/10 bg-[#0B0F19]/80 px-2.5 py-2 text-center">
             <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Deposits Today</p>
