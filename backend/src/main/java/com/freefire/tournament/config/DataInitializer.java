@@ -199,6 +199,22 @@ public class DataInitializer implements CommandLineRunner {
                 "create index if not exists idx_daily_task_claims_user_date on daily_task_claims (user_id, claim_date)");
         jdbc.execute(
                 "create index if not exists idx_controller_reviews_match_reviewed on controller_reviews (match_id, reviewed_at)");
+        jdbc.execute("""
+                create table if not exists lobby_point_rules (
+                    id bigserial primary key,
+                    min_total_points numeric(12,2) not null,
+                    min_entry_fee numeric(12,2) not null,
+                    active boolean not null default true,
+                    updated_at timestamptz not null default now()
+                )
+                """);
+        Long existingRuleCount = jdbc.queryForObject("select count(*) from lobby_point_rules", Long.class);
+        if (existingRuleCount != null && existingRuleCount == 0L) {
+            jdbc.update(
+                    "insert into lobby_point_rules (min_total_points, min_entry_fee, active, updated_at) values (?, ?, true, current_timestamp)",
+                    new java.math.BigDecimal("250.00"),
+                    new java.math.BigDecimal("30.00"));
+        }
         compressOversizedScreenshots();
     }
 

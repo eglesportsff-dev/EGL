@@ -50,6 +50,7 @@ public class MatchService {
     private final UserRepository users;
     private final NotificationService notifications;
     private final LeaderboardService leaderboardService;
+    private final LobbyRuleService lobbyRules;
     private volatile CachedActiveMatches cachedActiveMatches;
 
     public MatchService(MatchRepository matches, ControllerReviewRepository controllerReviews,
@@ -57,7 +58,7 @@ public class MatchService {
             MatchParticipantRepository participants, TeamInviteRepository invites,
             TeamMemberRepository teamMembers, TeamRepository teams,
             UserRepository users, NotificationService notifications,
-            LeaderboardService leaderboardService) {
+            LeaderboardService leaderboardService, LobbyRuleService lobbyRules) {
         this.matches = matches;
         this.controllerReviews = controllerReviews;
         this.transactions = transactions;
@@ -68,6 +69,7 @@ public class MatchService {
         this.users = users;
         this.notifications = notifications;
         this.leaderboardService = leaderboardService;
+        this.lobbyRules = lobbyRules;
     }
 
     @Transactional(readOnly = true)
@@ -216,6 +218,7 @@ public class MatchService {
         if (participants.existsByMatchIdAndUserId(matchId, user.getId())) {
             throw new ApiException(HttpStatus.BAD_REQUEST, alreadyRegisteredMessage(matchId, user.getId()));
         }
+        lobbyRules.validatePlayerForMatch(match, user, true);
         deductEntryFee(match, user, "Entry fee: " + match.getTitle());
         MatchParticipant participant = new MatchParticipant();
         participant.setMatch(match);
@@ -246,6 +249,11 @@ public class MatchService {
         if (participants.existsByMatchIdAndUserId(match.getId(), requester.getId())) {
             return new TeamValidationResult(false, List.of(),
                     alreadyRegisteredMessage(match.getId(), requester.getId()));
+        }
+        try {
+            lobbyRules.validatePlayerForMatch(match, requester, true);
+        } catch (ApiException ex) {
+            return new TeamValidationResult(false, List.of(), ex.getMessage());
         }
         int requiredInvitees = requiredTeamSize - 1;
         List<String> otherUids = normalizedUids(request.playerUids());
@@ -292,6 +300,14 @@ public class MatchService {
         if (!pendingInvites.isEmpty()) {
             return new TeamValidationResult(false, pendingInvites,
                     "Invite already pending for this match: " + String.join(", ", pendingInvites));
+        }
+        for (String uid : otherUids) {
+            User invited = users.findByGameUid(uid).or(() -> users.findByUid(uid)).get();
+            try {
+                lobbyRules.validatePlayerForMatch(match, invited, false);
+            } catch (ApiException ex) {
+                return new TeamValidationResult(false, List.of(uid), ex.getMessage());
+            }
         }
         return new TeamValidationResult(true, List.of(),
                 "All player UIDs are registered. Send invite requests to continue.");
@@ -462,6 +478,7 @@ public class MatchService {
         if (participants.existsByMatchIdAndUserId(match.getId(), invitee.getId())) {
             throw new ApiException(HttpStatus.BAD_REQUEST, alreadyRegisteredMessage(match.getId(), invitee.getId()));
         }
+        lobbyRules.validatePlayerForMatch(match, invitee, true);
         deductEntryFee(match, invitee,
                 "Team entry fee accepted: " + match.getTitle() + " (" + invite.getTeam().getName() + ")");
         ensureTeamMember(invite.getTeam(), invitee);

@@ -3,6 +3,7 @@ package com.freefire.tournament.controller;
 import com.freefire.tournament.dto.AppDtos.*;
 import com.freefire.tournament.dto.AuthDtos.MessageResponse;
 import com.freefire.tournament.service.CurrentUserService;
+import com.freefire.tournament.service.LobbyRuleService;
 import com.freefire.tournament.service.MatchService;
 import jakarta.validation.Valid;
 import org.springframework.web.bind.annotation.*;
@@ -13,11 +14,19 @@ import java.util.List;
 @RequestMapping("/api/matches")
 public class MatchController {
     private final MatchService matchService;
+    private final LobbyRuleService lobbyRuleService;
     private final CurrentUserService currentUser;
 
-    public MatchController(MatchService matchService, CurrentUserService currentUser) {
+    public MatchController(MatchService matchService, LobbyRuleService lobbyRuleService,
+            CurrentUserService currentUser) {
         this.matchService = matchService;
+        this.lobbyRuleService = lobbyRuleService;
         this.currentUser = currentUser;
+    }
+
+    @GetMapping("/lobby-rules")
+    public List<LobbyPointRuleDto> lobbyRules() {
+        return lobbyRuleService.getActiveRules();
     }
 
     @GetMapping

@@ -421,4 +421,13 @@ public class AppDtos {
                         BigDecimal leaderboardBonusTotal, long leaderboardBonusCount,
                         List<MasterFreeClaimTaskStat> taskBreakdown) {
         }
+
+        public record LobbyPointRuleDto(Long id, BigDecimal minTotalPoints, BigDecimal minEntryFee,
+                        boolean active, Instant updatedAt) {
+        }
+
+        public record LobbyPointRuleRequest(@NotNull @DecimalMin("0.00") BigDecimal minTotalPoints,
+                        @NotNull @DecimalMin("0.00") BigDecimal minEntryFee,
+                        Boolean active) {
+        }
 }

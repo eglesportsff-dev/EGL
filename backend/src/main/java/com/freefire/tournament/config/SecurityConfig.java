@@ -44,7 +44,8 @@ public class SecurityConfig {
                         .requestMatchers("/", "/ping", "/api/ping", "/actuator/**").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/auth/refresh").authenticated()
                         .requestMatchers("/api/auth/**").permitAll()
-                        .requestMatchers(HttpMethod.GET, "/api/matches", "/api/matches/*/players", "/api/leaderboard",
+                        .requestMatchers(HttpMethod.GET, "/api/matches", "/api/matches/*/players",
+                                "/api/matches/lobby-rules", "/api/leaderboard",
                                 "/api/leaderboard/state", "/api/leaderboard/player/**",
                                 "/api/tournaments/updates", "/api/tournament/*/point-table",
                                 "/api/players/active", "/api/players/*/screenshot",

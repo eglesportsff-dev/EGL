@@ -5,6 +5,8 @@ import com.freefire.tournament.dto.AppDtos.CollabInfluencerSummary;
 import com.freefire.tournament.dto.AppDtos.CreateCollabRequest;
 import com.freefire.tournament.dto.AppDtos.CreateStaffRequest;
 import com.freefire.tournament.dto.AppDtos.ControllerOverviewRow;
+import com.freefire.tournament.dto.AppDtos.LobbyPointRuleDto;
+import com.freefire.tournament.dto.AppDtos.LobbyPointRuleRequest;
 import com.freefire.tournament.dto.AppDtos.MasterBulkDeleteRequest;
 import com.freefire.tournament.dto.AppDtos.MasterCleanupResponse;
 import com.freefire.tournament.dto.AppDtos.MasterFreeClaimsOverview;
@@ -28,6 +30,7 @@ import com.freefire.tournament.service.AdminService;
 import com.freefire.tournament.service.CollabService;
 import com.freefire.tournament.service.CurrentUserService;
 import com.freefire.tournament.service.LeaderboardService;
+import com.freefire.tournament.service.LobbyRuleService;
 import com.freefire.tournament.service.MasterService;
 import com.freefire.tournament.service.MatchService;
 import com.freefire.tournament.service.PlayerReferralService;
@@ -55,12 +58,14 @@ public class MasterController {
     private final PlayerService playerService;
     private final AdminService adminService;
     private final LeaderboardService leaderboardService;
+    private final LobbyRuleService lobbyRuleService;
     private final CurrentUserService currentUser;
 
     public MasterController(WalletService walletService, StaffService staffService, MasterService masterService,
             MatchService matchService, CollabService collabService,
             PlayerReferralService playerReferralService, PlayerService playerService,
             AdminService adminService, LeaderboardService leaderboardService,
+            LobbyRuleService lobbyRuleService,
             CurrentUserService currentUser) {
         this.walletService = walletService;
         this.staffService = staffService;
@@ -71,6 +76,7 @@ public class MasterController {
         this.playerService = playerService;
         this.adminService = adminService;
         this.leaderboardService = leaderboardService;
+        this.lobbyRuleService = lobbyRuleService;
         this.currentUser = currentUser;
     }
 
@@ -266,5 +272,31 @@ public class MasterController {
     public MessageResponse rejectLeaderboardClaim(@PathVariable Long id,
             @RequestBody(required = false) RequestAction action) {
         return leaderboardService.rejectClaim(id, action, currentUser.get());
+    }
+
+    @GetMapping("/lobby-rules")
+    public List<LobbyPointRuleDto> lobbyRules() {
+        return lobbyRuleService.getAllRules();
+    }
+
+    @PostMapping("/lobby-rules")
+    public List<LobbyPointRuleDto> createLobbyRule(@Valid @RequestBody LobbyPointRuleRequest request) {
+        return lobbyRuleService.createRule(request);
+    }
+
+    @PutMapping("/lobby-rules/{id}")
+    public List<LobbyPointRuleDto> updateLobbyRule(@PathVariable Long id,
+            @Valid @RequestBody LobbyPointRuleRequest request) {
+        return lobbyRuleService.updateRule(id, request);
+    }
+
+    @PostMapping("/lobby-rules/{id}/toggle")
+    public List<LobbyPointRuleDto> toggleLobbyRule(@PathVariable Long id) {
+        return lobbyRuleService.toggleRule(id);
+    }
+
+    @DeleteMapping("/lobby-rules/{id}")
+    public List<LobbyPointRuleDto> deleteLobbyRule(@PathVariable Long id) {
+        return lobbyRuleService.deleteRule(id);
     }
 }

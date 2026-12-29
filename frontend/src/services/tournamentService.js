@@ -378,3 +378,36 @@ export const claimDailyReward = (taskKey) =>
 
 export const getMasterFreeClaims = (range = 'TODAY') =>
   api.get('/master/free-claims', { params: { range } }).then((r) => r.data);
+
+export const getActiveLobbyRules = (force = false) =>
+  fetchWithCache('lobby-rules', () => api.get('/matches/lobby-rules').then((r) => r.data), {
+    ttlMs: 30000,
+    force,
+    persist: true,
+  });
+
+export const getMasterLobbyRules = () => api.get('/master/lobby-rules').then((r) => r.data);
+
+export const createMasterLobbyRule = (payload) =>
+  api.post('/master/lobby-rules', payload).then((r) => {
+    invalidateCache('lobby-rules');
+    return r.data;
+  });
+
+export const updateMasterLobbyRule = (id, payload) =>
+  api.put(`/master/lobby-rules/${id}`, payload).then((r) => {
+    invalidateCache('lobby-rules');
+    return r.data;
+  });
+
+export const toggleMasterLobbyRule = (id) =>
+  api.post(`/master/lobby-rules/${id}/toggle`).then((r) => {
+    invalidateCache('lobby-rules');
+    return r.data;
+  });
+
+export const deleteMasterLobbyRule = (id) =>
+  api.delete(`/master/lobby-rules/${id}`).then((r) => {
+    invalidateCache('lobby-rules');
+    return r.data;
+  });

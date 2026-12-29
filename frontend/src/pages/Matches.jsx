@@ -1,10 +1,10 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import Alert from '../components/Alert';
 import MatchCard from '../components/MatchCard';
 import { useAuth } from '../context/AuthContext';
 import useAsync from '../hooks/useAsync';
-import { getMatches, getControllerMatches, joinMatch, validateTeamJoin, joinTeam, getMatchParticipants, getMatchPlayers, saveMatchRoomDetails, saveMatchTiming, saveMatchPrizePool, submitMatchResults, deleteControllerMatch } from '../services/tournamentService';
+import { getActiveLobbyRules, getMatches, getControllerMatches, getWalletProfile, joinMatch, validateTeamJoin, joinTeam, getMatchParticipants, getMatchPlayers, saveMatchRoomDetails, saveMatchTiming, saveMatchPrizePool, submitMatchResults, deleteControllerMatch } from '../services/tournamentService';
 import { money, when } from '../utils/format';
 
 
@@ -154,6 +154,13 @@ export default function Matches() {
   const [joinLoading, setJoinLoading] = useState(false);
   const [deleteSaving, setDeleteSaving] = useState(false);
   const isController = user?.role === 'CONTROLLER';
+  const [walletProfile, setWalletProfile] = useState(null);
+  const { data: lobbyRules = [] } = useAsync(getActiveLobbyRules, [], { cacheKey: 'lobby-rules', persist: true });
+  useEffect(() => {
+    if (user?.role === 'USER') {
+      getWalletProfile().then((profile) => setWalletProfile(profile)).catch(() => { });
+    }
+  }, [user?.role]);
   const { data = [], loading, error, refresh } = useAsync(
     (force) => (isController ? getControllerMatches(force) : getMatches(force)),
     [isController],
@@ -363,17 +370,43 @@ export default function Matches() {
   const join = async (id) => {
     if (!user) {
       setNotice('Login as a player before registering for a match.');
-      return;
+      setJoinNotice('Login as a player before registering for a match.');
+      return false;
     }
     try {
       const res = await joinMatch(id);
       setNotice(res.message);
+      setJoinNotice('');
       refresh();
       return true;
     } catch (err) {
       setNotice(err.message);
+      setJoinNotice(err.message);
       return false;
     }
+  };
+
+  const getLobbyRestriction = (match) => {
+    if (!match || isController || user?.role !== 'USER') return null;
+    if (match.gameType !== 'CLASH_SQUAD' && match.gameType !== 'LONE_WOLF') return null;
+    const totalPts = Number(walletProfile?.winningPoints || 0);
+    const rulesList = Array.isArray(lobbyRules) ? lobbyRules.filter((r) => r.active !== false) : [];
+    const matched = rulesList
+      .filter((r) => totalPts > Number(r.minTotalPoints || 0))
+      .sort((a, b) => Number(b.minEntryFee || 0) - Number(a.minEntryFee || 0) || Number(b.minTotalPoints || 0) - Number(a.minTotalPoints || 0));
+    if (!matched.length) return null;
+    const strictest = matched[0];
+    const minFee = Number(strictest.minEntryFee || 0);
+    if (Number(match.entryFee || 0) >= minFee) return null;
+    const thresholdPts = Number(strictest.minTotalPoints || 0);
+    const modeLabel = match.gameType === 'CLASH_SQUAD' ? 'Clash Squad' : 'Lone Wolf';
+    return {
+      totalPts,
+      thresholdPts,
+      minFee,
+      modeLabel,
+      message: `You are not able to join this lobby because your total points (${Math.round(totalPts)} PTS) are above ${thresholdPts} PTS. To give new players a fair chance to participate, players above ${thresholdPts} PTS can only join ${modeLabel} lobbies of ₹${minFee} or above.`,
+    };
   };
 
   const validateTeam = async () => {
@@ -860,115 +893,135 @@ export default function Matches() {
             </div>
 
             <div className="mt-5 space-y-5">
-              <div className="grid gap-3 md:grid-cols-2 text-sm text-slate-300">
-                <div className="rounded-2xl bg-bg/80 p-4">
-                  <p className="text-xs uppercase tracking-[0.18em] text-slate-400">Entry</p>
-                  <p className="mt-2 text-lg font-black">₹{selectedJoinMatch.entryFee}</p>
-                </div>
-                <div className="rounded-2xl bg-bg/80 p-4">
-                  <p className="text-xs uppercase tracking-[0.18em] text-slate-400">Registration</p>
-                  <p className="mt-2 font-black">{selectedJoinMatch.teamOnly ? 'With team invites' : 'Open registration'}</p>
-                </div>
-              </div>
-              {!selectedJoinMatch.teamOnly && (
-                <div className="space-y-4 rounded-3xl bg-bg/80 p-5">
-                  <div>
-                    <p className="font-semibold">Register without team</p>
-                    <p className="mt-1 text-sm text-slate-400">
-                      No player UID is required here. Your own UID is registered and the entry fee is deducted from your wallet.
-                    </p>
-                  </div>
-                  {selectedMatchTeamSize > 1 && (
-                    <div className="rounded-2xl bg-card p-4 text-sm text-slate-300">
-                      <div className="flex items-center justify-between gap-3">
-                        <span>Open squad progress</span>
-                        <b>{queueDisplay}/{selectedMatchTeamSize}</b>
+              {(() => {
+                const lobbyRestriction = getLobbyRestriction(selectedJoinMatch);
+                return (
+                  <>
+                    {lobbyRestriction && (
+                      <div className="rounded-2xl border border-amber-400/50 bg-amber-500/15 p-4 text-xs sm:text-sm text-amber-100 space-y-1.5">
+                        <p className="font-black uppercase tracking-wider text-amber-300">
+                          Higher-Level Lobby Requirement ({lobbyRestriction.totalPts} Total PTS)
+                        </p>
+                        <p className="leading-relaxed">{lobbyRestriction.message}</p>
                       </div>
-                      <div className="mt-3 h-2 overflow-hidden rounded-full bg-white/10">
-                        <div
-                          className="h-full rounded-full bg-gold"
-                          style={{ width: `${selectedMatchTeamSize ? Math.min(100, (queueDisplay * 100) / selectedMatchTeamSize) : 0}%` }}
-                        />
+                    )}
+                    <div className="grid gap-3 md:grid-cols-2 text-sm text-slate-300">
+                      <div className="rounded-2xl bg-bg/80 p-4">
+                        <p className="text-xs uppercase tracking-[0.18em] text-slate-400">Entry</p>
+                        <p className="mt-2 text-lg font-black">₹{selectedJoinMatch.entryFee}</p>
+                      </div>
+                      <div className="rounded-2xl bg-bg/80 p-4">
+                        <p className="text-xs uppercase tracking-[0.18em] text-slate-400">Registration</p>
+                        <p className="mt-2 font-black">{selectedJoinMatch.teamOnly ? 'With team invites' : 'Open registration'}</p>
                       </div>
                     </div>
-                  )}
-                  <button
-                    className="btn-primary"
-                    type="button"
-                    onClick={async () => {
-                      if (await join(selectedJoinMatch.id)) {
-                        closeJoinModal();
-                      }
-                    }}
-                  >
-                    Register
-                  </button>
-                </div>
-              )}
-
-              {(joinMode === 'team' || selectedJoinMatch.teamOnly) && (
-                <div className="space-y-4 rounded-3xl bg-bg/80 p-5">
-                  <p className="font-semibold">Team invite registration</p>
-                  <p className="text-sm text-slate-400">
-                    Enter the team name and the other {Math.max(1, selectedMatchTeamSize - 1)} player UID{selectedMatchTeamSize - 1 === 1 ? '' : 's'}.
-                    They will receive the request in Notifications.
-                  </p>
-                  <div className="grid gap-3 md:grid-cols-2">
-                    <label className="block text-sm text-slate-300">
-                      Team name
-                      <input
-                        className="input mt-2"
-                        value={teamName}
-                        onChange={(e) => {
-                          setTeamName(e.target.value);
-                          setTeamValidation(null);
-                        }}
-                        placeholder="Team name"
-                      />
-                    </label>
-                    <label className="block text-sm text-slate-300">
-                      Team size
-                      <div className="mt-2 rounded-2xl bg-bg/90 p-3 text-sm text-slate-400">
-                        You + {Math.max(1, selectedMatchTeamSize - 1)} invited player{selectedMatchTeamSize - 1 === 1 ? '' : 's'}
+                    {!selectedJoinMatch.teamOnly && !lobbyRestriction && (
+                      <div className="space-y-4 rounded-3xl bg-bg/80 p-5">
+                        <div>
+                          <p className="font-semibold">Register without team</p>
+                          <p className="mt-1 text-sm text-slate-400">
+                            No player UID is required here. Your own UID is registered and the entry fee is deducted from your wallet.
+                          </p>
+                        </div>
+                        {selectedMatchTeamSize > 1 && (
+                          <div className="rounded-2xl bg-card p-4 text-sm text-slate-300">
+                            <div className="flex items-center justify-between gap-3">
+                              <span>Open squad progress</span>
+                              <b>{queueDisplay}/{selectedMatchTeamSize}</b>
+                            </div>
+                            <div className="mt-3 h-2 overflow-hidden rounded-full bg-white/10">
+                              <div
+                                className="h-full rounded-full bg-gold"
+                                style={{ width: `${selectedMatchTeamSize ? Math.min(100, (queueDisplay * 100) / selectedMatchTeamSize) : 0}%` }}
+                              />
+                            </div>
+                          </div>
+                        )}
+                        {joinNotice && (
+                          <p className="rounded-xl border border-amber-400/40 bg-amber-500/10 p-3 text-xs sm:text-sm font-semibold text-amber-200">
+                            {joinNotice}
+                          </p>
+                        )}
+                        <button
+                          className="btn-primary"
+                          type="button"
+                          onClick={async () => {
+                            if (await join(selectedJoinMatch.id)) {
+                              closeJoinModal();
+                            }
+                          }}
+                        >
+                          Register
+                        </button>
                       </div>
-                    </label>
-                  </div>
-                  <div className="grid gap-3">
-                    {playerUids.map((uid, index) => (
-                      <input
-                        key={index}
-                        className="input"
-                        value={uid}
-                        onChange={(e) => {
-                          const next = [...playerUids];
-                          next[index] = e.target.value;
-                          setPlayerUids(next);
-                          setTeamValidation(null);
-                        }}
-                        placeholder={`Other player ${index + 1} UID`}
-                      />
-                    ))}
-                  </div>
-                  <textarea
-                    className="input min-h-20 resize-y"
-                    maxLength={240}
-                    value={inviteNote}
-                    onChange={(e) => setInviteNote(e.target.value)}
-                    placeholder="Optional short note for invited players"
-                  />
-                  <div className="flex flex-wrap gap-3">
-                    <button className="btn-primary" type="button" onClick={validateTeam} disabled={validationLoading}>
-                      {validationLoading ? 'Validating…' : 'Verify Team UIDs'}
-                    </button>
-                    {teamValidation?.valid && (
-                      <button className="rounded-full border border-gold/50 bg-gold px-5 py-3 text-sm font-black text-bg shadow-lg shadow-gold/20 transition hover:-translate-y-0.5 hover:bg-gold/90 disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:translate-y-0" type="button" onClick={submitTeam} disabled={joinLoading}>
-                        {joinLoading ? 'Sending...' : 'Send invite requests'}
-                      </button>
                     )}
-                  </div>
-                  {joinNotice && <p className="text-sm text-slate-300">{joinNotice}</p>}
-                </div>
-              )}
+
+                    {(joinMode === 'team' || selectedJoinMatch.teamOnly) && !lobbyRestriction && (
+                      <div className="space-y-4 rounded-3xl bg-bg/80 p-5">
+                        <p className="font-semibold">Team invite registration</p>
+                        <p className="text-sm text-slate-400">
+                          Enter the team name and the other {Math.max(1, selectedMatchTeamSize - 1)} player UID{selectedMatchTeamSize - 1 === 1 ? '' : 's'}.
+                          They will receive the request in Notifications.
+                        </p>
+                        <div className="grid gap-3 md:grid-cols-2">
+                          <label className="block text-sm text-slate-300">
+                            Team name
+                            <input
+                              className="input mt-2"
+                              value={teamName}
+                              onChange={(e) => {
+                                setTeamName(e.target.value);
+                                setTeamValidation(null);
+                              }}
+                              placeholder="Team name"
+                            />
+                          </label>
+                          <label className="block text-sm text-slate-300">
+                            Team size
+                            <div className="mt-2 rounded-2xl bg-bg/90 p-3 text-sm text-slate-400">
+                              You + {Math.max(1, selectedMatchTeamSize - 1)} invited player{selectedMatchTeamSize - 1 === 1 ? '' : 's'}
+                            </div>
+                          </label>
+                        </div>
+                        <div className="grid gap-3">
+                          {playerUids.map((uid, index) => (
+                            <input
+                              key={index}
+                              className="input"
+                              value={uid}
+                              onChange={(e) => {
+                                const next = [...playerUids];
+                                next[index] = e.target.value;
+                                setPlayerUids(next);
+                                setTeamValidation(null);
+                              }}
+                              placeholder={`Other player ${index + 1} UID`}
+                            />
+                          ))}
+                        </div>
+                        <textarea
+                          className="input min-h-20 resize-y"
+                          maxLength={240}
+                          value={inviteNote}
+                          onChange={(e) => setInviteNote(e.target.value)}
+                          placeholder="Optional short note for invited players"
+                        />
+                        <div className="flex flex-wrap gap-3">
+                          <button className="btn-primary" type="button" onClick={validateTeam} disabled={validationLoading}>
+                            {validationLoading ? 'Validating…' : 'Verify Team UIDs'}
+                          </button>
+                          {teamValidation?.valid && (
+                            <button className="rounded-full border border-gold/50 bg-gold px-5 py-3 text-sm font-black text-bg shadow-lg shadow-gold/20 transition hover:-translate-y-0.5 hover:bg-gold/90 disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:translate-y-0" type="button" onClick={submitTeam} disabled={joinLoading}>
+                              {joinLoading ? 'Sending...' : 'Send invite requests'}
+                            </button>
+                          )}
+                        </div>
+                        {joinNotice && <p className="text-sm text-slate-300">{joinNotice}</p>}
+                      </div>
+                    )}
+                  </>
+                );
+              })()}
             </div>
           </div>
         </div>

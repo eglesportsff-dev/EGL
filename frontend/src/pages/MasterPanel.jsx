@@ -5,15 +5,20 @@ import StatCard from '../components/StatCard';
 import api from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import {
+  createMasterLobbyRule,
+  deleteMasterLobbyRule,
   getMasterFreeClaims,
   getMasterLeaderboardClaims,
+  getMasterLobbyRules,
   getMasterPlayers,
   getMasterReferrerGroups,
   getPendingDeposits,
   getPendingWithdraws,
   getStats,
   resetSeasonData,
+  toggleMasterLobbyRule,
   updateManualPoints,
+  updateMasterLobbyRule,
   updatePaymentQr,
 } from '../services/tournamentService';
 import { money } from '../utils/format';
@@ -37,6 +42,10 @@ export default function MasterPanel() {
   const [freeClaimRange, setFreeClaimRange] = useState('TODAY');
   const [freeClaimsData, setFreeClaimsData] = useState(null);
   const [freeClaimsLoading, setFreeClaimsLoading] = useState(false);
+  const [lobbyRules, setLobbyRules] = useState([]);
+  const [ruleEdits, setRuleEdits] = useState({});
+  const [newRule, setNewRule] = useState({ minTotalPoints: '', minEntryFee: '' });
+  const [rulesSaving, setRulesSaving] = useState(false);
   const [pendingReferrers, setPendingReferrers] = useState([]);
   const [resetConfirm, setResetConfirm] = useState('');
   const [resetting, setResetting] = useState(false);
@@ -80,9 +89,98 @@ export default function MasterPanel() {
     setPendingReferrers(referralGroups?.groups?.items || []);
   };
 
+  const syncRuleState = (list) => {
+    const clean = Array.isArray(list) ? list : [];
+    setLobbyRules(clean);
+    const editsMap = {};
+    clean.forEach((rule) => {
+      editsMap[rule.id] = {
+        minTotalPoints: String(rule.minTotalPoints ?? 0),
+        minEntryFee: String(rule.minEntryFee ?? 0),
+      };
+    });
+    setRuleEdits(editsMap);
+  };
+
+  const loadLobbyRules = async () => {
+    try {
+      const list = await getMasterLobbyRules();
+      syncRuleState(list);
+    } catch {
+      // Keep UI usable if rules fetch fails temporarily
+    }
+  };
+
+  const handleSaveRule = async (id) => {
+    const edit = ruleEdits[id];
+    if (!edit) return;
+    setRulesSaving(true);
+    try {
+      const updated = await updateMasterLobbyRule(id, {
+        minTotalPoints: Number(edit.minTotalPoints || 0),
+        minEntryFee: Number(edit.minEntryFee || 0),
+      });
+      syncRuleState(updated);
+      setMessage('Lobby point rule updated.');
+    } catch (err) {
+      setMessage(err.message || 'Unable to save lobby rule');
+    } finally {
+      setRulesSaving(false);
+    }
+  };
+
+  const handleToggleRule = async (id) => {
+    setRulesSaving(true);
+    try {
+      const updated = await toggleMasterLobbyRule(id);
+      syncRuleState(updated);
+    } catch (err) {
+      setMessage(err.message || 'Unable to toggle lobby rule');
+    } finally {
+      setRulesSaving(false);
+    }
+  };
+
+  const handleDeleteRule = async (id) => {
+    setRulesSaving(true);
+    try {
+      const updated = await deleteMasterLobbyRule(id);
+      syncRuleState(updated);
+      setMessage('Lobby point rule deleted.');
+    } catch (err) {
+      setMessage(err.message || 'Unable to delete lobby rule');
+    } finally {
+      setRulesSaving(false);
+    }
+  };
+
+  const handleAddRule = async (event) => {
+    event.preventDefault();
+    if (newRule.minTotalPoints === '' || newRule.minEntryFee === '') {
+      setMessage('Enter both points limit and minimum lobby entry fee.');
+      return;
+    }
+    setRulesSaving(true);
+    try {
+      const updated = await createMasterLobbyRule({
+        minTotalPoints: Number(newRule.minTotalPoints),
+        minEntryFee: Number(newRule.minEntryFee),
+        active: true,
+      });
+      syncRuleState(updated);
+      setNewRule({ minTotalPoints: '', minEntryFee: '' });
+      setMessage('New lobby point breakdown rule added.');
+    } catch (err) {
+      setMessage(err.message || 'Unable to add lobby rule');
+    } finally {
+      setRulesSaving(false);
+    }
+  };
+
   useEffect(() => {
     loadStats().catch((err) => setMessage(err.message || 'Unable to load master stats'));
     loadFreeClaims('TODAY');
+    loadLobbyRules();
   }, []);
 
   const createController = async (event) => {
@@ -268,6 +366,128 @@ export default function MasterPanel() {
             </div>
           ))}
         </div>
+      </section>
+
+      {/* CS & LONE WOLF POINT-BASED LOBBY ENTRY LIMITS */}
+      <section className="panel space-y-4 border border-amber-400/25 bg-gradient-to-br from-[#1C1610] via-card to-bg">
+        <div>
+          <p className="text-xs font-black uppercase tracking-wider text-amber-300">
+            Clash Squad &amp; Lone Wolf Fair-Play Limits
+          </p>
+          <h2 className="mt-1 text-xl font-black text-white">
+            Point-Based Minimum Lobby Entry Fee
+          </h2>
+          <p className="mt-1 text-xs leading-5 text-slate-300">
+            Players whose <strong>Total Winning Points</strong> are above a limit can only join Clash Squad or Lone Wolf lobbies at or above the set minimum entry fee (giving newer players fair chances in smaller lobbies).
+          </p>
+        </div>
+
+        <div className="space-y-2.5">
+          {lobbyRules.map((rule) => {
+            const edit = ruleEdits[rule.id] || { minTotalPoints: rule.minTotalPoints, minEntryFee: rule.minEntryFee };
+            return (
+              <div
+                key={rule.id}
+                className={`grid gap-2.5 rounded-2xl border p-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end ${rule.active ? 'border-amber-400/35 bg-bg/85' : 'border-white/10 bg-bg/50 opacity-75'}`}
+              >
+                <label className="block text-xs text-slate-300">
+                  Above Total Points (PTS)
+                  <input
+                    className="input mt-1"
+                    type="number"
+                    min="0"
+                    step="1"
+                    value={edit.minTotalPoints}
+                    onChange={(e) => setRuleEdits((curr) => ({
+                      ...curr,
+                      [rule.id]: { ...edit, minTotalPoints: e.target.value },
+                    }))}
+                  />
+                </label>
+                <label className="block text-xs text-slate-300">
+                  Min Lobby Entry Fee (₹)
+                  <input
+                    className="input mt-1"
+                    type="number"
+                    min="0"
+                    step="1"
+                    value={edit.minEntryFee}
+                    onChange={(e) => setRuleEdits((curr) => ({
+                      ...curr,
+                      [rule.id]: { ...edit, minEntryFee: e.target.value },
+                    }))}
+                  />
+                </label>
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    disabled={rulesSaving}
+                    onClick={() => handleSaveRule(rule.id)}
+                    className="btn-primary px-3.5 py-2 text-xs"
+                  >
+                    Save
+                  </button>
+                  <button
+                    type="button"
+                    disabled={rulesSaving}
+                    onClick={() => handleToggleRule(rule.id)}
+                    className={`rounded-xl border px-3 py-2 text-xs font-bold transition ${rule.active
+                      ? 'border-emerald-400/40 bg-emerald-500/15 text-emerald-300'
+                      : 'border-white/15 bg-white/5 text-slate-400'
+                      }`}
+                  >
+                    {rule.active ? 'Active' : 'Paused'}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={rulesSaving}
+                    onClick={() => handleDeleteRule(rule.id)}
+                    className="rounded-xl border border-red-500/35 bg-red-500/10 px-3 py-2 text-xs font-bold text-red-200 hover:bg-red-500/20"
+                  >
+                    Delete
+                  </button>
+                </div>
+              </div>
+            );
+          })}
+          {!lobbyRules.length && (
+            <p className="rounded-xl border border-white/10 bg-bg/70 p-3 text-xs text-slate-400">
+              No lobby point restrictions configured right now. Add a rule below to enable limits.
+            </p>
+          )}
+        </div>
+
+        <form className="grid gap-2.5 border-t border-white/10 pt-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end" onSubmit={handleAddRule}>
+          <label className="block text-xs text-slate-300">
+            New Point Limit (Above PTS)
+            <input
+              className="input mt-1"
+              type="number"
+              min="0"
+              step="1"
+              placeholder="e.g. 500"
+              value={newRule.minTotalPoints}
+              onChange={(e) => setNewRule((curr) => ({ ...curr, minTotalPoints: e.target.value }))}
+              required
+            />
+          </label>
+          <label className="block text-xs text-slate-300">
+            Minimum Lobby Fee (₹)
+            <input
+              className="input mt-1"
+              type="number"
+              min="0"
+              step="1"
+              placeholder="e.g. 50"
+              value={newRule.minEntryFee}
+              onChange={(e) => setNewRule((curr) => ({ ...curr, minEntryFee: e.target.value }))}
+              required
+            />
+          </label>
+          <button type="submit" disabled={rulesSaving} className="btn-primary px-4 py-2.5 text-xs">
+            + Add Tier
+          </button>
+        </form>
       </section>
       <section className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
         <Link className="panel block hover:border-primary" to="/master/deposits">
