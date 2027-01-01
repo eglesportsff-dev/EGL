@@ -96,7 +96,7 @@ export default function ActivityRewards() {
               <h1 className="text-xl sm:text-2xl font-black tracking-tight text-white">Activity Rewards</h1>
               <span className="hidden sm:inline-flex items-center gap-1 rounded-full border border-amber-400/35 bg-amber-500/15 px-2 py-0.5 text-[10px] font-black text-amber-300">
                 <Flame className="h-3 w-3 text-[#EA7121]" />
-                <span>₹140/Day</span>
+                <span>₹75/Day</span>
               </span>
             </div>
             <p className="text-[11px] text-slate-400">Daily bonus missions · Instant credit to wallet</p>
@@ -120,7 +120,7 @@ export default function ActivityRewards() {
                 Tasks reset daily at <span className="text-amber-300">12:00 AM IST</span>
               </p>
               <p className="mt-0.5 text-[11px] sm:text-xs text-slate-300">
-                Complete matches (with results declared) &amp; deposits to claim up to <strong className="text-amber-300">₹140</strong> everyday.
+                Complete matches (with results declared) &amp; deposits to claim up to <strong className="text-amber-300">₹75</strong> everyday.
               </p>
             </div>
           </div>

@@ -80,14 +80,7 @@ public class DailyRewardService {
                     "Deposit ₹200 To Claim ₹25 Bonus",
                     "Deposit required approved amount today",
                     200L,
-                    new BigDecimal("25.00")),
-            new DailyTaskDefinition(
-                    "DEPOSIT_500",
-                    "DEPOSIT",
-                    "Deposit ₹500 To Claim ₹65 Reward",
-                    "Deposit required approved amount today",
-                    500L,
-                    new BigDecimal("65.00")));
+                    new BigDecimal("25.00")));
 
     private static final Map<String, DailyTaskDefinition> TASK_MAP = TASK_DEFINITIONS.stream()
             .collect(Collectors.toUnmodifiableMap(DailyTaskDefinition::taskKey, Function.identity()));

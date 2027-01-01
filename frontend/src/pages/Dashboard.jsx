@@ -283,7 +283,7 @@ export default function Dashboard() {
             <div className="flex flex-wrap items-center gap-2">
               <p className="text-sm sm:text-base font-black text-white">Daily Activity Rewards</p>
               <span className="rounded-full border border-amber-400/40 bg-amber-500/20 px-2 py-0.5 text-[10px] font-black text-amber-200">
-                ⚡ Up to ₹140/Day
+                ⚡ Up to ₹75/Day
               </span>
               {Number(dailyInfo?.claimableCount || 0) > 0 && (
                 <span className="rounded-full bg-emerald-400 px-2.5 py-0.5 text-[10px] font-black text-slate-950 shadow">
