@@ -8,5 +8,6 @@ public enum TransactionType {
     WITHDRAWAL,
     REFERRAL_BONUS,
     REFERRAL_REWARD,
-    DAILY_TASK_REWARD
+    DAILY_TASK_REWARD,
+    STAR_REWARD
 }

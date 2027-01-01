@@ -75,6 +75,7 @@ public class DataInitializer implements CommandLineRunner {
                         alter type transaction_type add value if not exists 'REFERRAL_BONUS';
                         alter type transaction_type add value if not exists 'REFERRAL_REWARD';
                         alter type transaction_type add value if not exists 'DAILY_TASK_REWARD';
+                        alter type transaction_type add value if not exists 'STAR_REWARD';
                     end if;
                 end $$;
                 """);
@@ -84,7 +85,7 @@ public class DataInitializer implements CommandLineRunner {
                 """
                         alter table if exists wallet_transactions
                         add constraint wallet_transactions_type_check
-                        check (type in ('DEPOSIT', 'ENTRY_FEE', 'REFUND', 'REWARD', 'WITHDRAWAL', 'REFERRAL_BONUS', 'REFERRAL_REWARD', 'DAILY_TASK_REWARD'))
+                        check (type in ('DEPOSIT', 'ENTRY_FEE', 'REFUND', 'REWARD', 'WITHDRAWAL', 'REFERRAL_BONUS', 'REFERRAL_REWARD', 'DAILY_TASK_REWARD', 'STAR_REWARD'))
                         """);
         jdbc.execute("alter table if exists matches add column if not exists room_id varchar(80)");
         jdbc.execute("alter table if exists matches add column if not exists room_password varchar(80)");
@@ -215,6 +216,21 @@ public class DataInitializer implements CommandLineRunner {
                     new java.math.BigDecimal("250.00"),
                     new java.math.BigDecimal("30.00"));
         }
+        jdbc.execute("alter table if exists users add column if not exists star_balance bigint not null default 0");
+        jdbc.execute("""
+                create table if not exists reward_wheel_spins (
+                    id bigserial primary key,
+                    user_id bigint not null references users(id),
+                    spin_date varchar(10) not null,
+                    stars_won integer not null,
+                    spun_at timestamptz not null default now()
+                )
+                """);
+        jdbc.execute(
+                "create unique index if not exists uk_reward_wheel_user_date on reward_wheel_spins (user_id, spin_date)");
+        jdbc.execute("create index if not exists idx_reward_wheel_spun_at on reward_wheel_spins (spun_at)");
+        jdbc.execute(
+                "create index if not exists idx_reward_wheel_user_date on reward_wheel_spins (user_id, spin_date)");
         compressOversizedScreenshots();
     }
 

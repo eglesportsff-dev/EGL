@@ -411,3 +411,22 @@ export const deleteMasterLobbyRule = (id) =>
     invalidateCache('lobby-rules');
     return r.data;
   });
+
+export const getRewardWheelState = (force = false) =>
+  fetchWithCache('reward-wheel', () => api.get('/rewards/wheel').then((r) => r.data), {
+    ttlMs: 10000,
+    force,
+    persist: true,
+  });
+
+export const spinRewardWheel = () =>
+  api.post('/rewards/wheel/spin').then((r) => {
+    invalidateCache('reward-wheel', 'notifications');
+    return r.data;
+  });
+
+export const convertRewardStars = () =>
+  api.post('/rewards/stars/convert').then((r) => {
+    invalidateCache('reward-wheel', 'dashboard', 'wallet-profile', 'profile', 'notifications');
+    return r.data;
+  });

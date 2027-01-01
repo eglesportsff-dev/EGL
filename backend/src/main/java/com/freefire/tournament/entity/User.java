@@ -38,6 +38,8 @@ public class User {
     private BigDecimal winningPoints = BigDecimal.ZERO;
     @Column(name = "cycle_winning_points", nullable = false, precision = 12, scale = 2, columnDefinition = "numeric(12,2) not null default 0")
     private BigDecimal cycleWinningPoints = BigDecimal.ZERO;
+    @Column(name = "star_balance", nullable = false, columnDefinition = "bigint not null default 0")
+    private long starBalance = 0L;
     @Column(name = "points_cycle_key", length = 20)
     private String pointsCycleKey;
     private String otpHash;
@@ -211,5 +213,13 @@ public class User {
 
     public void setLastLoginAt(Instant lastLoginAt) {
         this.lastLoginAt = lastLoginAt;
+    }
+
+    public long getStarBalance() {
+        return starBalance;
+    }
+
+    public void setStarBalance(long starBalance) {
+        this.starBalance = starBalance;
     }
 }

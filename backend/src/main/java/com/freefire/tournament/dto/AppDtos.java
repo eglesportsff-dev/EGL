@@ -227,7 +227,8 @@ public class AppDtos {
         public record DashboardStats(long totalUsers, long totalControllers, long totalMasterControllers,
                         long activeMatches,
                         BigDecimal totalDeposits, BigDecimal totalWithdrawals, BigDecimal platformRevenue,
-                        BigDecimal rewardDistribution, BigDecimal freeClaimsDistributed) {
+                        BigDecimal rewardDistribution, BigDecimal freeClaimsDistributed,
+                        long totalStarsDistributed, long totalWheelSpins, BigDecimal starRupeesConverted) {
         }
 
         public record NotificationSummary(Long id, NotificationType type, String title, String message,
@@ -419,6 +420,7 @@ public class AppDtos {
                         BigDecimal dailyDepositTasksTotal, long dailyDepositTasksCount,
                         BigDecimal referralBonusTotal, long referralBonusCount,
                         BigDecimal leaderboardBonusTotal, long leaderboardBonusCount,
+                        long starsDistributed, long wheelSpinsCount, BigDecimal starWalletTotal,
                         List<MasterFreeClaimTaskStat> taskBreakdown) {
         }
 
@@ -429,5 +431,19 @@ public class AppDtos {
         public record LobbyPointRuleRequest(@NotNull @DecimalMin("0.00") BigDecimal minTotalPoints,
                         @NotNull @DecimalMin("0.00") BigDecimal minEntryFee,
                         Boolean active) {
+        }
+
+        public record RewardWheelState(List<Integer> segments, long starBalance, int starsPerRupee,
+                        BigDecimal convertibleRupees, long starsNeededForNextRupee, boolean canSpinToday,
+                        Integer todaysStarsWon, Instant nextResetAt, long secondsUntilNextSpin, String todayDate) {
+        }
+
+        public record WheelSpinResponse(int starsWon, int segmentIndex, long starBalance,
+                        BigDecimal convertibleRupees, Instant nextResetAt, long secondsUntilNextSpin,
+                        String message) {
+        }
+
+        public record ConvertStarsResponse(long starsConverted, BigDecimal rupeesAdded, long remainingStars,
+                        BigDecimal walletBalance, String message) {
         }
 }

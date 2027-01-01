@@ -32,7 +32,7 @@ export default function AdminPanel() {
         <h1 className="mt-2 text-3xl font-black">Players, controllers, master controllers, and revenue</h1>
       </section>
 
-      <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
         <StatCard label="Total Users" value={stats?.totalUsers ?? 0} />
         <StatCard label="Total Controllers" value={stats?.totalControllers ?? 0} />
         <StatCard label="Master Controllers" value={stats?.totalMasterControllers ?? 0} />
@@ -41,6 +41,15 @@ export default function AdminPanel() {
         <StatCard label="Total Withdrawals" value={money(stats?.totalWithdrawals)} />
         <StatCard label="Platform Revenue" value={money(stats?.platformRevenue)} accent />
         <StatCard label="Reward Distribution" value={money(stats?.rewardDistribution)} />
+        <StatCard
+          label="Stars Distributed"
+          value={`${stats?.totalStarsDistributed ?? 0} ★`}
+          accent
+        />
+        <StatCard
+          label="Stars → Wallet (₹)"
+          value={money(stats?.starRupeesConverted)}
+        />
       </section>
 
       <form className="panel grid gap-3 md:grid-cols-3" onSubmit={createMaster}>

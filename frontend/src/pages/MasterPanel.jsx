@@ -38,6 +38,7 @@ export default function MasterPanel() {
     inactivePlayers7d: 0,
     rewardDistribution: 0,
     freeClaimsDistributed: 0,
+    totalStarsDistributed: 0,
   });
   const [freeClaimRange, setFreeClaimRange] = useState('TODAY');
   const [freeClaimsData, setFreeClaimsData] = useState(null);
@@ -85,6 +86,7 @@ export default function MasterPanel() {
       inactivePlayers7d: masterPlayers?.inactive7dCount || 0,
       rewardDistribution: dashboard.rewardDistribution || 0,
       freeClaimsDistributed: dashboard.freeClaimsDistributed || 0,
+      totalStarsDistributed: dashboard.totalStarsDistributed || 0,
     });
     setPendingReferrers(referralGroups?.groups?.items || []);
   };
@@ -258,7 +260,7 @@ export default function MasterPanel() {
         <p className="text-sm font-bold text-gold">Master Controller Console</p>
         <h1 className="mt-2 text-3xl font-black">Controllers, deposits, withdraws, and QR setup</h1>
       </section>
-      <section className="grid gap-3 sm:grid-cols-3 lg:grid-cols-9">
+      <section className="grid gap-3 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5">
         <StatCard label="Active Controllers" value={stats.totalControllers} accent />
         <StatCard label="Total Deposits" value={money(stats.totalDeposits)} />
         <StatCard label="Total Withdrawals" value={money(stats.totalWithdrawals)} />
@@ -268,6 +270,7 @@ export default function MasterPanel() {
         <StatCard label="LB Claims" value={stats.pendingLeaderboardClaims} accent={stats.pendingLeaderboardClaims > 0} />
         <StatCard label="Reward Distribution" value={money(stats.rewardDistribution)} />
         <StatCard label="Free Claims Total" value={money(stats.freeClaimsDistributed)} accent={Number(stats.freeClaimsDistributed || 0) > 0} />
+        <StatCard label="Stars Distributed" value={`${stats.totalStarsDistributed} ★`} accent={Number(stats.totalStarsDistributed || 0) > 0} />
       </section>
 
       {/* FREE CLAIM REWARDS DISTRIBUTED TRACKER WITH TIME FILTERS */}
@@ -309,7 +312,7 @@ export default function MasterPanel() {
           </div>
         </div>
 
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
           <div className="rounded-2xl border border-emerald-400/35 bg-emerald-500/10 p-4">
             <p className="text-xs font-bold uppercase tracking-wider text-emerald-200">Total Free Claims</p>
             <p className="mt-1 font-mono text-2xl font-black text-white">
@@ -326,6 +329,15 @@ export default function MasterPanel() {
             </p>
             <p className="mt-1 text-xs text-slate-400">
               Matches: {money(freeClaimsData?.dailyMatchTasksTotal ?? 0)} ({freeClaimsData?.dailyMatchTasksCount ?? 0}) · Deposits: {money(freeClaimsData?.dailyDepositTasksTotal ?? 0)} ({freeClaimsData?.dailyDepositTasksCount ?? 0})
+            </p>
+          </div>
+          <div className="rounded-2xl border border-amber-400/25 bg-amber-500/10 p-4">
+            <p className="text-xs font-bold uppercase tracking-wider text-amber-200">Wheel Stars Given</p>
+            <p className="mt-1 font-mono text-2xl font-black text-amber-300">
+              {freeClaimsData?.starsDistributed ?? 0} ★
+            </p>
+            <p className="mt-1 text-xs text-slate-300">
+              {freeClaimsData?.wheelSpinsCount ?? 0} spins · Converted {money(freeClaimsData?.starWalletTotal ?? 0)}
             </p>
           </div>
           <div className="rounded-2xl border border-white/10 bg-bg/80 p-4">

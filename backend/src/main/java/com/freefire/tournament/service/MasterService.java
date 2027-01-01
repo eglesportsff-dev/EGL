@@ -20,6 +20,7 @@ import com.freefire.tournament.repository.LeaderboardClaimRepository;
 import com.freefire.tournament.repository.MatchParticipantRepository;
 import com.freefire.tournament.repository.MatchRepository;
 import com.freefire.tournament.repository.MasterControllerProfileRepository;
+import com.freefire.tournament.repository.RewardWheelSpinRepository;
 import com.freefire.tournament.repository.TeamRepository;
 import com.freefire.tournament.repository.UserRepository;
 import com.freefire.tournament.repository.WalletTransactionRepository;
@@ -52,6 +53,7 @@ public class MasterService {
         private final WalletTransactionRepository transactions;
         private final DailyTaskClaimRepository dailyTaskClaims;
         private final LeaderboardClaimRepository leaderboardClaims;
+        private final RewardWheelSpinRepository rewardWheelSpins;
         private final NotificationService notifications;
         private final LeaderboardService leaderboardService;
         private volatile String cachedActiveQr;
@@ -62,6 +64,7 @@ public class MasterService {
                         MatchParticipantRepository participants, UserRepository users,
                         TeamRepository teams, WalletTransactionRepository transactions,
                         DailyTaskClaimRepository dailyTaskClaims, LeaderboardClaimRepository leaderboardClaims,
+                        RewardWheelSpinRepository rewardWheelSpins,
                         NotificationService notifications, LeaderboardService leaderboardService) {
                 this.deposits = deposits;
                 this.withdrawals = withdrawals;
@@ -75,6 +78,7 @@ public class MasterService {
                 this.transactions = transactions;
                 this.dailyTaskClaims = dailyTaskClaims;
                 this.leaderboardClaims = leaderboardClaims;
+                this.rewardWheelSpins = rewardWheelSpins;
                 this.notifications = notifications;
                 this.leaderboardService = leaderboardService;
         }
@@ -325,8 +329,19 @@ public class MasterService {
                 BigDecimal leaderboardBonusTotal = nonNull(leaderboardClaims.sumByStatusBetween(RequestStatus.APPROVED, start, end));
                 long leaderboardBonusCount = leaderboardClaims.countByStatusBetween(RequestStatus.APPROVED, start, end);
 
-                BigDecimal totalFreeClaimsDistributed = dailyTasksTotal.add(referralBonusTotal).add(leaderboardBonusTotal);
-                long totalFreeClaimsCount = dailyTasksCount + referralBonusCount + leaderboardBonusCount;
+                long starsDistributed = rewardWheelSpins.sumStarsBetween(start, end);
+                long wheelSpinsCount = rewardWheelSpins.countSpinsBetween(start, end);
+                BigDecimal starWalletTotal = nonNull(transactions.sumByTypeBetween(TransactionType.STAR_REWARD, start, end));
+                long starConvertCount = transactions.countByTypeBetween(TransactionType.STAR_REWARD, start, end);
+
+                BigDecimal totalFreeClaimsDistributed = dailyTasksTotal
+                                .add(referralBonusTotal)
+                                .add(leaderboardBonusTotal)
+                                .add(starWalletTotal);
+                long totalFreeClaimsCount = dailyTasksCount
+                                + referralBonusCount
+                                + leaderboardBonusCount
+                                + starConvertCount;
 
                 return new MasterFreeClaimsOverview(
                                 range,
@@ -344,6 +359,9 @@ public class MasterService {
                                 referralBonusCount,
                                 leaderboardBonusTotal,
                                 leaderboardBonusCount,
+                                starsDistributed,
+                                wheelSpinsCount,
+                                starWalletTotal,
                                 breakdown);
         }
 

@@ -25,12 +25,14 @@ public class DashboardService {
         private final DepositRequestRepository deposits;
         private final WithdrawRequestRepository withdrawals;
         private final LeaderboardClaimRepository leaderboardClaims;
+        private final RewardWheelSpinRepository rewardWheelSpins;
 
         public DashboardService(MatchRepository matches, WalletTransactionRepository transactions,
                         TournamentUpdateRepository updates, UserRepository users,
                         ControllerProfileRepository controllers, MasterControllerProfileRepository masters,
                         DepositRequestRepository deposits, WithdrawRequestRepository withdrawals,
-                        LeaderboardClaimRepository leaderboardClaims) {
+                        LeaderboardClaimRepository leaderboardClaims,
+                        RewardWheelSpinRepository rewardWheelSpins) {
                 this.matches = matches;
                 this.transactions = transactions;
                 this.updates = updates;
@@ -40,6 +42,7 @@ public class DashboardService {
                 this.deposits = deposits;
                 this.withdrawals = withdrawals;
                 this.leaderboardClaims = leaderboardClaims;
+                this.rewardWheelSpins = rewardWheelSpins;
         }
 
         public UserDashboard user(User user) {
@@ -99,6 +102,7 @@ public class DashboardService {
                 BigDecimal dailyClaims = safeSum(TransactionType.DAILY_TASK_REWARD);
                 BigDecimal referralBonus = safeSum(TransactionType.REFERRAL_BONUS);
                 BigDecimal referralReward = safeSum(TransactionType.REFERRAL_REWARD);
+                BigDecimal starRupeesConverted = safeSum(TransactionType.STAR_REWARD);
                 BigDecimal leaderboardApproved = leaderboardClaims.sumByStatusBetween(
                                 RequestStatus.APPROVED,
                                 Instant.EPOCH,
@@ -109,11 +113,15 @@ public class DashboardService {
                 BigDecimal freeClaimsDistributed = dailyClaims
                                 .add(referralBonus)
                                 .add(referralReward)
+                                .add(starRupeesConverted)
                                 .add(leaderboardApproved);
+
+                long totalStarsDistributed = rewardWheelSpins.sumAllStarsDistributed();
+                long totalWheelSpins = rewardWheelSpins.count();
 
                 return new DashboardStats(users.count(), controllers.countByActiveTrue(), masters.countByActiveTrue(),
                                 matches.countByActiveTrue(), deposits, withdrawals, fees.subtract(rewards), rewards,
-                                freeClaimsDistributed);
+                                freeClaimsDistributed, totalStarsDistributed, totalWheelSpins, starRupeesConverted);
         }
 
         private BigDecimal safeSum(TransactionType type) {
