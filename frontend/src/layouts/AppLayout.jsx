@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
-import { NavLink, Outlet, useNavigate } from 'react-router-dom';
+import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useNotifications } from '../context/NotificationContext';
-import { prefetchPlayerCore } from '../services/tournamentService';
+import { getRewardWheelState, prefetchPlayerCore } from '../services/tournamentService';
+import DailySpinWheel from '../components/DailySpinWheel';
 import { APK_DOWNLOAD_URL, getAuthStorage, isNativeApp, isOutdatedNativeApk } from '../utils/storage';
 import logo from '../assets/nexus-logo.jpg';
 import {
@@ -102,15 +103,71 @@ export default function AppLayout() {
   const { user, logout } = useAuth();
   const { unreadCount, notifyToast, phonePermission, enablePhoneNotifications } = useNotifications();
   const navigate = useNavigate();
+  const location = useLocation();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [promptDismissed, setPromptDismissed] = useState(false);
   const [keyboardOpen, setKeyboardOpen] = useState(false);
+  const [wheelState, setWheelState] = useState(null);
+  const [spinPopupOpen, setSpinPopupOpen] = useState(false);
+  const [popupSecondsLeft, setPopupSecondsLeft] = useState(0);
+
+  const getDismissStorageKey = (wheel) => {
+    if (!wheel?.todayDate || !user) return '';
+    return `nexus_spin_popup_dismissed_${wheel.todayDate}_${user.uid || user.id || 'player'}`;
+  };
+
+  const refreshWheelForPopup = async (force = false) => {
+    try {
+      const state = await getRewardWheelState(force);
+      setWheelState(state);
+      return state;
+    } catch {
+      return null;
+    }
+  };
+
+  const dismissSpinPopup = () => {
+    try {
+      const key = getDismissStorageKey(wheelState);
+      if (key) {
+        window.localStorage.setItem(key, '1');
+      }
+    } catch {
+      // Ignore storage failures
+    }
+    setSpinPopupOpen(false);
+  };
 
   useEffect(() => {
     if (user?.role === 'USER') {
       prefetchPlayerCore();
+      refreshWheelForPopup(false).then((state) => {
+        if (!state?.canSpinToday) return;
+        try {
+          const key = `nexus_spin_popup_dismissed_${state.todayDate}_${user.uid || user.id || 'player'}`;
+          if (!window.localStorage.getItem(key)) {
+            setSpinPopupOpen(true);
+          }
+        } catch {
+          setSpinPopupOpen(true);
+        }
+      });
+    } else {
+      setWheelState(null);
+      setSpinPopupOpen(false);
     }
-  }, [user?.role]);
+  }, [user?.role, user?.uid, user?.id]);
+
+  useEffect(() => {
+    if (!spinPopupOpen || !wheelState?.nextResetAt) return undefined;
+    const syncPopupTimer = () => {
+      const diff = Math.max(0, Math.floor((new Date(wheelState.nextResetAt).getTime() - Date.now()) / 1000));
+      setPopupSecondsLeft(diff);
+    };
+    syncPopupTimer();
+    const timer = window.setInterval(syncPopupTimer, 1000);
+    return () => window.clearInterval(timer);
+  }, [spinPopupOpen, wheelState?.nextResetAt]);
 
   useEffect(() => {
     const isInputTarget = (el) =>
@@ -405,6 +462,63 @@ export default function AppLayout() {
           </nav>
         )}
       </div>
+
+      {user?.role === 'USER' && spinPopupOpen && location.pathname !== '/rewards' && wheelState && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/75 px-3 py-4 sm:px-4">
+          <div className="max-h-[calc(100vh-2rem)] w-full max-w-md overflow-y-auto rounded-3xl border border-amber-400/35 bg-[#101624] p-4 sm:p-5 text-white shadow-2xl">
+            <div className="flex items-start justify-between gap-3 border-b border-white/10 pb-3">
+              <div>
+                <p className="text-[11px] font-black uppercase tracking-[0.18em] text-amber-300">
+                  Daily Reward Wheel
+                </p>
+                <h2 className="mt-0.5 text-lg font-black text-white">
+                  Spin &amp; Win Bonus Stars
+                </h2>
+                <p className="text-[11px] text-slate-400">
+                  1 free daily spin · {wheelState.starsPerRupee || 10} Stars = ₹1 wallet cash
+                </p>
+              </div>
+              <button
+                type="button"
+                aria-label="Close daily spin popup"
+                onClick={dismissSpinPopup}
+                className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-white/15 bg-white/5 text-slate-200 transition hover:border-white/30 hover:bg-white/10 hover:text-white"
+              >
+                <CloseIcon />
+              </button>
+            </div>
+
+            <div className="mt-4">
+              <DailySpinWheel
+                compact
+                wheelData={wheelState}
+                secondsLeft={popupSecondsLeft}
+                onRefresh={() => refreshWheelForPopup(true)}
+              />
+            </div>
+
+            <div className="mt-4 flex items-center justify-between gap-2 border-t border-white/10 pt-3">
+              <button
+                type="button"
+                onClick={() => {
+                  dismissSpinPopup();
+                  navigate('/rewards');
+                }}
+                className="text-xs font-bold text-amber-300 hover:text-amber-200 transition"
+              >
+                Open Rewards Page →
+              </button>
+              <button
+                type="button"
+                onClick={dismissSpinPopup}
+                className="btn-ghost px-4 py-1.5 text-xs"
+              >
+                Close
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
